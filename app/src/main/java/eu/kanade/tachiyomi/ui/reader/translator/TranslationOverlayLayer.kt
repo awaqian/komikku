@@ -1,0 +1,140 @@
+package eu.kanade.tachiyomi.ui.reader.translator
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
+import eu.kanade.tachiyomi.core.rust.RustLayoutInputBubble
+import kotlin.math.roundToInt
+
+/**
+ * Non-destructive draggable speech-bubble overlay rendered on top of the active reader page.
+ *
+ * - Original comic artwork stays untouched underneath.
+ * - Users can drag any bubble to inspect artwork or align text, or tap a bubble to peek at the original Japanese/Korean/English text.
+ */
+@Composable
+fun TranslationOverlayLayer(
+    pageResult: PageTranslationResult?,
+    enabled: Boolean,
+    overlaysVisible: Boolean,
+    opacityPercent: Int,
+    fontScalePercent: Int,
+    modifier: Modifier = Modifier,
+) {
+    if (!enabled || !overlaysVisible || pageResult == null || pageResult.bubbles.isEmpty()) {
+        return
+    }
+
+    val dragOffsets = remember(pageResult.cacheKey) { mutableStateMapOf<String, Offset>() }
+    val hiddenBubbleIds = remember(pageResult.cacheKey) { mutableStateMapOf<String, Boolean>() }
+    val alpha = (opacityPercent.coerceIn(55, 100) / 100f)
+    val fontScale = (fontScalePercent.coerceIn(70, 150) / 100f)
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val vwDp = maxWidth.value.roundToInt().coerceAtLeast(240)
+        val vhDp = maxHeight.value.roundToInt().coerceAtLeast(320)
+        val vwPx = with(density) { maxWidth.toPx() }
+        val vhPx = with(density) { maxHeight.toPx() }
+
+        val laidOut = remember(pageResult.cacheKey, vwDp, vhDp, fontScale) {
+            val inputs = pageResult.bubbles.map { bubble ->
+                RustLayoutInputBubble(
+                    id = bubble.id,
+                    rect = bubble.rect,
+                    text = bubble.translatedText,
+                    font_scale = fontScale,
+                )
+            }
+            RustCoreBridge.computeBubbleLayouts(inputs, vwDp, vhDp)
+        }
+
+        val bubbleMap = remember(pageResult.cacheKey) {
+            pageResult.bubbles.associateBy { it.id }
+        }
+
+        Box(modifier = Modifier.fillMaxSize()) {
+            laidOut.forEach { laid ->
+                val isHidden = hiddenBubbleIds[laid.id] == true
+                val drag = dragOffsets[laid.id] ?: Offset.Zero
+                val baseX = (laid.rect.left * vwPx) + drag.x
+                val baseY = (laid.rect.top * vhPx) + drag.y
+                val targetWidthDp = (laid.rect.width * vwDp).dp.coerceIn(76.dp, 260.dp)
+                val sourceBubble = bubbleMap[laid.id]
+                var showSourcePeek by remember(laid.id) { mutableStateOf(false) }
+
+                if (!isHidden) {
+                    Surface(
+                        modifier = Modifier
+                            .offset { IntOffset(baseX.roundToInt(), baseY.roundToInt()) }
+                            .widthIn(min = 68.dp, max = targetWidthDp)
+                            .pointerInput(laid.id) {
+                                detectDragGestures { change, dragAmount ->
+                                    change.consume()
+                                    val prev = dragOffsets[laid.id] ?: Offset.Zero
+                                    dragOffsets[laid.id] = prev + dragAmount
+                                }
+                            }
+                            .clickable {
+                                showSourcePeek = !showSourcePeek
+                            },
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = alpha),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
+                        ),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(
+                                horizontal = laid.horizontal_padding_dp.dp,
+                                vertical = laid.vertical_padding_dp.dp,
+                            ),
+                        ) {
+                            val displayText = if (showSourcePeek && sourceBubble != null && sourceBubble.sourceText.isNotBlank()) {
+                                sourceBubble.sourceText
+                            } else {
+                                laid.lines.joinToString("\n")
+                            }
+                            Text(
+                                text = displayText,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = laid.font_size_sp.sp,
+                                lineHeight = laid.line_height_sp.sp,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

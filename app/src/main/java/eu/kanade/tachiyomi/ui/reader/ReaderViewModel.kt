@@ -27,6 +27,7 @@ import eu.kanade.tachiyomi.data.saver.Image
 import eu.kanade.tachiyomi.data.saver.ImageSaver
 import eu.kanade.tachiyomi.data.saver.Location
 import eu.kanade.tachiyomi.data.sync.SyncDataJob
+import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.source.online.MetadataSource
@@ -41,6 +42,10 @@ import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
+import eu.kanade.tachiyomi.ui.reader.translator.ChapterTranslationManager
+import eu.kanade.tachiyomi.ui.reader.translator.ChapterTranslationStatus
+import eu.kanade.tachiyomi.ui.reader.translator.PageTranslationResult
+import eu.kanade.tachiyomi.ui.reader.translator.TranslationPreferences
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerViewer
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.R2LPagerViewer
@@ -138,7 +143,17 @@ class ReaderViewModel @JvmOverloads constructor(
     private val getMergedReferencesById: GetMergedReferencesById = Injekt.get(),
     private val getMergedChaptersByMangaId: GetMergedChaptersByMangaId = Injekt.get(),
     // SY <--
+    private val translationPreferences: TranslationPreferences = Injekt.get(),
+    private val networkHelper: NetworkHelper = Injekt.get(),
 ) : ViewModel() {
+
+    private val chapterTranslationManager = ChapterTranslationManager(
+        context = Injekt.get<Application>(),
+        httpClient = networkHelper.client,
+        preferences = translationPreferences,
+    )
+    val translationStatus = chapterTranslationManager.status
+    val translationPageResults = chapterTranslationManager.pageResults
 
     private val mutableState = MutableStateFlow(State())
     val state = mutableState.asStateFlow()
@@ -367,6 +382,17 @@ class ReaderViewModel @JvmOverloads constructor(
             }
             .launchIn(viewModelScope)
 
+        state.map { it.viewerChapters?.currChapter }
+            .distinctUntilChanged()
+            .filterNotNull()
+            .onEach { currentChapter ->
+                chapterTranslationManager.setChapter(
+                    chapter = currentChapter,
+                    currentPageIdx = currentChapter.requestedPage.coerceAtLeast(0),
+                )
+            }
+            .launchIn(viewModelScope)
+
         // SY -->
         state.mapLatest { it.ehAutoscrollFreq }
             .distinctUntilChanged()
@@ -387,6 +413,7 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     override fun onCleared() {
+        chapterTranslationManager.dispose()
         val currentChapters = state.value.viewerChapters
         if (currentChapters != null) {
             currentChapters.unref()
@@ -682,6 +709,7 @@ class ReaderViewModel @JvmOverloads constructor(
         // SY -->
         mutableState.update { it.copy(currentPageText = currentPageText) }
         // SY <--
+        chapterTranslationManager.reprioritize(page.index)
 
         val selectedChapter = page.chapter
         val pages = selectedChapter.pages ?: return
@@ -1470,6 +1498,20 @@ class ReaderViewModel @JvmOverloads constructor(
             downloadManager.deletePendingChapters()
             tempFileManager.deleteTempFiles()
         }
+    }
+
+    fun toggleChapterTranslation() {
+        val pageIdx = (state.value.currentPage - 1).coerceAtLeast(0)
+        chapterTranslationManager.toggleChapterTranslation(pageIdx)
+    }
+
+    fun toggleTranslationOverlayVisibility() {
+        chapterTranslationManager.toggleOverlaysVisible()
+    }
+
+    fun cycleTranslationTargetLanguage() {
+        val pageIdx = (state.value.currentPage - 1).coerceAtLeast(0)
+        chapterTranslationManager.cycleTargetLanguage(pageIdx)
     }
 
     @Immutable

@@ -98,6 +98,8 @@ import eu.kanade.tachiyomi.ui.reader.model.ViewerChapters
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsScreenModel
+import eu.kanade.tachiyomi.ui.reader.translator.TranslationOverlayLayer
+import eu.kanade.tachiyomi.ui.reader.translator.TranslationPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderProgressIndicator
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerConfig
@@ -166,6 +168,7 @@ class ReaderActivity : BaseActivity() {
     }
 
     private val readerPreferences = Injekt.get<ReaderPreferences>()
+    private val translationPreferences = Injekt.get<TranslationPreferences>()
     private val preferences = Injekt.get<BasePreferences>()
 
     // KMK -->
@@ -325,6 +328,10 @@ class ReaderActivity : BaseActivity() {
             val context = LocalContext.current
             // KMK <--
             val state by viewModel.state.collectAsState()
+            val translationStatus by viewModel.translationStatus.collectAsState()
+            val translationPageResults by viewModel.translationPageResults.collectAsState()
+            val translationOpacity by translationPreferences.overlayOpacity.collectAsState()
+            val translationFontScale by translationPreferences.overlayFontScalePct.collectAsState()
             val showPageNumber by readerPreferences.showPageNumber.collectAsState()
             val settingsScreenModel = remember {
                 ReaderSettingsScreenModel(
@@ -335,6 +342,15 @@ class ReaderActivity : BaseActivity() {
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
+                val activePageIdx = (state.currentPage - 1).coerceAtLeast(0)
+                TranslationOverlayLayer(
+                    pageResult = translationPageResults[activePageIdx],
+                    enabled = translationStatus.enabled,
+                    overlaysVisible = translationStatus.overlaysVisible,
+                    opacityPercent = translationOpacity,
+                    fontScalePercent = translationFontScale,
+                )
+
                 if (!state.menuVisible && showPageNumber) {
                     ReaderPageIndicator(
                         // SY -->
@@ -645,6 +661,7 @@ class ReaderActivity : BaseActivity() {
         if (!ifSourcesLoaded()) {
             return
         }
+        val translationStatus by viewModel.translationStatus.collectAsState()
 
         val isHttpSource = viewModel.getSource() is HttpSource
 
@@ -757,6 +774,10 @@ class ReaderActivity : BaseActivity() {
             },
             onClickShiftPage = ::shiftDoublePages,
             // SY <--
+            translationStatus = translationStatus,
+            onToggleTranslation = viewModel::toggleChapterTranslation,
+            onToggleTranslationOverlay = viewModel::toggleTranslationOverlayVisibility,
+            onCycleTranslationLanguage = viewModel::cycleTranslationTargetLanguage,
         )
     }
 

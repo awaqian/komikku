@@ -244,4 +244,7 @@
     <string name="pref_discord_show_download_button_summary">Displays a button to download the app</string>
     <string name="pref_discord_show_discord_button">Show Discord Button</string>
     <string name="pref_discord_show_discord_button_summary">Displays a button to join the Discord server</string>
+    <!-- Auto-Translate -->
+    <string name="pref_category_auto_translate">Auto-Translate Komik</string>
+    <string name="pref_auto_translate_summary">Overlay terjemahan, ML Kit OCR lokal, endpoint OpenAI/Sub2API, dan privasi</string>
 </resources>

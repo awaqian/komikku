@@ -291,6 +291,12 @@ dependencies {
     // String similarity
     implementation(libs.stringSimilarity)
 
+    // On-device OCR (ML Kit Text Recognition for comic auto-translate)
+    implementation(libs.mlkit.textRecognition)
+    implementation(libs.mlkit.textRecognition.japanese)
+    implementation(libs.mlkit.textRecognition.korean)
+    implementation(libs.mlkit.textRecognition.chinese)
+
     // Tests
     testImplementation(libs.bundles.test)
     testRuntimeOnly(libs.junit.platform.launcher)
