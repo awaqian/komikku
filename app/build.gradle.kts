@@ -103,6 +103,7 @@ android {
                 "libarchive-jni",
                 "libconscrypt_jni",
                 "libimagedecoder",
+                "libkomikku_rust_core",
                 "libquickjs",
                 "libsqlite3x",
             )
@@ -334,4 +335,15 @@ androidComponents {
         // Layout Inspector's Compose tree
         it.packaging.resources.excludes.add("META-INF/*.version")
     }
+}
+
+val buildRustCore by tasks.registering(Exec::class) {
+    group = "rust"
+    description = "Cross-compiles rust-core into app/src/main/jniLibs when -PenableRustBuild=true and cargo-ndk + NDK are available."
+    onlyIf {
+        project.hasProperty("enableRustBuild") &&
+            (!System.getenv("ANDROID_NDK_HOME").isNullOrBlank() || !System.getenv("NDK_HOME").isNullOrBlank())
+    }
+    workingDir = rootProject.projectDir.resolve("rust-core")
+    commandLine("bash", "./build-android.sh")
 }

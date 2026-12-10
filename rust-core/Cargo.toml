@@ -1,0 +1,23 @@
+[package]
+name = "komikku_rust_core"
+version = "0.2.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "High-speed native Rust core for Komikku: BLAKE3 hashing, image decode/resize, bubble candidate detection, text layout, and translation queue."
+
+[lib]
+name = "komikku_rust_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+blake3 = "1.5"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+jni = "0.21"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

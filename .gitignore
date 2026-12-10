@@ -3,6 +3,7 @@
 #.vscode
 .kotlin
 build
+rust-core/target/
 
 # IDE files
 *.iml

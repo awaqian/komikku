@@ -1,0 +1,572 @@
+package eu.kanade.tachiyomi.core.rust
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import androidx.compose.runtime.Immutable
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+@Immutable
+@Serializable
+data class RustNormalizedRect(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+) {
+    val width: Float get() = (right - left).coerceAtLeast(0f)
+    val height: Float get() = (bottom - top).coerceAtLeast(0f)
+
+    fun clamped(): RustNormalizedRect {
+        val l = left.coerceIn(0f, 1f)
+        val t = top.coerceIn(0f, 1f)
+        val r = right.coerceIn(l, 1f)
+        val b = bottom.coerceIn(t, 1f)
+        return RustNormalizedRect(l, t, r, b)
+    }
+}
+
+@Serializable
+data class RustLayoutInputBubble(
+    val id: String,
+    val rect: RustNormalizedRect,
+    val text: String,
+    val font_scale: Float = 1.0f,
+)
+
+@Immutable
+@Serializable
+data class RustLaidOutBubble(
+    val id: String,
+    val rect: RustNormalizedRect,
+    val lines: List<String>,
+    val font_size_sp: Float,
+    val line_height_sp: Float,
+    val horizontal_padding_dp: Float,
+    val vertical_padding_dp: Float,
+)
+
+@Serializable
+data class RustTranslationJob(
+    val job_id: String,
+    val chapter_id: Long,
+    val page_index: Int,
+    val cache_key: String,
+    val priority: Int = 100,
+)
+
+@Immutable
+@Serializable
+data class RustChapterProgress(
+    val chapter_id: Long = 0L,
+    val total: Int = 0,
+    val completed: Int = 0,
+    val failed: Int = 0,
+    val pending: Int = 0,
+)
+
+/**
+ * Facade over `komikku_rust_core` JNI library with an automatic pure-Kotlin fallback
+ * whenever the `.so` is absent (for example on hosts without NDK cross-compile).
+ */
+object RustCoreBridge {
+
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    val isNativeLoaded: Boolean
+        get() = KomikkuRustNative.isLoaded
+
+    fun engineSummary(): String {
+        return if (isNativeLoaded) {
+            val ver = runCatching { KomikkuRustNative.nativeVersion() }.getOrDefault("unknown")
+            "Rust JNI v$ver"
+        } else {
+            "Kotlin fallback (native .so not bundled)"
+        }
+    }
+
+    fun hashPageBytes(bytes: ByteArray): String {
+        if (isNativeLoaded) {
+            val res = runCatching { KomikkuRustNative.nativeHashBytes(bytes) }.getOrNull()
+            if (!res.isNullOrBlank()) return res
+        }
+        return sha256Hex(bytes)
+    }
+
+    fun translationCacheKey(
+        pageHash: String,
+        targetLang: String,
+        modelId: String,
+        promptVersion: Int = 1,
+    ): String {
+        if (isNativeLoaded) {
+            val res = runCatching {
+                KomikkuRustNative.nativeTranslationCacheKey(pageHash, targetLang, modelId, promptVersion)
+            }.getOrNull()
+            if (!res.isNullOrBlank()) return res
+        }
+        val payload = "komikku-tr-v1\u0000${pageHash.trim()}\u0000${targetLang.trim().lowercase()}\u0000${modelId.trim()}\u0000$promptVersion"
+        return sha256Hex(payload.toByteArray(Charsets.UTF_8))
+    }
+
+    fun decodeAndResize(
+        bytes: ByteArray,
+        maxWidth: Int = 1440,
+        maxHeight: Int = 2048,
+        jpegQuality: Int = 85,
+    ): ByteArray {
+        if (bytes.isEmpty()) return bytes
+        if (isNativeLoaded) {
+            val res = runCatching {
+                KomikkuRustNative.nativeDecodeResize(bytes, maxWidth, maxHeight, jpegQuality)
+            }.getOrNull()
+            if (res != null && res.isNotEmpty()) return res
+        }
+        return fallbackDecodeResize(bytes, maxWidth, maxHeight, jpegQuality)
+    }
+
+    fun detectBubbleCandidates(
+        bytes: ByteArray,
+        maxRegions: Int = 24,
+        rtlReadingOrder: Boolean = true,
+    ): List<RustNormalizedRect> {
+        if (bytes.isEmpty() || maxRegions <= 0) return emptyList()
+        if (isNativeLoaded) {
+            val raw = runCatching {
+                KomikkuRustNative.nativeDetectBubbleCandidates(bytes, maxRegions, rtlReadingOrder)
+            }.getOrNull()
+            if (!raw.isNullOrBlank()) {
+                runCatching { json.decodeFromString<List<RustNormalizedRect>>(raw) }
+                    .getOrNull()
+                    ?.let { return it }
+            }
+        }
+        return fallbackDetectBubbleCandidates(bytes, maxRegions, rtlReadingOrder)
+    }
+
+    fun computeBubbleLayouts(
+        bubbles: List<RustLayoutInputBubble>,
+        viewportWidthDp: Int,
+        viewportHeightDp: Int,
+    ): List<RustLaidOutBubble> {
+        if (bubbles.isEmpty()) return emptyList()
+        if (isNativeLoaded) {
+            val encoded = json.encodeToString(bubbles)
+            val raw = runCatching {
+                KomikkuRustNative.nativeComputeBubbleLayouts(encoded, viewportWidthDp, viewportHeightDp)
+            }.getOrNull()
+            if (!raw.isNullOrBlank()) {
+                runCatching { json.decodeFromString<List<RustLaidOutBubble>>(raw) }
+                    .getOrNull()
+                    ?.let { return it }
+            }
+        }
+        return fallbackComputeBubbleLayouts(bubbles, viewportWidthDp.toFloat(), viewportHeightDp.toFloat())
+    }
+
+    fun enqueueChapter(chapterId: Long, jobs: List<RustTranslationJob>): Int {
+        if (jobs.isEmpty()) return 0
+        if (isNativeLoaded) {
+            val res = runCatching {
+                KomikkuRustNative.nativeQueueEnqueueChapter(chapterId, json.encodeToString(jobs))
+            }.getOrNull()
+            if (res != null) return res
+        }
+        return fallbackQueue.enqueueChapter(chapterId, jobs)
+    }
+
+    fun reprioritizeChapter(chapterId: Long, currentPage: Int) {
+        if (isNativeLoaded) {
+            if (runCatching { KomikkuRustNative.nativeQueueReprioritize(chapterId, currentPage) }.isSuccess) {
+                return
+            }
+        }
+        fallbackQueue.reprioritize(chapterId, currentPage)
+    }
+
+    fun nextJob(): RustTranslationJob? {
+        if (isNativeLoaded) {
+            val raw = runCatching { KomikkuRustNative.nativeQueueNextJob() }.getOrNull()
+            if (raw != null) {
+                if (raw.isBlank()) return null
+                return runCatching { json.decodeFromString<RustTranslationJob>(raw) }.getOrNull()
+            }
+        }
+        return fallbackQueue.nextJob()
+    }
+
+    fun markDone(chapterId: Long, jobId: String, success: Boolean) {
+        if (isNativeLoaded) {
+            if (runCatching { KomikkuRustNative.nativeQueueMarkDone(chapterId, jobId, success) }.isSuccess) {
+                return
+            }
+        }
+        fallbackQueue.markDone(chapterId, jobId, success)
+    }
+
+    fun cancelChapter(chapterId: Long) {
+        if (isNativeLoaded) {
+            if (runCatching { KomikkuRustNative.nativeQueueCancelChapter(chapterId) }.isSuccess) {
+                return
+            }
+        }
+        fallbackQueue.cancelChapter(chapterId)
+    }
+
+    fun progress(chapterId: Long): RustChapterProgress {
+        if (isNativeLoaded) {
+            val raw = runCatching { KomikkuRustNative.nativeQueueProgress(chapterId) }.getOrNull()
+            if (!raw.isNullOrBlank()) {
+                runCatching { json.decodeFromString<RustChapterProgress>(raw) }
+                    .getOrNull()
+                    ?.let { return it }
+            }
+        }
+        return fallbackQueue.progress(chapterId)
+    }
+
+    private fun sha256Hex(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+        val sb = StringBuilder(digest.size * 2)
+        for (b in digest) {
+            val v = b.toInt() and 0xFF
+            sb.append(HEX_CHARS[v ushr 4])
+            sb.append(HEX_CHARS[v and 0x0F])
+        }
+        return sb.toString()
+    }
+
+    private fun fallbackDecodeResize(
+        bytes: ByteArray,
+        maxWidth: Int,
+        maxHeight: Int,
+        jpegQuality: Int,
+    ): ByteArray {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val w = bounds.outWidth
+        val h = bounds.outHeight
+        if (w <= 0 || h <= 0) return bytes
+        if (w <= maxWidth && h <= maxHeight) return bytes
+
+        var sample = 1
+        while (w / (sample * 2) >= maxWidth || h / (sample * 2) >= maxHeight) {
+            sample *= 2
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return bytes
+        val scale = min(maxWidth.toFloat() / decoded.width, maxHeight.toFloat() / decoded.height).coerceAtMost(1f)
+        val targetW = (decoded.width * scale).roundToInt().coerceAtLeast(1)
+        val targetH = (decoded.height * scale).roundToInt().coerceAtLeast(1)
+        val scaled = if (targetW < decoded.width || targetH < decoded.height) {
+            Bitmap.createScaledBitmap(decoded, targetW, targetH, true).also {
+                if (it != decoded) decoded.recycle()
+            }
+        } else {
+            decoded
+        }
+        return ByteArrayOutputStream().use { out ->
+            scaled.compress(Bitmap.CompressFormat.JPEG, jpegQuality.coerceIn(40, 98), out)
+            scaled.recycle()
+            out.toByteArray()
+        }
+    }
+
+    private fun fallbackDetectBubbleCandidates(
+        bytes: ByteArray,
+        maxRegions: Int,
+        rtlReadingOrder: Boolean,
+    ): List<RustNormalizedRect> {
+        val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+        val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) ?: return emptyList()
+        val aw = 320.coerceAtMost(raw.width).coerceAtLeast(16)
+        val ah = ((raw.height.toFloat() / raw.width.coerceAtLeast(1)) * aw).roundToInt().coerceIn(16, 420)
+        val scaled = Bitmap.createScaledBitmap(raw, aw, ah, true)
+        if (scaled != raw) raw.recycle()
+
+        val total = aw * ah
+        val luma = IntArray(total)
+        val bright = BooleanArray(total)
+        val px = IntArray(total)
+        scaled.getPixels(px, 0, aw, 0, 0, aw, ah)
+        scaled.recycle()
+
+        for (i in 0 until total) {
+            val c = px[i]
+            val yVal = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000
+            luma[i] = yVal
+            bright[i] = yVal >= 208
+        }
+
+        val visited = BooleanArray(total)
+        val queue = IntArray(total)
+        val results = ArrayList<RustNormalizedRect>()
+
+        for (sy in 0 until ah) {
+            for (sx in 0 until aw) {
+                val start = sy * aw + sx
+                if (!bright[start] || visited[start]) continue
+                visited[start] = true
+                var head = 0
+                var tail = 0
+                queue[tail++] = start
+                var minX = sx
+                var maxX = sx
+                var minY = sy
+                var maxY = sy
+                var touchesEdge = false
+                var count = 0
+
+                while (head < tail) {
+                    val idx = queue[head++]
+                    count++
+                    val x = idx % aw
+                    val y = idx / aw
+                    if (x < minX) minX = x
+                    if (x > maxX) maxX = x
+                    if (y < minY) minY = y
+                    if (y > maxY) maxY = y
+                    if (x == 0 || y == 0 || x == aw - 1 || y == ah - 1) touchesEdge = true
+
+                    if (x > 0 && bright[idx - 1] && !visited[idx - 1]) {
+                        visited[idx - 1] = true; queue[tail++] = idx - 1
+                    }
+                    if (x + 1 < aw && bright[idx + 1] && !visited[idx + 1]) {
+                        visited[idx + 1] = true; queue[tail++] = idx + 1
+                    }
+                    if (y > 0 && bright[idx - aw] && !visited[idx - aw]) {
+                        visited[idx - aw] = true; queue[tail++] = idx - aw
+                    }
+                    if (y + 1 < ah && bright[idx + aw] && !visited[idx + aw]) {
+                        visited[idx + aw] = true; queue[tail++] = idx + aw
+                    }
+                }
+
+                val bw = (maxX - minX + 1).toFloat()
+                val bh = (maxY - minY + 1).toFloat()
+                val areaNorm = (bw * bh) / total.toFloat()
+                val fill = count.toFloat() / (bw * bh)
+                val aspect = bw / bh
+                if (areaNorm < 0.004f || areaNorm > 0.35f) continue
+                if (touchesEdge && areaNorm > 0.14f) continue
+                if (aspect < 0.22f || aspect > 4.5f || fill < 0.45f) continue
+
+                var innerTotal = 0
+                var innerDark = 0
+                val padX = (bw * 0.12f).toInt().coerceAtMost(4)
+                val padY = (bh * 0.12f).toInt().coerceAtMost(4)
+                for (yy in (minY + padY).coerceAtMost(maxY)..(maxY - padY).coerceAtLeast(minY)) {
+                    for (xx in (minX + padX).coerceAtMost(maxX)..(maxX - padX).coerceAtLeast(minX)) {
+                        innerTotal++
+                        if (luma[yy * aw + xx] < 135) innerDark++
+                    }
+                }
+                val inkRatio = if (innerTotal > 0) innerDark.toFloat() / innerTotal else 0f
+                if (inkRatio !in 0.015f..0.52f) continue
+
+                results.add(
+                    RustNormalizedRect(
+                        left = minX.toFloat() / aw,
+                        top = minY.toFloat() / ah,
+                        right = (maxX + 1).toFloat() / aw,
+                        bottom = (maxY + 1).toFloat() / ah,
+                    ).clamped(),
+                )
+            }
+        }
+
+        val sorted = results.sortedWith { a, b ->
+            val ra = floor(a.top * 6f).toInt()
+            val rb = floor(b.top * 6f).toInt()
+            if (ra != rb) ra.compareTo(rb)
+            else if (rtlReadingOrder) b.right.compareTo(a.right)
+            else a.left.compareTo(b.left)
+        }
+        return sorted.take(maxRegions)
+    }
+
+    private fun fallbackComputeBubbleLayouts(
+        bubbles: List<RustLayoutInputBubble>,
+        viewportWidthDp: Float,
+        viewportHeightDp: Float,
+    ): List<RustLaidOutBubble> {
+        val vw = max(viewportWidthDp, 240f)
+        val vh = max(viewportHeightDp, 320f)
+        val hPad = 6f
+        val vPad = 5f
+        val out = bubbles.map { item ->
+            var r = item.rect.clamped()
+            if (r.width < 0.14f) {
+                val cx = (r.left + r.right) * 0.5f
+                r = r.copy(left = (cx - 0.07f).coerceAtLeast(0.01f), right = (cx + 0.07f).coerceAtMost(0.99f))
+            }
+            if (r.height < 0.055f) {
+                val cy = (r.top + r.bottom) * 0.5f
+                r = r.copy(top = (cy - 0.0275f).coerceAtLeast(0.01f), bottom = (cy + 0.0275f).coerceAtMost(0.99f))
+            }
+            val boxW = (r.width * vw - hPad * 2f).coerceAtLeast(28f)
+            val boxH = (r.height * vh - vPad * 2f).coerceAtLeast(20f)
+            val scale = item.font_scale.coerceIn(0.7f, 1.6f)
+
+            var chosenSize = 11f * scale
+            var chosenLines = wrapWords(item.text, (boxW / (chosenSize * 0.56f)).toInt())
+            var candidate = 17f * scale
+            while (candidate >= 10f * scale) {
+                val chars = (boxW / (candidate * 0.56f)).toInt().coerceAtLeast(4)
+                val lines = wrapWords(item.text, chars)
+                if (lines.size * candidate * 1.24f <= boxH) {
+                    chosenSize = candidate
+                    chosenLines = lines
+                    break
+                }
+                candidate -= 0.75f
+            }
+            val lineHeight = chosenSize * 1.24f
+            val neededNormH = (chosenLines.size * lineHeight + vPad * 2f) / vh
+            if (neededNormH > r.height) {
+                val extra = min(neededNormH - r.height, 0.12f)
+                r = r.copy(
+                    top = (r.top - extra * 0.5f).coerceAtLeast(0.01f),
+                    bottom = (r.bottom + extra * 0.5f).coerceAtMost(0.99f),
+                ).clamped()
+            }
+            RustLaidOutBubble(
+                id = item.id,
+                rect = r,
+                lines = chosenLines,
+                font_size_sp = chosenSize,
+                line_height_sp = lineHeight,
+                horizontal_padding_dp = hPad,
+                vertical_padding_dp = vPad,
+            )
+        }.toMutableList()
+
+        for (i in out.indices) {
+            for (j in i + 1 until out.size) {
+                val a = out[i].rect
+                val b = out[j].rect
+                if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) {
+                    val shift = min(a.bottom - b.top + 0.008f, 0.06f)
+                    val h = b.height
+                    val newTop = (b.top + shift).coerceAtMost(0.99f - h)
+                    out[j] = out[j].copy(rect = b.copy(top = newTop, bottom = (newTop + h).coerceAtMost(0.99f)))
+                }
+            }
+        }
+        return out
+    }
+
+    private fun wrapWords(text: String, maxChars: Int): List<String> {
+        val limit = maxChars.coerceAtLeast(4)
+        val lines = ArrayList<String>()
+        var current = StringBuilder()
+        for (word in text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }) {
+            if (current.isEmpty()) {
+                if (word.length <= limit) current.append(word)
+                else word.chunked(limit).forEach { chunk ->
+                    if (chunk.length == limit) lines.add(chunk) else current.append(chunk)
+                }
+            } else if (current.length + 1 + word.length <= limit) {
+                current.append(' ').append(word)
+            } else {
+                lines.add(current.toString())
+                current = StringBuilder()
+                if (word.length <= limit) current.append(word)
+                else word.chunked(limit).forEach { chunk ->
+                    if (chunk.length == limit) lines.add(chunk) else current.append(chunk)
+                }
+            }
+        }
+        if (current.isNotEmpty()) lines.add(current.toString())
+        if (lines.isEmpty()) lines.add("")
+        return lines
+    }
+
+    private class FallbackQueue {
+        private val pending = ArrayList<RustTranslationJob>()
+        private val seenKeys = HashSet<String>()
+        private val totals = ConcurrentHashMap<Long, Int>()
+        private val completed = ConcurrentHashMap<Long, Int>()
+        private val failed = ConcurrentHashMap<Long, Int>()
+
+        @Synchronized
+        fun enqueueChapter(chapterId: Long, jobs: List<RustTranslationJob>): Int {
+            var added = 0
+            for (job in jobs) {
+                val key = "$chapterId:${job.page_index}:${job.cache_key}"
+                if (seenKeys.add(key)) {
+                    pending.add(job)
+                    added++
+                }
+            }
+            totals[chapterId] = (totals[chapterId] ?: 0) + added
+            sort()
+            return added
+        }
+
+        @Synchronized
+        fun reprioritize(chapterId: Long, currentPage: Int) {
+            for (i in pending.indices) {
+                val j = pending[i]
+                if (j.chapter_id == chapterId) {
+                    val p = when {
+                        j.page_index == currentPage -> 10_000
+                        j.page_index > currentPage -> (5_000 - (j.page_index - currentPage) * 10).coerceAtLeast(100)
+                        else -> (2_000 - (currentPage - j.page_index) * 10).coerceAtLeast(10)
+                    }
+                    pending[i] = j.copy(priority = p)
+                }
+            }
+            sort()
+        }
+
+        @Synchronized
+        fun nextJob(): RustTranslationJob? = if (pending.isEmpty()) null else pending.removeAt(0)
+
+        @Synchronized
+        fun markDone(chapterId: Long, @Suppress("UNUSED_PARAMETER") jobId: String, success: Boolean) {
+            if (success) completed[chapterId] = (completed[chapterId] ?: 0) + 1
+            else failed[chapterId] = (failed[chapterId] ?: 0) + 1
+        }
+
+        @Synchronized
+        fun cancelChapter(chapterId: Long) {
+            pending.removeAll { it.chapter_id == chapterId }
+            seenKeys.removeAll { it.startsWith("$chapterId:") }
+            totals.remove(chapterId)
+            completed.remove(chapterId)
+            failed.remove(chapterId)
+        }
+
+        @Synchronized
+        fun progress(chapterId: Long): RustChapterProgress {
+            val pendingCount = pending.count { it.chapter_id == chapterId }
+            return RustChapterProgress(
+                chapter_id = chapterId,
+                total = totals[chapterId] ?: 0,
+                completed = completed[chapterId] ?: 0,
+                failed = failed[chapterId] ?: 0,
+                pending = pendingCount,
+            )
+        }
+
+        private fun sort() {
+            pending.sortWith(compareByDescending<RustTranslationJob> { it.priority }.thenBy { it.page_index })
+        }
+    }
+
+    private val fallbackQueue = FallbackQueue()
+    private val HEX_CHARS = "0123456789abcdef".toCharArray()
+}
