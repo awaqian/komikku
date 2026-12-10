@@ -103,6 +103,11 @@ class AppModule(val app: Application) : InjektModule {
                             override fun createConnection(name: String): SQLiteConnection {
                                 return driver.open(name).apply {
                                     execSQL("PRAGMA busy_timeout = 3000")
+                                    execSQL("PRAGMA journal_mode = WAL")
+                                    execSQL("PRAGMA synchronous = NORMAL")
+                                    execSQL("PRAGMA temp_store = MEMORY")
+                                    execSQL("PRAGMA cache_size = -16384")
+                                    execSQL("PRAGMA mmap_size = 67108864")
                                 }
                             }
                         }

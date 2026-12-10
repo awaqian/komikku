@@ -11,6 +11,7 @@ CREATE TABLE history(
 
 CREATE INDEX history_history_chapter_id_index ON history(chapter_id);
 CREATE INDEX idx_history_last_read ON history(last_read) WHERE last_read > 0;
+CREATE INDEX idx_history_chapter_last_read ON history(chapter_id, last_read);
 
 getHistoryByMangaId:
 SELECT

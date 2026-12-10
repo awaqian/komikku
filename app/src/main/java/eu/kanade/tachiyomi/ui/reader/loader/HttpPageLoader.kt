@@ -313,6 +313,23 @@ internal class HttpPageLoader(
         }
     }
     // EXH <--
+
+    /**
+     * Enqueues a window of upcoming pages into the concurrent [readerThreads]-bounded worker pool
+     * so chapter turns and background translation operate over already-cached page files.
+     */
+    fun prefetchChapterPages(startIndex: Int, count: Int = preloadSize) {
+        val pages = chapter.pages ?: return
+        if (pages.isEmpty() || count <= 0) return
+        val from = startIndex.coerceIn(0, pages.lastIndex)
+        val toExclusive = min(from + count, pages.size)
+        for (idx in from until toExclusive) {
+            val target = pages[idx]
+            if (target.status == Page.State.Queue) {
+                queue.offer(PriorityPage(target, PriorityPage.ADJACENT))
+            }
+        }
+    }
 }
 
 /**
