@@ -5,7 +5,6 @@ android-gradle = "9.4.1"
 androidx-activity-compose = "1.13.0"
 androidx-annotation = "1.10.0"
 androidx-appCompat = "1.7.1"
-androidx-benchmark = "1.4.1"
 androidx-biometric = "1.2.0-alpha05"
 androidx-compose-bom = "2026.12.00"
 androidx-constraintLayout = "2.2.2"
@@ -37,10 +36,7 @@ composeWebview = "0.33.6"
 conscrypt = "2.5.3"
 directionalViewPager = "1.0.0"
 diskLruCache = "2.0.2"
-firebase-bom = "34.15.0"
-firebase-crashlytics = "3.0.8"
 flexibleAdapter = "5.1.0"
-google-services = "4.5.0"
 haze = "1.7.2"
 image-decoder = "e03b81e18a"
 injekt = "91edab2317"
@@ -85,7 +81,6 @@ android-gradle = { module = "com.android.tools.build:gradle", version.ref = "and
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity-compose" }
 androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "androidx-annotation" }
 androidx-appCompat = { module = "androidx.appcompat:appcompat", version.ref = "androidx-appCompat" }
-androidx-benchmark-macroJunit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "androidx-benchmark" }
 androidx-biometric = { module = "androidx.biometric:biometric-ktx", version.ref = "androidx-biometric" }
 androidx-compose-animation = { module = "androidx.compose.animation:animation" }
 androidx-compose-animationGraphics = { module = "androidx.compose.animation:animation-graphics" }
@@ -133,9 +128,6 @@ composeWebview = { module = "io.github.kevinnzou:compose-webview", version.ref =
 conscrypt = { module = "org.conscrypt:conscrypt-android", version.ref = "conscrypt" }
 directionalViewPager = { module = "com.github.tachiyomiorg:DirectionalViewPager", version.ref = "directionalViewPager" }
 diskLruCache = { module = "com.jakewharton:disklrucache", version.ref = "diskLruCache" }
-firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
-firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebase-bom" }
-firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
 flexibleAdapter = { module = "eu.davidea:flexible-adapter", version.ref = "flexibleAdapter" }
 haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 image-decoder = { module = "com.github.mihonapp:image-decoder", version.ref = "image-decoder" }
@@ -202,8 +194,6 @@ android-application = { id = "com.android.application", version.ref = "android-g
 android-test = { id = "com.android.test", version.ref = "android-gradle" }
 android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "android-gradle" }
 android-library = { id = "com.android.library", version.ref = "android-gradle" }
-firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebase-crashlytics" }
-google-services = { id = "com.google.gms.google-services", version.ref = "google-services" }
 kotlin-compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin-gradle" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin-gradle" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin-gradle" }
