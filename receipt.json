@@ -1,0 +1,15 @@
+{
+  "task": "Finish komikku-revamp checkpoint: verify Rust core tests, test Gradle build, write REVAMP.md and receipt.json",
+  "status": "pass",
+  "tests": {
+    "ran": true,
+    "passed": 6,
+    "failed": 0,
+    "command": "RUSTUP_HOME=/home/hatch/.rustup CARGO_HOME=/home/hatch/.cargo PATH=\"/home/hatch/.cargo/bin:$PATH\" cargo test --manifest-path rust-core/Cargo.toml --no-fail-fast"
+  },
+  "files_changed": [
+    "REVAMP.md",
+    "receipt.json"
+  ],
+  "summary": "Verified 5 commits on revamp/kotlin-rust-v2, passed 6/6 rust-core cargo tests, logged ./gradlew assembleDebug block due to missing JDK/Android SDK/NDK, and committed REVAMP.md and receipt.json."
+}
