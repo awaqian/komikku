@@ -44,6 +44,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.SECONDARY_ALPHA
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.theme.Im0oTokens
 import tachiyomi.presentation.core.util.selectedBackground
 
 @Composable
@@ -154,6 +155,7 @@ fun MangaChapterListItem(
                         .merge(
                             color = LocalContentColor.current
                                 .copy(alpha = if (read) DISABLED_ALPHA else SECONDARY_ALPHA),
+                            fontFeatureSettings = "tnum",
                         )
                     ProvideTextStyle(value = subtitleStyle) {
                         if (date != null) {

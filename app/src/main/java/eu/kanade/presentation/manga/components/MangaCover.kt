@@ -5,10 +5,12 @@ package eu.kanade.presentation.manga.components
 import androidx.annotation.ColorInt
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -37,6 +39,7 @@ import eu.kanade.presentation.manga.components.MangaCover.Size
 import eu.kanade.tachiyomi.R
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.asMangaCover
+import tachiyomi.presentation.core.theme.Im0oTokens
 import tachiyomi.domain.manga.model.MangaCover as DomainMangaCover
 
 enum class MangaCover(val ratio: Float) {
@@ -59,7 +62,7 @@ enum class MangaCover(val ratio: Float) {
         data: Any?,
         modifier: Modifier = Modifier,
         contentDescription: String = "",
-        shape: Shape = MaterialTheme.shapes.extraSmall,
+        shape: Shape = RoundedCornerShape(Im0oTokens.RadiusMd),
         onClick: (() -> Unit)? = null,
         // KMK -->
         alpha: Float = 1f,
@@ -78,6 +81,7 @@ enum class MangaCover(val ratio: Float) {
         val modifierColored = modifier
             .aspectRatio(ratio)
             .clip(shape)
+            .border(Im0oTokens.HairlineWidth, MaterialTheme.colorScheme.outlineVariant, shape)
             // KMK -->
             .alpha(if (succeed) alpha else 1f)
             .background(bgColor ?: CoverPlaceholderColor)

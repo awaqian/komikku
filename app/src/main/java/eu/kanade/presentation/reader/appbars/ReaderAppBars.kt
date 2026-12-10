@@ -125,8 +125,8 @@ fun ReaderAppBars(
 ) {
     val isRtl = viewer is R2LPagerViewer
     val backgroundColor = MaterialTheme.colorScheme
-        .surfaceColorAtElevation(3.dp)
-        .copy(alpha = if (isSystemInDarkTheme()) 0.9f else 0.95f)
+        .surfaceContainerLow
+        .copy(alpha = if (isSystemInDarkTheme()) 0.94f else 0.96f)
     // KMK -->
     // Keeps the chapter navigator and ExhUtils clear of side system navigation buttons and display cutouts
     // (e.g. in landscape)

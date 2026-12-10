@@ -1,6 +1,8 @@
 package eu.kanade.presentation.more.settings.screen
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -144,16 +146,21 @@ object SettingsMainScreen : Screen() {
                         if (twoPane) {
                             modifier = Modifier
                                 .padding(horizontal = 8.dp)
-                                .clip(RoundedCornerShape(24.dp))
+                                .clip(RoundedCornerShape(12.dp))
                                 .then(
                                     if (selected) {
-                                        Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
+                                        Modifier
+                                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                            .border(
+                                                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                                RoundedCornerShape(12.dp),
+                                            )
                                     } else {
                                         Modifier
                                     },
                                 )
                             if (selected) {
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                contentColor = MaterialTheme.colorScheme.onSurface
                             }
                         }
                         CompositionLocalProvider(LocalContentColor provides contentColor) {

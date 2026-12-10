@@ -175,12 +175,7 @@ fun MangaInfoBox(
                         ),
                     )
                 }
-                // KMK -->
-                .background(MaterialTheme.colorScheme.surfaceTint.copy(alpha = 0.4f))
-                .blur(7.dp)
-                // .blur(4.dp)
-                // KMK <--
-                .alpha(0.2f),
+                .alpha(0.16f),
         )
 
         // Manga & source info
