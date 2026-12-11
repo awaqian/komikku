@@ -23,7 +23,7 @@ cargo ndk \
   -t arm64-v8a \
   -t armeabi-v7a \
   -t x86_64 \
-  -p 26 \
+  --platform 26 \
   -o "${OUT_DIR}" \
   build --release
 
