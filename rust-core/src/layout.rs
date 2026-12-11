@@ -25,48 +25,57 @@ pub struct LaidOutBubble {
     pub vertical_padding_dp: f32,
 }
 
+fn push_word_or_chunks(
+    word: &str,
+    limit: usize,
+    lines: &mut Vec<String>,
+    current: &mut String,
+    current_chars: &mut usize,
+) {
+    let word_chars = word.chars().count();
+    if word_chars <= limit {
+        current.push_str(word);
+        *current_chars = word_chars;
+        return;
+    }
+
+    // Break extra-long word cleanly so it doesn't overflow narrow vertical manga bubbles.
+    let mut chunk = String::new();
+    let mut chunk_chars = 0usize;
+    for ch in word.chars() {
+        chunk.push(ch);
+        chunk_chars += 1;
+        if chunk_chars >= limit {
+            lines.push(std::mem::take(&mut chunk));
+            chunk_chars = 0;
+        }
+    }
+    if !chunk.is_empty() {
+        *current = chunk;
+        *current_chars = chunk_chars;
+    } else {
+        *current_chars = 0;
+    }
+}
+
 fn wrap_words(text: &str, max_chars_per_line: usize) -> Vec<String> {
     let limit = max_chars_per_line.max(4);
     let mut lines = Vec::new();
     let mut current = String::new();
+    let mut current_chars = 0usize;
 
     for word in text.split_whitespace() {
         let word_len = word.chars().count();
         if current.is_empty() {
-            if word_len <= limit {
-                current.push_str(word);
-            } else {
-                // Break extra-long word cleanly so it doesn't overflow narrow vertical manga bubbles.
-                let mut chunk = String::new();
-                for ch in word.chars() {
-                    chunk.push(ch);
-                    if chunk.chars().count() >= limit {
-                        lines.push(std::mem::take(&mut chunk));
-                    }
-                }
-                if !chunk.is_empty() {
-                    current = chunk;
-                }
-            }
-        } else if current.chars().count() + 1 + word_len <= limit {
+            push_word_or_chunks(word, limit, &mut lines, &mut current, &mut current_chars);
+        } else if current_chars + 1 + word_len <= limit {
             current.push(' ');
             current.push_str(word);
+            current_chars += 1 + word_len;
         } else {
             lines.push(std::mem::take(&mut current));
-            if word_len <= limit {
-                current.push_str(word);
-            } else {
-                let mut chunk = String::new();
-                for ch in word.chars() {
-                    chunk.push(ch);
-                    if chunk.chars().count() >= limit {
-                        lines.push(std::mem::take(&mut chunk));
-                    }
-                }
-                if !chunk.is_empty() {
-                    current = chunk;
-                }
-            }
+            current_chars = 0;
+            push_word_or_chunks(word, limit, &mut lines, &mut current, &mut current_chars);
         }
     }
     if !current.is_empty() {
@@ -78,6 +87,14 @@ fn wrap_words(text: &str, max_chars_per_line: usize) -> Vec<String> {
     lines
 }
 
+fn sanitize_finite(v: f32, fallback: f32) -> f32 {
+    if v.is_finite() {
+        v
+    } else {
+        fallback
+    }
+}
+
 /// Computes wrapped lines, optimal font size, slight expansion for longer translations,
 /// and overlap nudging for a page's speech bubbles.
 pub fn compute_bubble_layouts(
@@ -85,8 +102,8 @@ pub fn compute_bubble_layouts(
     viewport_width_dp: f32,
     viewport_height_dp: f32,
 ) -> Vec<LaidOutBubble> {
-    let vw = viewport_width_dp.max(240.0);
-    let vh = viewport_height_dp.max(320.0);
+    let vw = sanitize_finite(viewport_width_dp, 360.0).max(240.0);
+    let vh = sanitize_finite(viewport_height_dp, 640.0).max(320.0);
     let h_pad = 6.0f32;
     let v_pad = 5.0f32;
 
@@ -108,14 +125,18 @@ pub fn compute_bubble_layouts(
 
         let box_w_dp = (rect.width() * vw - h_pad * 2.0).max(28.0);
         let box_h_dp = (rect.height() * vh - v_pad * 2.0).max(20.0);
-        let user_scale = item.font_scale.clamp(0.7, 1.6);
+        let user_scale = sanitize_finite(item.font_scale, 1.0).clamp(0.7, 1.6);
 
-        let mut chosen_size = 11.0f32 * user_scale;
-        let mut chosen_lines = wrap_words(&item.text, (box_w_dp / (chosen_size * 0.56)) as usize);
+        let min_size = 10.0f32 * user_scale;
+        let mut chosen_size = min_size;
+        let mut chosen_lines = wrap_words(
+            &item.text,
+            (box_w_dp / (chosen_size * 0.56)).floor().max(4.0) as usize,
+        );
 
         // Search largest comfortable font size from 17sp down to 10sp.
         let mut candidate = 17.0f32 * user_scale;
-        while candidate >= 10.0 * user_scale {
+        while candidate >= min_size {
             let chars_per_line = (box_w_dp / (candidate * 0.56)).floor().max(4.0) as usize;
             let lines = wrap_words(&item.text, chars_per_line);
             let line_h = candidate * 1.24;
@@ -158,8 +179,9 @@ pub fn compute_bubble_layouts(
             let y_overlap = a.top < b.bottom && b.top < a.bottom;
             if x_overlap && y_overlap {
                 let shift = (a.bottom - b.top + 0.008).min(0.06);
-                let h = out[j].rect.height();
-                out[j].rect.top = (out[j].rect.top + shift).min(0.99 - h);
+                let h = out[j].rect.height().min(0.98);
+                let max_top = (0.99 - h).max(0.01);
+                out[j].rect.top = (out[j].rect.top + shift).min(max_top);
                 out[j].rect.bottom = (out[j].rect.top + h).min(0.99);
             }
         }
@@ -172,31 +194,39 @@ pub fn compute_bubble_layouts(
 mod tests {
     use super::*;
 
+    fn sample_bubble(id: &str, left: f32, top: f32, right: f32, bottom: f32, text: &str) -> LayoutInputBubble {
+        LayoutInputBubble {
+            id: id.into(),
+            rect: NormalizedRect {
+                left,
+                top,
+                right,
+                bottom,
+            },
+            text: text.into(),
+            font_scale: 1.0,
+        }
+    }
+
     #[test]
     fn wraps_long_indonesian_translation_and_resolves_overlap() {
         let input = vec![
-            LayoutInputBubble {
-                id: "b1".into(),
-                rect: NormalizedRect {
-                    left: 0.5,
-                    top: 0.1,
-                    right: 0.85,
-                    bottom: 0.2,
-                },
-                text: "Apa yang sebenarnya terjadi di kota ini semalam?!".into(),
-                font_scale: 1.0,
-            },
-            LayoutInputBubble {
-                id: "b2".into(),
-                rect: NormalizedRect {
-                    left: 0.52,
-                    top: 0.18,
-                    right: 0.86,
-                    bottom: 0.28,
-                },
-                text: "Kita harus segera pergi sebelum fajar!".into(),
-                font_scale: 1.0,
-            },
+            sample_bubble(
+                "b1",
+                0.5,
+                0.1,
+                0.85,
+                0.2,
+                "Apa yang sebenarnya terjadi di kota ini semalam?!",
+            ),
+            sample_bubble(
+                "b2",
+                0.52,
+                0.18,
+                0.86,
+                0.28,
+                "Kita harus segera pergi sebelum fajar!",
+            ),
         ];
 
         let laid = compute_bubble_layouts(&input, 390.0, 844.0);
@@ -204,5 +234,53 @@ mod tests {
         assert!(!laid[0].lines.is_empty());
         assert!(laid[0].font_size_sp >= 9.5);
         assert!(laid[1].rect.top >= laid[0].rect.bottom - 0.03);
+    }
+
+    #[test]
+    fn empty_input_returns_empty_and_blank_text_produces_single_empty_line() {
+        assert!(compute_bubble_layouts(&[], 390.0, 844.0).is_empty());
+
+        let blank = vec![sample_bubble("empty", 0.2, 0.2, 0.5, 0.3, "   \n\t ")];
+        let out = compute_bubble_layouts(&blank, 390.0, 844.0);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].lines, vec![""]);
+    }
+
+    #[test]
+    fn expands_tiny_rect_to_minimum_legible_dimensions() {
+        let tiny = vec![sample_bubble("tiny", 0.5, 0.5, 0.51, 0.51, "Hai!")];
+        let out = compute_bubble_layouts(&tiny, 390.0, 844.0);
+        assert!(out[0].rect.width() >= 0.139);
+        assert!(out[0].rect.height() >= 0.054);
+    }
+
+    #[test]
+    fn breaks_extra_long_word_cleanly_and_handles_unicode() {
+        let lines = wrap_words("supercalifragilisticexpialidocious", 8);
+        assert!(lines.len() >= 4);
+        assert!(lines.iter().all(|l| l.chars().count() <= 8));
+
+        let unicode = wrap_words("これはテストの長い日本語メッセージです", 6);
+        assert!(unicode.len() >= 3);
+        assert!(unicode.iter().all(|l| l.chars().count() <= 6));
+    }
+
+    #[test]
+    fn sanitizes_nan_and_clamps_font_scale_and_tall_overlap_boxes() {
+        let mut b1 = sample_bubble("nan", f32::NAN, -1.0, 0.4, 0.95, "Teks panjang");
+        b1.font_scale = f32::NAN;
+        let mut b2 = sample_bubble("tall", 0.1, 0.1, 0.4, 0.98, "Teks kedua");
+        b2.font_scale = 99.0;
+
+        let out = compute_bubble_layouts(&[b1, b2], f32::NAN, -100.0);
+        assert_eq!(out.len(), 2);
+        for b in &out {
+            assert!(b.font_size_sp.is_finite());
+            assert!(b.line_height_sp.is_finite());
+            assert!(b.rect.left >= 0.0 && b.rect.top >= 0.0);
+            assert!(b.rect.right <= 1.0 && b.rect.bottom <= 1.0);
+            assert!(b.rect.top <= b.rect.bottom);
+        }
+        assert!((out[1].font_size_sp - 17.0 * 1.6).abs() < 0.01);
     }
 }
