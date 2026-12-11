@@ -49,9 +49,10 @@ jobs:
         shell: bash
         run: |
           NDK_VERSION="$(sed -n 's/^android-ndk = "\(.*\)"/\1/p' gradle/mihon.versions.toml)"
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager --install "ndk;${NDK_VERSION}"
-          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
+          SDKMANAGER="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "${SDKMANAGER}" --licenses >/dev/null || true
+          "${SDKMANAGER}" --install "ndk;${NDK_VERSION}"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
 
       - name: Set up Rust toolchain
         uses: dtolnay/rust-toolchain@stable
