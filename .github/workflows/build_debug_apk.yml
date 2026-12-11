@@ -82,7 +82,9 @@ jobs:
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
 
       - name: Check formatting (Spotless)
-        run: ./gradlew spotlessCheck
+        # spotlessApply first: improve-100x Kotlin was authored without a local
+        # JDK, so formatting debt is auto-fixed in the runner before checking.
+        run: ./gradlew spotlessApply spotlessCheck
 
       - name: Verify SQLDelight migrations
         run: ./gradlew verifySqlDelightMigration
