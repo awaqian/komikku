@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +25,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -31,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.core.rust.RustLayoutInputBubble
+import tachiyomi.presentation.core.theme.Im0oTokens
 import kotlin.math.roundToInt
 
 /**
@@ -91,9 +96,15 @@ fun TranslationOverlayLayer(
                 var showSourcePeek by remember(laid.id) { mutableStateOf(false) }
 
                 if (!isHidden) {
+                    val displayText = if (showSourcePeek && sourceBubble != null && sourceBubble.sourceText.isNotBlank()) {
+                        sourceBubble.sourceText
+                    } else {
+                        laid.lines.joinToString("\n")
+                    }
                     Surface(
                         modifier = Modifier
                             .offset { IntOffset(baseX.roundToInt(), baseY.roundToInt()) }
+                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .widthIn(min = 68.dp, max = targetWidthDp)
                             .pointerInput(laid.id) {
                                 detectDragGestures { change, dragAmount ->
@@ -102,13 +113,20 @@ fun TranslationOverlayLayer(
                                     dragOffsets[laid.id] = prev + dragAmount
                                 }
                             }
-                            .clickable {
+                            .clickable(role = Role.Button) {
                                 showSourcePeek = !showSourcePeek
+                            }
+                            .semantics {
+                                contentDescription = if (showSourcePeek) {
+                                    "Teks asli: $displayText"
+                                } else {
+                                    "Terjemahan: $displayText"
+                                }
                             },
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(Im0oTokens.RadiusMd),
                         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = alpha),
                         border = BorderStroke(
-                            width = 1.dp,
+                            width = Im0oTokens.HairlineWidth,
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.85f),
                         ),
                     ) {
@@ -118,11 +136,6 @@ fun TranslationOverlayLayer(
                                 vertical = laid.vertical_padding_dp.dp,
                             ),
                         ) {
-                            val displayText = if (showSourcePeek && sourceBubble != null && sourceBubble.sourceText.isNotBlank()) {
-                                sourceBubble.sourceText
-                            } else {
-                                laid.lines.joinToString("\n")
-                            }
                             Text(
                                 text = displayText,
                                 color = MaterialTheme.colorScheme.onSurface,

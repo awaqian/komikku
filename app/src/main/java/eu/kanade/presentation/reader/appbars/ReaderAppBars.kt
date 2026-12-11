@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,7 +45,10 @@ import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -56,6 +61,7 @@ import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.R2LPagerViewer
 import kotlinx.collections.immutable.ImmutableSet
 import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.presentation.core.theme.Im0oTokens
 
 private val readerBarsSlideAnimationSpec = tween<IntOffset>(200)
 private val readerBarsFadeAnimationSpec = tween<Float>(150)
@@ -344,92 +350,118 @@ private fun ReaderTranslationBar(
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val touchMinSize = 48.dp
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(Im0oTokens.RadiusLg),
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(Im0oTokens.HairlineWidth, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+        Column(modifier = Modifier.padding(horizontal = Im0oTokens.Space3, vertical = Im0oTokens.Space2)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(Im0oTokens.Space1),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(
-                    modifier = Modifier.clickable(onClick = onToggleTranslation),
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (status.enabled) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    },
-                    border = BorderStroke(
-                        1.dp,
-                        if (status.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                    ),
+                Box(
+                    modifier = Modifier
+                        .sizeIn(minWidth = touchMinSize, minHeight = touchMinSize)
+                        .clip(RoundedCornerShape(Im0oTokens.RadiusMd))
+                        .clickable(role = Role.Button, onClick = onToggleTranslation),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        val contentTint = if (status.enabled) {
-                            MaterialTheme.colorScheme.onPrimary
+                    Surface(
+                        shape = RoundedCornerShape(Im0oTokens.RadiusMd),
+                        color = if (status.enabled) {
+                            MaterialTheme.colorScheme.primary
                         } else {
-                            MaterialTheme.colorScheme.onSurface
+                            MaterialTheme.colorScheme.surfaceContainer
+                        },
+                        border = BorderStroke(
+                            Im0oTokens.HairlineWidth,
+                            if (status.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                        ),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = Im0oTokens.Space3, vertical = Im0oTokens.Space2),
+                            horizontalArrangement = Arrangement.spacedBy(Im0oTokens.Space2),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val contentTint = if (status.enabled) {
+                                MaterialTheme.colorScheme.onPrimary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            }
+                            Icon(
+                                imageVector = Icons.Outlined.Translate,
+                                contentDescription = null,
+                                tint = contentTint,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = if (status.enabled) "Terjemahkan: ON" else "Terjemahkan",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = contentTint,
+                            )
                         }
-                        Icon(
-                            imageVector = Icons.Outlined.Translate,
-                            contentDescription = null,
-                            tint = contentTint,
-                            modifier = Modifier.size(16.dp),
-                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .sizeIn(minWidth = touchMinSize, minHeight = touchMinSize)
+                        .clip(RoundedCornerShape(Im0oTokens.RadiusMd))
+                        .clickable(role = Role.Button, onClick = onCycleLanguage)
+                        .semantics {
+                            contentDescription = "Ganti bahasa terjemahan (${status.targetLanguage.displayName})"
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(Im0oTokens.RadiusMd),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        border = BorderStroke(Im0oTokens.HairlineWidth, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
                         Text(
-                            text = if (status.enabled) "Terjemahkan: ON" else "Terjemahkan",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = contentTint,
+                            text = status.targetLanguage.shortBadge,
+                            style = Im0oTokens.TabularMetaStyle,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = Im0oTokens.Space3, vertical = Im0oTokens.Space2),
                         )
                     }
                 }
 
-                Surface(
-                    modifier = Modifier.clickable(onClick = onCycleLanguage),
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Text(
-                        text = status.targetLanguage.shortBadge,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontFeatureSettings = "tnum",
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
-                }
-
                 if (status.enabled) {
-                    Surface(
-                        modifier = Modifier.clickable(onClick = onToggleOverlay),
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    Box(
+                        modifier = Modifier
+                            .sizeIn(minWidth = touchMinSize, minHeight = touchMinSize)
+                            .clip(RoundedCornerShape(Im0oTokens.RadiusMd))
+                            .clickable(role = Role.Button, onClick = onToggleOverlay),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = if (status.overlaysVisible) {
-                                Icons.Outlined.Visibility
-                            } else {
-                                Icons.Outlined.VisibilityOff
-                            },
-                            contentDescription = "Tampilkan atau sembunyikan overlay terjemahan",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .padding(horizontal = 8.dp, vertical = 5.dp)
-                                .size(16.dp),
-                        )
+                        Surface(
+                            shape = RoundedCornerShape(Im0oTokens.RadiusMd),
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                            border = BorderStroke(Im0oTokens.HairlineWidth, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Icon(
+                                imageVector = if (status.overlaysVisible) {
+                                    Icons.Outlined.Visibility
+                                } else {
+                                    Icons.Outlined.VisibilityOff
+                                },
+                                contentDescription = if (status.overlaysVisible) {
+                                    "Sembunyikan overlay terjemahan"
+                                } else {
+                                    "Tampilkan overlay terjemahan"
+                                },
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .padding(horizontal = Im0oTokens.Space2, vertical = Im0oTokens.Space2)
+                                    .size(16.dp),
+                            )
+                        }
                     }
                 }
 
@@ -440,10 +472,7 @@ private fun ReaderTranslationBar(
                     val total = status.totalPages
                     Text(
                         text = if (status.isProcessing) "$done/$total..." else "$done/$total",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                            fontFeatureSettings = "tnum",
-                        ),
+                        style = Im0oTokens.TabularMetaStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -463,9 +492,9 @@ private fun ReaderTranslationBar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 6.dp),
+                        .padding(top = Im0oTokens.Space1),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Im0oTokens.Space1),
                 ) {
                     Text(
                         text = status.lastError,

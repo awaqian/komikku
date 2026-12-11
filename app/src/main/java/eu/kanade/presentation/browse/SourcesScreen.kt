@@ -58,6 +58,7 @@ import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
+import tachiyomi.presentation.core.theme.Im0oTokens
 import tachiyomi.presentation.core.theme.header
 import tachiyomi.source.local.LocalSource
 import tachiyomi.source.local.isLocal
@@ -121,7 +122,7 @@ fun SourcesScreen(
                                     // SY <--
                                 )
                                 HorizontalDivider(
-                                    thickness = 1.dp,
+                                    thickness = Im0oTokens.HairlineWidth,
                                     color = MaterialTheme.colorScheme.outlineVariant,
                                 )
                             }

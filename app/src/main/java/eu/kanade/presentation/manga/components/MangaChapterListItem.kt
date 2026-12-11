@@ -111,11 +111,16 @@ fun MangaChapterListItem(
                     onClick = onClick,
                     onLongClick = onLongClick,
                 )
-                .padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
+                .padding(
+                    start = Im0oTokens.Space4,
+                    top = Im0oTokens.Space3,
+                    end = Im0oTokens.Space2,
+                    bottom = Im0oTokens.Space3,
+                ),
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(Im0oTokens.Space1),
             ) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -127,8 +132,8 @@ fun MangaChapterListItem(
                             imageVector = Icons.Filled.Circle,
                             contentDescription = stringResource(MR.strings.unread),
                             modifier = Modifier
-                                .height(8.dp)
-                                .padding(end = 4.dp),
+                                .height(Im0oTokens.Space2)
+                                .padding(end = Im0oTokens.Space1),
                             tint = MaterialTheme.colorScheme.primary,
                         )
                     }
@@ -204,7 +209,7 @@ fun MangaChapterListItem(
 
             ChapterDownloadIndicator(
                 enabled = downloadIndicatorEnabled,
-                modifier = Modifier.padding(start = 4.dp),
+                modifier = Modifier.padding(start = Im0oTokens.Space1),
                 downloadStateProvider = downloadStateProvider,
                 downloadProgressProvider = downloadProgressProvider,
                 onClick = { onDownloadClick?.invoke(it) },

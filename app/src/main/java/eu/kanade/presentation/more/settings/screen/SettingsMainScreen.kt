@@ -57,6 +57,7 @@ import tachiyomi.i18n.kmk.KMR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.theme.Im0oTokens
 import cafe.adriel.voyager.core.screen.Screen as VoyagerScreen
 
 object SettingsMainScreen : Screen() {
@@ -145,15 +146,15 @@ object SettingsMainScreen : Screen() {
                         var contentColor = LocalContentColor.current
                         if (twoPane) {
                             modifier = Modifier
-                                .padding(horizontal = 8.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .padding(horizontal = Im0oTokens.Space2)
+                                .clip(RoundedCornerShape(Im0oTokens.RadiusLg))
                                 .then(
                                     if (selected) {
                                         Modifier
                                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                                             .border(
-                                                BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                                RoundedCornerShape(12.dp),
+                                                BorderStroke(Im0oTokens.HairlineWidth, MaterialTheme.colorScheme.outlineVariant),
+                                                RoundedCornerShape(Im0oTokens.RadiusLg),
                                             )
                                     } else {
                                         Modifier

@@ -5,6 +5,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.ArrowDownward
@@ -88,7 +89,7 @@ private fun NotDownloadedIndicator(
 ) {
     Box(
         modifier = modifier
-            .size(IconButtonTokens.StateLayerSize)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .commonClickable(
                 enabled = enabled,
                 hapticFeedback = LocalHapticFeedback.current,
@@ -118,7 +119,7 @@ private fun DownloadingIndicator(
     var isMenuExpanded by remember { mutableStateOf(false) }
     Box(
         modifier = modifier
-            .size(IconButtonTokens.StateLayerSize)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .commonClickable(
                 enabled = enabled,
                 hapticFeedback = LocalHapticFeedback.current,
@@ -180,7 +181,7 @@ private fun DownloadingIndicator(
         }
         Icon(
             imageVector = Icons.Outlined.ArrowDownward,
-            contentDescription = null,
+            contentDescription = stringResource(MR.strings.ext_downloading),
             modifier = ArrowModifier,
             tint = arrowColor,
         )
@@ -196,7 +197,7 @@ private fun DownloadedIndicator(
     var isMenuExpanded by remember { mutableStateOf(false) }
     Box(
         modifier = modifier
-            .size(IconButtonTokens.StateLayerSize)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .commonClickable(
                 enabled = enabled,
                 hapticFeedback = LocalHapticFeedback.current,
@@ -207,7 +208,7 @@ private fun DownloadedIndicator(
     ) {
         Icon(
             imageVector = Icons.Filled.CheckCircle,
-            contentDescription = null,
+            contentDescription = stringResource(MR.strings.label_downloaded),
             modifier = Modifier.size(IndicatorSize),
             tint = MaterialTheme.colorScheme.primary, // KMK: onSurfaceVariant
         )
@@ -231,7 +232,7 @@ private fun ErrorIndicator(
 ) {
     Box(
         modifier = modifier
-            .size(IconButtonTokens.StateLayerSize)
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .commonClickable(
                 enabled = enabled,
                 hapticFeedback = LocalHapticFeedback.current,
