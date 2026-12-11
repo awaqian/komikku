@@ -1518,6 +1518,15 @@ class ReaderViewModel @JvmOverloads constructor(
         chapterTranslationManager.cycleTargetLanguage(pageIdx)
     }
 
+    fun retryChapterTranslation() {
+        val pageIdx = (state.value.currentPage - 1).coerceAtLeast(0)
+        chapterTranslationManager.retryFailedPages(pageIdx)
+    }
+
+    fun dismissTranslationError() {
+        chapterTranslationManager.dismissError()
+    }
+
     @Immutable
     data class State(
         val manga: Manga? = null,

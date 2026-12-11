@@ -3,7 +3,12 @@ package eu.kanade.tachiyomi.ui.reader.translator
 import android.util.Base64
 import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.core.rust.RustNormalizedRect
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -15,11 +20,17 @@ import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.IOException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlin.random.Random
 
 sealed class TranslationFailure(message: String) : Exception(message) {
     class NotConfigured(reason: String) : TranslationFailure(reason)
@@ -185,29 +196,108 @@ class OpenAiCompatibleTranslator(
         return normalizeChatCompletionsUrl(base)
     }
 
-    private fun executeChatCompletion(endpoint: String, apiKey: String, bodyJson: String): String {
-        val req = Request.Builder()
-            .url(endpoint)
-            .header("Authorization", "Bearer $apiKey")
-            .header("Content-Type", "application/json")
-            .post(bodyJson.toRequestBody("application/json; charset=utf-8".toMediaType()))
-            .build()
+    private suspend fun executeChatCompletion(endpoint: String, apiKey: String, bodyJson: String): String {
+        val maxAttempts = 3
+        var lastError: Throwable? = null
 
-        httpClient.newCall(req).execute().use { resp ->
-            val raw = resp.body.string()
-            if (!resp.isSuccessful) {
-                val safeDetail = raw.take(240).replace(apiKey, "[REDACTED]")
-                throw TranslationFailure.ApiRejected(resp.code, safeDetail)
+        for (attempt in 0 until maxAttempts) {
+            currentCoroutineContext().ensureActive()
+            val req = Request.Builder()
+                .url(endpoint)
+                .header("Authorization", "Bearer $apiKey")
+                .header("Content-Type", "application/json")
+                .post(bodyJson.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+
+            try {
+                return executeSingleCall(req, apiKey)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: RetryableHttpException) {
+                lastError = e.failure
+                if (attempt == maxAttempts - 1) throw e.failure
+                val backoffMs = e.retryAfterMs ?: computeBackoffMs(attempt)
+                delay(backoffMs)
+            } catch (e: IOException) {
+                val safeMsg = (e.message ?: "Koneksi terputus").replace(apiKey, "[REDACTED]")
+                val wrapped = IOException(safeMsg, e)
+                lastError = wrapped
+                if (attempt == maxAttempts - 1) throw wrapped
+                delay(computeBackoffMs(attempt))
             }
-            val root = runCatching { json.parseToJsonElement(raw).jsonObject }
-                .getOrElse { throw TranslationFailure.ParseError("Respons API bukan JSON valid") }
-            val choices = root["choices"]?.jsonArray
-                ?: throw TranslationFailure.ParseError("Field `choices` tidak ditemukan pada respons")
-            val firstMsg = choices.firstOrNull()?.jsonObject?.get("message")?.jsonObject
-                ?: throw TranslationFailure.ParseError("Field `message` kosong pada respons")
-            return firstMsg["content"]?.jsonPrimitive?.contentOrNull
-                ?: throw TranslationFailure.ParseError("Konten terjemahan kosong")
         }
+        throw lastError ?: TranslationFailure.ApiRejected(0, "Gagal menghubungi endpoint terjemahan")
+    }
+
+    private suspend fun executeSingleCall(req: Request, apiKey: String): String {
+        val call = httpClient.newCall(req)
+        return suspendCancellableCoroutine { cont ->
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(
+                object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        if (cont.isActive) {
+                            cont.resumeWithException(e)
+                        }
+                    }
+
+                    override fun onResponse(call: Call, response: Response) {
+                        response.use { resp ->
+                            val raw = runCatching { resp.body.string() }.getOrDefault("")
+                            if (!resp.isSuccessful) {
+                                val safeDetail = raw.take(240).replace(apiKey, "[REDACTED]")
+                                val failure = TranslationFailure.ApiRejected(resp.code, safeDetail)
+                                if (resp.code in RETRYABLE_HTTP_CODES) {
+                                    val retryAfterMs = resp.header("Retry-After")
+                                        ?.trim()
+                                        ?.toLongOrNull()
+                                        ?.times(1000L)
+                                        ?.coerceIn(500L, 10_000L)
+                                    cont.resumeWithException(RetryableHttpException(failure, retryAfterMs))
+                                } else {
+                                    cont.resumeWithException(failure)
+                                }
+                                return
+                            }
+
+                            val result = runCatching {
+                                val root = runCatching { json.parseToJsonElement(raw).jsonObject }
+                                    .getOrElse { throw TranslationFailure.ParseError("Respons API bukan JSON valid") }
+                                val choices = root["choices"]?.jsonArray
+                                    ?: throw TranslationFailure.ParseError("Field `choices` tidak ditemukan pada respons")
+                                val firstMsg = choices.firstOrNull()?.jsonObject?.get("message")?.jsonObject
+                                    ?: throw TranslationFailure.ParseError("Field `message` kosong pada respons")
+                                firstMsg["content"]?.jsonPrimitive?.contentOrNull
+                                    ?: throw TranslationFailure.ParseError("Konten terjemahan kosong")
+                            }
+                            result.fold(
+                                onSuccess = { content ->
+                                    if (cont.isActive) cont.resume(content)
+                                },
+                                onFailure = { err ->
+                                    if (cont.isActive) cont.resumeWithException(err)
+                                },
+                            )
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    private fun computeBackoffMs(attempt: Int): Long {
+        val base = 600L * (1L shl attempt.coerceAtMost(4))
+        val jitter = Random.nextLong(0L, 250L)
+        return (base + jitter).coerceAtMost(8_000L)
+    }
+
+    private class RetryableHttpException(
+        val failure: TranslationFailure.ApiRejected,
+        val retryAfterMs: Long?,
+    ) : Exception(failure.message, failure)
+
+    companion object {
+        private val RETRYABLE_HTTP_CODES = setOf(408, 429, 500, 502, 503, 504)
     }
 
     private fun parseIdTranslationArray(content: String): Map<String, String> {

@@ -16,6 +16,7 @@ class TranslationCacheStore(
     context: Context,
     private val maxCacheBytes: Long = 256L * 1024L * 1024L,
 ) {
+    private val ioLock = Any()
     private val cacheDir = File(context.cacheDir, "komikku_translations").apply { mkdirs() }
     private val json = Json {
         ignoreUnknownKeys = true
@@ -24,36 +25,51 @@ class TranslationCacheStore(
 
     fun get(cacheKey: String): PageTranslationResult? {
         if (cacheKey.isBlank()) return null
-        val file = entryFile(cacheKey)
-        if (!file.exists()) return null
-        return runCatching {
-            file.setLastModified(System.currentTimeMillis())
-            json.decodeFromString<PageTranslationResult>(file.readText())
-        }.getOrNull()
+        return synchronized(ioLock) {
+            val file = entryFile(cacheKey)
+            if (!file.exists()) return@synchronized null
+            runCatching {
+                file.setLastModified(System.currentTimeMillis())
+                json.decodeFromString<PageTranslationResult>(file.readText())
+            }.onFailure {
+                runCatching { file.delete() }
+            }.getOrNull()
+        }
     }
 
     fun put(result: PageTranslationResult) {
         if (result.cacheKey.isBlank()) return
-        runCatching {
-            if (!cacheDir.exists()) cacheDir.mkdirs()
-            val file = entryFile(result.cacheKey)
-            file.writeText(json.encodeToString(result))
-            trimIfNeeded()
+        synchronized(ioLock) {
+            runCatching {
+                if (!cacheDir.exists()) cacheDir.mkdirs()
+                val file = entryFile(result.cacheKey)
+                val tmp = File(cacheDir, "${file.name}.tmp")
+                tmp.writeText(json.encodeToString(result))
+                if (!tmp.renameTo(file)) {
+                    tmp.copyTo(file, overwrite = true)
+                    tmp.delete()
+                }
+                trimIfNeeded()
+            }
         }
     }
 
     fun clearAll(): Int {
-        val files = cacheDir.listFiles() ?: return 0
-        var removed = 0
-        for (f in files) {
-            if (f.isFile && f.delete()) removed++
+        return synchronized(ioLock) {
+            val files = cacheDir.listFiles() ?: return@synchronized 0
+            var removed = 0
+            for (f in files) {
+                if (f.isFile && f.delete()) removed++
+            }
+            removed
         }
-        return removed
     }
 
     fun totalSizeBytes(): Long {
-        val files = cacheDir.listFiles() ?: return 0L
-        return files.filter { it.isFile }.sumOf { it.length() }
+        return synchronized(ioLock) {
+            val files = cacheDir.listFiles() ?: return@synchronized 0L
+            files.filter { it.isFile && it.extension == "json" }.sumOf { it.length() }
+        }
     }
 
     private fun entryFile(cacheKey: String): File {
@@ -62,7 +78,7 @@ class TranslationCacheStore(
     }
 
     private fun trimIfNeeded() {
-        val files = cacheDir.listFiles()?.filter { it.isFile } ?: return
+        val files = cacheDir.listFiles()?.filter { it.isFile && it.extension == "json" } ?: return
         var total = files.sumOf { it.length() }
         if (total <= maxCacheBytes) return
 

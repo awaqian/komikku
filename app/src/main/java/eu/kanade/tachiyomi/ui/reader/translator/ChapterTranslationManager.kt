@@ -4,6 +4,7 @@ import android.content.Context
 import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.core.rust.RustTranslationJob
 import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.ui.reader.loader.HttpPageLoader
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import kotlinx.coroutines.CancellationException
@@ -12,7 +13,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Coordinates per-chapter non-destructive translation in the background.
@@ -48,6 +52,7 @@ class ChapterTranslationManager(
     val pageResults: StateFlow<Map<Int, PageTranslationResult>> = _pageResults.asStateFlow()
 
     private val pageLookup = ConcurrentHashMap<Int, ReaderPage>()
+    private val chapterGeneration = AtomicLong(0L)
     private var activeChapter: ReaderChapter? = null
     private var activeChapterId: Long = -1L
     private var currentPageIndex: Int = 0
@@ -56,6 +61,7 @@ class ChapterTranslationManager(
     fun setChapter(chapter: ReaderChapter?, currentPageIdx: Int = 0) {
         val newId = chapter?.chapter?.id ?: -1L
         if (newId == activeChapterId && activeChapter != null) {
+            chapter?.pages?.forEach { p -> pageLookup[p.index] = p }
             reprioritize(currentPageIdx)
             return
         }
@@ -103,6 +109,21 @@ class ChapterTranslationManager(
         _status.update { it.copy(overlaysVisible = !it.overlaysVisible) }
     }
 
+    fun dismissError() {
+        _status.update { it.copy(lastError = null) }
+    }
+
+    fun retryFailedPages(currentPageIdx: Int) {
+        currentPageIndex = currentPageIdx.coerceAtLeast(0)
+        if (!_status.value.enabled) {
+            _status.update { it.copy(enabled = true, lastError = null) }
+        } else {
+            _status.update { it.copy(lastError = null) }
+        }
+        stopWorkersAndCancelQueue()
+        startOrResumeChapter(currentPageIndex, skipCachedPages = true)
+    }
+
     fun cycleTargetLanguage(currentPageIdx: Int) {
         val next = when (_status.value.targetLanguage) {
             TranslationTargetLanguage.INDONESIAN -> TranslationTargetLanguage.ENGLISH
@@ -138,7 +159,18 @@ class ChapterTranslationManager(
         scope.cancel()
     }
 
-    private fun startOrResumeChapter(startPageIdx: Int) {
+    private fun currentModeTag(): String {
+        val ocrMode = preferences.ocrMode.get()
+        val allowCloudImages = preferences.allowSendRawImagesToCloud.get()
+        return if (ocrMode == OcrMode.CLOUD_VISION && allowCloudImages) {
+            "cloud-vision"
+        } else {
+            val rtlTag = if (preferences.readingOrderRtl.get()) "rtl" else "ltr"
+            "on-device-$rtlTag"
+        }
+    }
+
+    private fun startOrResumeChapter(startPageIdx: Int, skipCachedPages: Boolean = false) {
         val chapter = activeChapter ?: return
         val cid = chapter.chapter.id ?: return
         val pages = chapter.pages.orEmpty()
@@ -157,85 +189,98 @@ class ChapterTranslationManager(
         }
 
         val targetLang = _status.value.targetLanguage
-        val modelId = preferences.apiModel.get().ifBlank { "default" }
+        val modelId = preferences.apiModel.get().trim().ifBlank { "default" }
+        val modeTag = currentModeTag()
+        val jobKeySuffix = "${targetLang.code}:$modelId:$modeTag"
         val prefetchAll = preferences.autoPrefetchChapter.get()
+        val existingResults = _pageResults.value
 
-        val jobs = if (prefetchAll) {
-            pages.map { page ->
-                RustTranslationJob(
-                    job_id = "tr-$cid-${page.index}-${targetLang.code}",
-                    chapter_id = cid,
-                    page_index = page.index,
-                    cache_key = "${targetLang.code}:$modelId",
-                    priority = if (page.index == startPageIdx) 10_000 else 100,
-                )
-            }
+        val candidatePages = if (prefetchAll) {
+            pages
         } else {
-            listOfNotNull(pages.getOrNull(startPageIdx)).map { page ->
-                RustTranslationJob(
-                    job_id = "tr-$cid-${page.index}-${targetLang.code}",
-                    chapter_id = cid,
-                    page_index = page.index,
-                    cache_key = "${targetLang.code}:$modelId",
-                    priority = 10_000,
-                )
-            }
+            listOfNotNull(pages.getOrNull(startPageIdx))
+        }.filter { page ->
+            !skipCachedPages || !existingResults.containsKey(page.index)
         }
 
+        val jobs = candidatePages.map { page ->
+            RustTranslationJob(
+                job_id = "tr-$cid-${page.index}-$jobKeySuffix",
+                chapter_id = cid,
+                page_index = page.index,
+                cache_key = jobKeySuffix,
+                priority = if (page.index == startPageIdx) 10_000 else 100,
+            )
+        }
+
+        val generation = chapterGeneration.get()
         RustCoreBridge.enqueueChapter(cid, jobs)
         RustCoreBridge.reprioritizeChapter(cid, startPageIdx)
-        refreshProgressFromRust(cid)
-        launchWorkersIfNeeded(cid)
+        refreshProgressFromRust(cid, generation)
+        if (jobs.isNotEmpty()) {
+            launchWorkersIfNeeded(cid, generation)
+        }
     }
 
     private fun enqueueSinglePageIfNeeded(cid: Long, pageIdx: Int) {
-        val page = pageLookup[pageIdx] ?: return
+        pageLookup[pageIdx] ?: return
         if (_pageResults.value.containsKey(pageIdx)) return
         val targetLang = _status.value.targetLanguage
-        val modelId = preferences.apiModel.get().ifBlank { "default" }
+        val modelId = preferences.apiModel.get().trim().ifBlank { "default" }
+        val modeTag = currentModeTag()
+        val jobKeySuffix = "${targetLang.code}:$modelId:$modeTag"
+        val generation = chapterGeneration.get()
         RustCoreBridge.enqueueChapter(
             cid,
             listOf(
                 RustTranslationJob(
-                    job_id = "tr-$cid-$pageIdx-${targetLang.code}",
+                    job_id = "tr-$cid-$pageIdx-$jobKeySuffix",
                     chapter_id = cid,
                     page_index = pageIdx,
-                    cache_key = "${targetLang.code}:$modelId",
+                    cache_key = jobKeySuffix,
                     priority = 10_000,
                 ),
             ),
         )
-        refreshProgressFromRust(cid)
-        launchWorkersIfNeeded(cid)
+        refreshProgressFromRust(cid, generation)
+        launchWorkersIfNeeded(cid, generation)
     }
 
-    private fun launchWorkersIfNeeded(expectedChapterId: Long) {
+    private fun launchWorkersIfNeeded(expectedChapterId: Long, expectedGeneration: Long) {
         if (workerJobs.any { it.isActive }) return
         _status.update { it.copy(isProcessing = true) }
 
         workerJobs = List(2) {
             scope.launch {
-                while (_status.value.enabled && activeChapterId == expectedChapterId) {
+                while (
+                    _status.value.enabled &&
+                    activeChapterId == expectedChapterId &&
+                    chapterGeneration.get() == expectedGeneration
+                ) {
                     val job = RustCoreBridge.nextJob() ?: break
-                    if (job.chapter_id != expectedChapterId) {
+                    if (job.chapter_id != expectedChapterId || chapterGeneration.get() != expectedGeneration) {
                         RustCoreBridge.markDone(job.chapter_id, job.job_id, success = false)
                         continue
                     }
 
                     val success = runCatching {
-                        processPageJob(job)
+                        processPageJob(job, expectedGeneration)
                     }.onFailure { err ->
                         if (err is CancellationException) throw err
-                        _status.update { st ->
-                            st.copy(lastError = err.message ?: "Gagal menerjemahkan halaman ${job.page_index + 1}")
+                        if (chapterGeneration.get() == expectedGeneration && activeChapterId == expectedChapterId) {
+                            _status.update { st ->
+                                st.copy(lastError = err.message ?: "Gagal menerjemahkan halaman ${job.page_index + 1}")
+                            }
                         }
-                    }.isSuccess
+                    }.getOrDefault(false)
 
-                    RustCoreBridge.markDone(job.chapter_id, job.job_id, success)
-                    refreshProgressFromRust(expectedChapterId)
+                    if (chapterGeneration.get() == expectedGeneration && activeChapterId == expectedChapterId) {
+                        RustCoreBridge.markDone(job.chapter_id, job.job_id, success)
+                        refreshProgressFromRust(expectedChapterId, expectedGeneration)
+                    }
                 }
 
-                if (activeChapterId == expectedChapterId) {
+                if (activeChapterId == expectedChapterId && chapterGeneration.get() == expectedGeneration) {
                     val prog = RustCoreBridge.progress(expectedChapterId)
                     if (prog.pending == 0) {
                         _status.update { it.copy(isProcessing = false) }
@@ -245,47 +290,73 @@ class ChapterTranslationManager(
         }
     }
 
-    private suspend fun processPageJob(job: RustTranslationJob) {
-        val page = pageLookup[job.page_index] ?: return
+    private suspend fun processPageJob(job: RustTranslationJob, expectedGeneration: Long): Boolean {
+        currentCoroutineContext().ensureActive()
+        if (chapterGeneration.get() != expectedGeneration) return false
+        val page = pageLookup[job.page_index] ?: return false
+
+        // Nudge HttpPageLoader if this upcoming page hasn't started loading into chapter cache yet.
+        if (page.stream == null && page.status == Page.State.Queue) {
+            (activeChapter?.pageLoader as? HttpPageLoader)?.let { loader ->
+                loader.boostPage(page)
+                loader.prefetchChapterPages(page.index + 1, 3)
+            }
+        }
 
         // Wait briefly if page image is still downloading into chapter cache.
         var attempts = 0
-        while (page.stream == null && attempts < 20) {
-            if (page.status is Page.State.Error) return
+        while (page.stream == null && attempts < 24) {
+            currentCoroutineContext().ensureActive()
+            if (chapterGeneration.get() != expectedGeneration) return false
+            if (page.status is Page.State.Error) {
+                throw IllegalStateException("Halaman ${job.page_index + 1} gagal dimuat")
+            }
             delay(250)
             attempts++
         }
-        val streamProvider = page.stream ?: return
+        val streamProvider = page.stream
+            ?: throw IllegalStateException("Timeout menunggu gambar halaman ${job.page_index + 1}")
         val bytes = streamProvider().use { it.readBytes() }
-        if (bytes.isEmpty()) return
+        if (bytes.isEmpty()) return false
+
+        currentCoroutineContext().ensureActive()
+        if (chapterGeneration.get() != expectedGeneration) return false
 
         val pageHash = RustCoreBridge.hashPageBytes(bytes)
         val targetLang = _status.value.targetLanguage
         val modelId = preferences.apiModel.get().trim().ifBlank { "default" }
         val ocrMode = preferences.ocrMode.get()
+        val allowCloudImages = preferences.allowSendRawImagesToCloud.get()
+        val useCloudVision = ocrMode == OcrMode.CLOUD_VISION && allowCloudImages
+        val rtlOrder = preferences.readingOrderRtl.get()
+        val modeTag = if (useCloudVision) "cloud-vision" else "on-device-${if (rtlOrder) "rtl" else "ltr"}"
+
         val cacheKey = RustCoreBridge.translationCacheKey(
             pageHash = pageHash,
             targetLang = targetLang.code,
-            modelId = "$modelId:${ocrMode.name}",
-            promptVersion = 1,
+            modelId = "$modelId:$modeTag",
+            promptVersion = 2,
         )
 
         cacheStore.get(cacheKey)?.let { cached ->
-            _pageResults.update { it + (job.page_index to cached) }
-            return
+            if (chapterGeneration.get() == expectedGeneration) {
+                _pageResults.update { it + (job.page_index to cached) }
+            }
+            return true
         }
 
-        val (ocrEngineName, bubbles) = if (
-            ocrMode == OcrMode.CLOUD_VISION && preferences.allowSendRawImagesToCloud.get()
-        ) {
+        val (ocrEngineName, bubbles) = if (useCloudVision) {
             "cloud-vision" to translator.translatePageViaCloudVision(bytes, targetLang)
         } else {
             val (engine, regions) = ocrEngine.extractRegionsOnDevice(
                 imageBytes = bytes,
-                rtlReadingOrder = preferences.readingOrderRtl.get(),
+                rtlReadingOrder = rtlOrder,
             )
             engine to translator.translateOcrRegions(regions, targetLang)
         }
+
+        currentCoroutineContext().ensureActive()
+        if (chapterGeneration.get() != expectedGeneration) return false
 
         val result = PageTranslationResult(
             chapterId = job.chapter_id,
@@ -300,15 +371,21 @@ class ChapterTranslationManager(
         )
 
         cacheStore.put(result)
-        _pageResults.update { it + (job.page_index to result) }
+        if (chapterGeneration.get() == expectedGeneration) {
+            _pageResults.update { it + (job.page_index to result) }
+        }
+        return true
     }
 
-    private fun refreshProgressFromRust(chapterId: Long) {
+    private fun refreshProgressFromRust(chapterId: Long, expectedGeneration: Long) {
+        if (chapterGeneration.get() != expectedGeneration || activeChapterId != chapterId) return
         val p = RustCoreBridge.progress(chapterId)
+        val total = maxOf(activeChapter?.pages?.size ?: 0, p.total)
+        val completed = maxOf(p.completed, _pageResults.value.size).coerceAtMost(total)
         _status.update {
             it.copy(
-                totalPages = maxOf(it.totalPages, p.total),
-                completedPages = p.completed,
+                totalPages = total,
+                completedPages = completed,
                 failedPages = p.failed,
                 pendingPages = p.pending,
                 isProcessing = p.pending > 0 && it.enabled,
@@ -317,6 +394,7 @@ class ChapterTranslationManager(
     }
 
     private fun stopWorkersAndCancelQueue() {
+        chapterGeneration.incrementAndGet()
         workerJobs.forEach { it.cancel() }
         workerJobs = emptyList()
         if (activeChapterId > 0L) {

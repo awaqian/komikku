@@ -29,10 +29,13 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -122,6 +125,8 @@ fun ReaderAppBars(
     onToggleTranslation: () -> Unit = {},
     onToggleTranslationOverlay: () -> Unit = {},
     onCycleTranslationLanguage: () -> Unit = {},
+    onRetryTranslation: () -> Unit = {},
+    onDismissTranslationError: () -> Unit = {},
 ) {
     val isRtl = viewer is R2LPagerViewer
     val backgroundColor = MaterialTheme.colorScheme
@@ -291,6 +296,8 @@ fun ReaderAppBars(
                     onToggleTranslation = onToggleTranslation,
                     onToggleOverlay = onToggleTranslationOverlay,
                     onCycleLanguage = onCycleTranslationLanguage,
+                    onRetryTranslation = onRetryTranslation,
+                    onDismissError = onDismissTranslationError,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = MaterialTheme.padding.small)
@@ -333,6 +340,8 @@ private fun ReaderTranslationBar(
     onToggleTranslation: () -> Unit,
     onToggleOverlay: () -> Unit,
     onCycleLanguage: () -> Unit,
+    onRetryTranslation: () -> Unit,
+    onDismissError: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -438,17 +447,43 @@ private fun ReaderTranslationBar(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                if (!status.lastError.isNullOrBlank() || status.failedPages > 0) {
+                    IconButton(onClick = onRetryTranslation) {
+                        Icon(
+                            imageVector = Icons.Outlined.Refresh,
+                            contentDescription = "Coba ulang terjemahan halaman gagal",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
             }
 
             if (!status.lastError.isNullOrBlank()) {
-                Text(
-                    text = status.lastError,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = status.lastError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onDismissError) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Tutup pesan error terjemahan",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
             }
         }
     }

@@ -26,14 +26,25 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,7 +58,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import tachiyomi.presentation.core.theme.Im0oTokens
 import androidx.core.content.getSystemService
 import androidx.core.graphics.Insets
 import androidx.core.net.toUri
@@ -350,6 +363,52 @@ class ReaderActivity : BaseActivity() {
                     opacityPercent = translationOpacity,
                     fontScalePercent = translationFontScale,
                 )
+
+                val translationError = translationStatus.lastError
+                if (translationStatus.enabled && !state.menuVisible && !translationError.isNullOrBlank()) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .statusBarsPadding()
+                            .padding(horizontal = Im0oTokens.Space4, vertical = Im0oTokens.Space2),
+                        shape = RoundedCornerShape(Im0oTokens.RadiusLg),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+                        border = BorderStroke(Im0oTokens.HairlineWidth, MaterialTheme.colorScheme.error.copy(alpha = 0.6f)),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = Im0oTokens.Space3, end = Im0oTokens.Space1),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Im0oTokens.Space1),
+                        ) {
+                            Text(
+                                text = translationError,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f, fill = false)
+                                    .padding(vertical = Im0oTokens.Space2),
+                            )
+                            IconButton(onClick = viewModel::retryChapterTranslation) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = "Coba ulang terjemahan",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            IconButton(onClick = viewModel::dismissTranslationError) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Tutup pesan error terjemahan",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
 
                 if (!state.menuVisible && showPageNumber) {
                     ReaderPageIndicator(
@@ -778,6 +837,8 @@ class ReaderActivity : BaseActivity() {
             onToggleTranslation = viewModel::toggleChapterTranslation,
             onToggleTranslationOverlay = viewModel::toggleTranslationOverlayVisibility,
             onCycleTranslationLanguage = viewModel::cycleTranslationTargetLanguage,
+            onRetryTranslation = viewModel::retryChapterTranslation,
+            onDismissTranslationError = viewModel::dismissTranslationError,
         )
     }
 
