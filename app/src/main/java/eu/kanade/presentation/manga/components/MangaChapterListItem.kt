@@ -72,25 +72,26 @@ fun MangaChapterListItem(
 ) {
     // KMK -->
     val swipeBackground = MaterialTheme.colorScheme.primaryContainer
-    val swipeStart = remember(chapterSwipeStartAction, read, bookmark, downloadStateProvider()) {
+    val downloadState = downloadStateProvider()
+    val swipeStart = remember(chapterSwipeStartAction, read, bookmark, downloadState, swipeBackground) {
         // KMK <--
         getSwipeAction(
             action = chapterSwipeStartAction,
             read = read,
             bookmark = bookmark,
-            downloadState = downloadStateProvider(),
+            downloadState = downloadState,
             background = swipeBackground,
             onSwipe = { onChapterSwipe(chapterSwipeStartAction) },
         )
     }
     // KMK -->
-    val swipeEnd = remember(chapterSwipeEndAction, read, bookmark, downloadStateProvider()) {
+    val swipeEnd = remember(chapterSwipeEndAction, read, bookmark, downloadState, swipeBackground) {
         // KMK <--
         getSwipeAction(
             action = chapterSwipeEndAction,
             read = read,
             bookmark = bookmark,
-            downloadState = downloadStateProvider(),
+            downloadState = downloadState,
             background = swipeBackground,
             onSwipe = { onChapterSwipe(chapterSwipeEndAction) },
         )

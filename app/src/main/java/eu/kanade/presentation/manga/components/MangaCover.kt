@@ -75,7 +75,7 @@ enum class MangaCover(val ratio: Float) {
         // KMK <--
     ) {
         // KMK -->
-        var succeed by remember { mutableStateOf(false) }
+        var succeed by remember(data) { mutableStateOf(false) }
         // KMK <--
 
         val modifierColored = modifier

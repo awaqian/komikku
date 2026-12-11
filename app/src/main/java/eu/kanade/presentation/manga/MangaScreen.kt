@@ -436,8 +436,9 @@ private fun MangaScreenSmallImpl(
     }
     // SY <--
     // KMK -->
-    val uiPreferences = Injekt.get<UiPreferences>()
-    val relatedMangasEnabled by Injekt.get<SourcePreferences>().relatedMangas.collectAsState()
+    val uiPreferences = remember { Injekt.get<UiPreferences>() }
+    val sourcePreferences = remember { Injekt.get<SourcePreferences>() }
+    val relatedMangasEnabled by sourcePreferences.relatedMangas.collectAsState()
     val expandRelatedMangas by uiPreferences.expandRelatedMangas.collectAsState()
     val showRelatedMangasInOverflow by uiPreferences.relatedMangasInOverflow.collectAsState()
 
@@ -895,8 +896,9 @@ private fun MangaScreenLargeImpl(
     val metadataDescription = metadataDescription(state.source)
     // SY <--
     // KMK -->
-    val uiPreferences = Injekt.get<UiPreferences>()
-    val relatedMangasEnabled by Injekt.get<SourcePreferences>().relatedMangas.collectAsState()
+    val uiPreferences = remember { Injekt.get<UiPreferences>() }
+    val sourcePreferences = remember { Injekt.get<SourcePreferences>() }
+    val relatedMangasEnabled by sourcePreferences.relatedMangas.collectAsState()
     val expandRelatedMangas by uiPreferences.expandRelatedMangas.collectAsState()
     val showRelatedMangasInOverflow by uiPreferences.relatedMangasInOverflow.collectAsState()
 

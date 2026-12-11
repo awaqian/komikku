@@ -140,8 +140,9 @@ fun MangaInfoBox(
     // KMK <--
 ) {
     // KMK -->
-    val usePanoramaCover by Injekt.get<UiPreferences>().usePanoramaCoverMangaInfo.collectAsState()
-    val topAlignCover by Injekt.get<UiPreferences>().topAlignCover.collectAsState()
+    val uiPreferences = remember { Injekt.get<UiPreferences>() }
+    val usePanoramaCover by uiPreferences.usePanoramaCoverMangaInfo.collectAsState()
+    val topAlignCover by uiPreferences.topAlignCover.collectAsState()
     // KMK <--
     Box(modifier = modifier) {
         // Backdrop
@@ -246,7 +247,7 @@ fun MangaActionRow(
     modifier: Modifier = Modifier,
 ) {
     // KMK -->
-    val libraryPreferences: LibraryPreferences = Injekt.get()
+    val libraryPreferences = remember { Injekt.get<LibraryPreferences>() }
     val restrictions = libraryPreferences.autoUpdateMangaRestrictions.get()
     val notSkipCompleted = MANGA_NON_COMPLETED !in restrictions || status != SManga.COMPLETED.toLong()
     val selectedInterval by remember(interval) { mutableIntStateOf(if (interval < 0) -interval else 0) }
@@ -360,7 +361,7 @@ fun ExpandableMangaDescription(
     modifier: Modifier = Modifier,
 ) {
     // KMK -->
-    val uiPreferences = Injekt.get<UiPreferences>()
+    val uiPreferences = remember { Injekt.get<UiPreferences>() }
     val pureDarkMode = uiPreferences.themeDarkAmoled.get()
     // KMK <--
     Column(modifier = modifier) {

@@ -83,7 +83,6 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
-import kotlinx.coroutines.runBlocking
 import mihon.core.common.utils.mutate
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.CheckboxState
@@ -276,6 +275,7 @@ class LibraryScreenModel(
                             groupType
                         },
                         showHiddenCategories,
+                        data.tracksMap,
                         // KMK <--
                     )
                     .applySort(
@@ -555,6 +555,7 @@ class LibraryScreenModel(
         // KMK -->
         groupType: Int,
         showHiddenCategories: Boolean,
+        tracksMap: Map<Long, List<Track>>,
         // KMK <--
     ): Map<Category, List</* LibraryItem */ Long>> {
         // KMK -->
@@ -606,6 +607,9 @@ class LibraryScreenModel(
             else -> {
                 return getGroupedMangaItems(
                     groupType = groupType,
+                    // KMK -->
+                    tracksMap = tracksMap,
+                    // KMK <--
                 )
             }
         }
@@ -784,10 +788,15 @@ class LibraryScreenModel(
             getLibraryItemPreferencesFlow(),
             downloadCache.changes,
         ) { libraryManga, preferences, _ ->
+            // KMK -->
+            val sourceCache = HashMap<Long, Source>()
+            val domainSourceCache = HashMap<Long, DomainSource>()
+            // KMK <--
             libraryManga.map { manga ->
                 // Display mode based on user preference: take it from global library setting or category
                 // KMK -->
-                val source = sourceManager.getOrStub(manga.manga.source)
+                val sourceId = manga.manga.source
+                val source = sourceCache.getOrPut(sourceId) { sourceManager.getOrStub(sourceId) }
                 // KMK <--
                 LibraryItem(
                     libraryManga = manga,
@@ -816,20 +825,24 @@ class LibraryScreenModel(
                         false
                     },
                     sourceLanguage = if (preferences.languageBadge) {
-                        sourceManager.getOrStub(manga.manga.source).lang
+                        // KMK -->
+                        source.lang
+                        // KMK <--
                     } else {
                         ""
                     },
                     // KMK -->
                     useLangIcon = preferences.useLangIcon,
                     source = if (preferences.sourceBadge) {
-                        DomainSource(
-                            source.id,
-                            source.lang,
-                            source.name,
-                            supportsLatest = false,
-                            isStub = source is StubSource,
-                        )
+                        domainSourceCache.getOrPut(sourceId) {
+                            DomainSource(
+                                source.id,
+                                source.lang,
+                                source.name,
+                                supportsLatest = false,
+                                isStub = source is StubSource,
+                            )
+                        }
                     } else {
                         null
                     },
@@ -857,6 +870,24 @@ class LibraryScreenModel(
         }
     }
 
+    // KMK -->
+    private suspend fun getCategoriesSetForMangas(mangas: List<Manga>): List<Set<Category>> {
+        val data = state.value.libraryData
+        val categoriesById = data.categories.associateBy { it.id }
+        val favoritesById = data.favoritesById
+        return mangas.map { manga ->
+            val cachedCategoryIds = favoritesById[manga.id]?.libraryManga?.categories
+            if (cachedCategoryIds != null) {
+                cachedCategoryIds.mapNotNull { id ->
+                    if (id == UNCATEGORIZED_ID) null else categoriesById[id]
+                }.toSet()
+            } else {
+                getCategories.await(manga.id).toSet()
+            }
+        }
+    }
+    // KMK <--
+
     /**
      * Returns the common categories for the given list of manga.
      *
@@ -864,9 +895,10 @@ class LibraryScreenModel(
      */
     private suspend fun getCommonCategories(mangas: List<Manga>): Collection<Category> {
         if (mangas.isEmpty()) return emptyList()
-        return mangas
-            .map { getCategories.await(it.id).toSet() }
+        // KMK -->
+        return getCategoriesSetForMangas(mangas)
             .reduce { set1, set2 -> set1.intersect(set2) }
+        // KMK <--
     }
 
     suspend fun getNextUnreadChapter(manga: Manga): Chapter? {
@@ -887,7 +919,9 @@ class LibraryScreenModel(
      */
     private suspend fun getMixCategories(mangas: List<Manga>): Collection<Category> {
         if (mangas.isEmpty()) return emptyList()
-        val mangaCategories = mangas.map { getCategories.await(it.id).toSet() }
+        // KMK -->
+        val mangaCategories = getCategoriesSetForMangas(mangas)
+        // KMK <--
         val common = mangaCategories.reduce { set1, set2 -> set1.intersect(set2) }
         return mangaCategories.flatten().distinct().subtract(common)
     }
@@ -1186,15 +1220,21 @@ class LibraryScreenModel(
      */
     fun setMangaCategories(mangaList: List<Manga>, addCategories: List<Long>, removeCategories: List<Long>) {
         screenModelScope.launchNonCancellable {
+            // KMK -->
+            val favoritesById = state.value.libraryData.favoritesById
+            val removeSet = removeCategories.toSet()
             mangaList.forEach { manga ->
-                val categoryIds = getCategories.await(manga.id)
-                    .map { it.id }
-                    .subtract(removeCategories.toSet())
+                val existingIds = favoritesById[manga.id]?.libraryManga?.categories
+                    ?.fastFilterNot { it == UNCATEGORIZED_ID }
+                    ?: getCategories.await(manga.id).map { it.id }
+                val categoryIds = existingIds
+                    .subtract(removeSet)
                     .plus(addCategories)
                     .toList()
 
                 setMangaCategories.await(manga.id, categoryIds)
             }
+            // KMK <--
         }
     }
 
@@ -1548,15 +1588,17 @@ class LibraryScreenModel(
     // SY -->
     private fun List<LibraryItem>.getGroupedMangaItems(
         groupType: Int,
+        // KMK -->
+        tracksMap: Map<Long, List<Track>>,
+        // KMK <--
     ): Map<Category, List</* LibraryItem */ Long>> {
         val context = preferences.context
         return when (groupType) {
             LibraryGroup.BY_TRACK_STATUS -> {
-                val tracks = runBlocking { getTracks.await() }.groupBy { it.mangaId }
                 // KMK -->
                 val groupCache = mutableMapOf</* Track.status */ Int, MutableList</* LibraryItem */ Long>>()
                 forEach { item ->
-                    val statuses = tracks[item.libraryManga.manga.id]?.fastMapNotNull { track ->
+                    val statuses = tracksMap[item.libraryManga.manga.id]?.fastMapNotNull { track ->
                         TrackStatus.parseTrackerStatus(trackerManager, track.trackerId, track.status)
                     }
                         ?.takeIf { it.isNotEmpty() }

@@ -35,6 +35,7 @@ import eu.kanade.tachiyomi.source.online.all.MergedSource
 import eu.kanade.tachiyomi.ui.reader.chapter.ReaderChapterItem
 import eu.kanade.tachiyomi.ui.reader.loader.ChapterLoader
 import eu.kanade.tachiyomi.ui.reader.loader.DownloadPageLoader
+import eu.kanade.tachiyomi.ui.reader.loader.HttpPageLoader
 import eu.kanade.tachiyomi.ui.reader.model.InsertPage
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
@@ -709,6 +710,9 @@ class ReaderViewModel @JvmOverloads constructor(
         // SY -->
         mutableState.update { it.copy(currentPageText = currentPageText) }
         // SY <--
+        // KMK -->
+        (page.chapter.pageLoader as? HttpPageLoader)?.prefetchChapterPages(page.index + 1)
+        // KMK <--
         chapterTranslationManager.reprioritize(page.index)
 
         val selectedChapter = page.chapter
