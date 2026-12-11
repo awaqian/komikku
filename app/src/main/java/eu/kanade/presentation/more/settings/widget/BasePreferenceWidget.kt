@@ -99,7 +99,7 @@ internal fun Modifier.highlightBackground(highlighted: Boolean): Modifier {
             Color.Transparent
         },
         animationSpec = tween(
-            durationMillis = Im0oTokens.Motion.FastMs,
+            durationMillis = Im0oTokens.Motion.FAST_MS,
             easing = Im0oTokens.Motion.SmoothOutEasing,
         ),
         label = "highlight",

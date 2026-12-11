@@ -91,10 +91,10 @@ object Im0oTokens {
 
     // Motion constants (--duration-micro / quick / fast / medium & --ease-smooth-out)
     object Motion {
-        const val MicroMs = 80
-        const val QuickMs = 150
-        const val FastMs = 240
-        const val MediumMs = 320
+        const val MICRO_MS = 80
+        const val QUICK_MS = 150
+        const val FAST_MS = 240
+        const val MEDIUM_MS = 320
         val SmoothOutEasing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
     }
 
