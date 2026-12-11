@@ -55,10 +55,6 @@ gradlePlugin {
             id = mihonx.plugins.android.library.get().pluginId
             implementationClass = "PluginAndroidLibrary"
         }
-        register("android-test") {
-            id = mihonx.plugins.android.test.get().pluginId
-            implementationClass = "PluginAndroidTest"
-        }
         register("compose-android") {
             id = mihonx.plugins.compose.get().pluginId
             implementationClass = "PluginComposeAndroid"

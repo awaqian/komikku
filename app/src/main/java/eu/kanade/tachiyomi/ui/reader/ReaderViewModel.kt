@@ -44,8 +44,6 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.ui.reader.translator.ChapterTranslationManager
-import eu.kanade.tachiyomi.ui.reader.translator.ChapterTranslationStatus
-import eu.kanade.tachiyomi.ui.reader.translator.PageTranslationResult
 import eu.kanade.tachiyomi.ui.reader.translator.TranslationPreferences
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.pager.PagerViewer
