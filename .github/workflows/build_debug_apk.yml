@@ -43,9 +43,8 @@ jobs:
           java-version-file: .github/.java-version
           distribution: temurin
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # Runner image ships Android SDK + sdkmanager (same as other workflows);
+      # android-actions/setup-android@v3 fails on current cmdline-tools ('tools' pkg gone).
       - name: Install Android NDK
         shell: bash
         run: |
