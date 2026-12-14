@@ -176,14 +176,13 @@ object RustCoreBridge {
     ): List<RustNormalizedRect> {
         if (bytes.isEmpty() || maxRegions <= 0) return emptyList()
         if (isNativeLoaded) {
-            val raw = runCatching {
-                KomikkuRustNative.nativeDetectBubbleCandidates(bytes, maxRegions, rtlReadingOrder)
+            // KMK -->
+            val result = runCatching {
+                rustDetectBubbleCandidates(bytes, maxRegions, rtlReadingOrder)
+                    .map { it.toRust() }
             }.getOrNull()
-            if (!raw.isNullOrBlank()) {
-                runCatching { json.decodeFromString<List<RustNormalizedRect>>(raw) }
-                    .getOrNull()
-                    ?.let { return it }
-            }
+            if (result != null) return result
+            // KMK <--
         }
         return fallbackDetectBubbleCandidates(bytes, maxRegions, rtlReadingOrder)
     }
