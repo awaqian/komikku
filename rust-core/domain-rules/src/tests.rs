@@ -49,6 +49,11 @@ proptest! {
  }
 }
 #[test]
+fn skips_numeric_citations_before_objects() {
+    assert_eq!(translation_array("[1] [{}]".into()).as_deref(), Some("[{}]"));
+}
+
+#[test]
 fn malformed_bracket_storm_defers_to_caller() {
     assert_eq!(translation_array("[".repeat(10000)), None);
 }
