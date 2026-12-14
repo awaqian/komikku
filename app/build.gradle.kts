@@ -187,6 +187,9 @@ dependencies {
     implementation(projects.domain)
     implementation(projects.presentationCore)
     implementation(projects.presentationWidget)
+    // KMK -->
+    implementation(libs.jna)
+    // KMK <--
 
     // Compose
     implementation(libs.androidx.activity.compose)

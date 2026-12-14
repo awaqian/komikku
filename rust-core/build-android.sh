@@ -25,4 +25,6 @@ cargo ndk \
   -o "${OUT_DIR}" \
   build --release
 
-echo "Built libkomikku_rust_core.so into ${OUT_DIR}"
+"${SCRIPT_DIR}/generate-bindings.sh" "${OUT_DIR}/arm64-v8a/libkomikku_rust_core.so"
+
+echo "Built libkomikku_rust_core.so and generated Kotlin UniFFI bindings"

@@ -12,6 +12,11 @@
 }
 # KMK <--
 
+# KMK -->
+# UniFFI resolves the generated JNA interface and methods by their native symbol names.
+-keep class eu.kanade.tachiyomi.core.rust.uniffi.** { *; }
+# KMK <--
+
 # Keep common dependencies used in extensions
 -keep,allowoptimization class androidx.preference.** { public protected *; }
 -keep,allowoptimization class kotlin.** { public protected *; }
