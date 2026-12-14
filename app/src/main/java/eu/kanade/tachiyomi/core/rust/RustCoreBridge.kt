@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import androidx.compose.runtime.Immutable
+// KMK -->
 import eu.kanade.tachiyomi.core.rust.uniffi.BubbleInput as UniFfiBubbleInput
 import eu.kanade.tachiyomi.core.rust.uniffi.RectF as UniFfiRectF
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationJobSpec as UniFfiTranslationJobSpec
@@ -20,6 +21,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.queueNextJob as rustQueueNextJob
 import eu.kanade.tachiyomi.core.rust.uniffi.queueProgress as rustQueueProgress
 import eu.kanade.tachiyomi.core.rust.uniffi.queueReprioritize as rustQueueReprioritize
 import eu.kanade.tachiyomi.core.rust.uniffi.translationCacheKey as rustTranslationCacheKey
+// KMK <--
 import kotlinx.serialization.Serializable
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
@@ -110,7 +112,6 @@ object RustCoreBridge {
     private fun UniFfiTranslationProgress.toRust() =
         RustChapterProgress(chapterId, total, completed, failed, pending)
     // KMK <--
-
 
     fun engineSummary(): String {
         return if (isNativeLoaded) {
