@@ -44,8 +44,8 @@ pub const DEFAULT_MAX_DISTANCE: u32 = 10;
 /// (`(77 R + 150 G + 29 B) >> 8`), so the result matches what an Android
 /// `Bitmap.getPixels` + `ColorMatrix` path would produce within rounding.
 pub fn luma_from_rgb(rgb: &[u8], width: u32, height: u32) -> Option<Vec<u8>> {
-    let pixels = width as usize * height as usize;
-    if width == 0 || height == 0 || rgb.len() != pixels * 3 {
+    let pixels = (width as usize).checked_mul(height as usize)?;
+    if width == 0 || height == 0 || rgb.len() != pixels.checked_mul(3)? {
         return None;
     }
     let mut out = Vec::with_capacity(pixels);
@@ -362,6 +362,25 @@ mod tests {
             let hash_b = dhash_luma(&resized, dw, dh).unwrap();
             let d = hamming(hash_a, hash_b);
             prop_assert!(d <= DEFAULT_MAX_DISTANCE, "resize {sw}x{sh}->{dw}x{dh} distance {d}");
+        }
+
+        #[test]
+        fn extreme_rgb_dimensions_are_invalid(side in 3_000_000_000u32..=u32::MAX) {
+            prop_assert!(luma_from_rgb(&[], side, side).is_none());
+        }
+
+        #[test]
+        fn light_jpeg(seed in any::<u64>(), quality in 85u8..=97) {
+            let src = pseudo_page(seed, 96, 128);
+            let mut jpeg = Vec::new();
+            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, quality)
+                .encode(&src, 96, 128, image::ColorType::L8.into()).unwrap();
+            let decoded = image::load_from_memory(&jpeg).unwrap().to_luma8();
+            let hash = dhash_luma(&src, 96, 128).unwrap();
+            let other = dhash_luma(&decoded, 96, 128).unwrap();
+            prop_assert!(is_near_duplicate(hash, other, DEFAULT_MAX_DISTANCE));
+            prop_assert_eq!(nearest_matches(&[other], hash, DEFAULT_MAX_DISTANCE), vec![0]);
+            prop_assert!(hamming(ahash_luma(&src, 96, 128).unwrap(), ahash_luma(&decoded, 96, 128).unwrap()) <= DEFAULT_MAX_DISTANCE);
         }
 
         #[test]
