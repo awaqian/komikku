@@ -16,3 +16,18 @@ pub fn next_update_day(elapsed: i32, interval: i32) -> Option<i64> {
     }
     Some((days.div_euclid(step) + 1) * step)
 }
+/// Called after a retryable failure. None ends the three-call budget.
+#[uniffi::export]
+pub fn retry_delay_ms(
+    attempt: i32,
+    jitter_ms: i32,
+    retry_after_seconds: Option<i64>,
+) -> Option<i64> {
+    if !(0..2).contains(&attempt) {
+        return None;
+    }
+    Some(match retry_after_seconds {
+        Some(seconds) => seconds.saturating_mul(1000).clamp(500, 10000),
+        None => (600i64 << attempt) + i64::from(jitter_ms.clamp(0, 249)),
+    })
+}
