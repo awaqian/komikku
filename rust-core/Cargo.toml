@@ -9,16 +9,25 @@ description = "High-speed native Rust core for Komikku: BLAKE3 hashing, image de
 name = "komikku_rust_core"
 crate-type = ["cdylib", "rlib"]
 
-# Build the archive bridge separately from Android's default JNI target.
+# Build the archive bridge separately from Android's default target.
 [[example]]
 name = "komikku_rust_core"
 path = "examples/komikku_archive.rs"
 crate-type = ["cdylib"]
 required-features = ["uniffi"]
 
+[[example]]
+name = "reader_ffi"
+crate-type = ["cdylib"]
+test = true
+
 [features]
-default = []
-uniffi = ["dep:uniffi"]
+default = ["backup-codec"]
+uniffi = ["backup-codec"]
+backup-codec = ["dep:aes-gcm", "dep:argon2", "dep:getrandom"]
+# Opt-in only: `cli` drags in `uniffi/cli` (clap + camino) for the binding
+# generator binary. The shipped cdylib must not link it.
+cli = ["uniffi/cli"]
 
 [dependencies]
 aes-gcm = { version = "0.10", optional = true }
@@ -31,12 +40,11 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 # UniFFI replaces the hand-written JNI shim: `#[uniffi::export]` in
 # `src/uniffi_api.rs` generates both the C ABI scaffolding and the Kotlin
 # bindings that `app/` compiles against.
-uniffi = "0.33"
+uniffi = { version = "0.33", features = ["cli"] }
 jpeg-encoder = "0.7"
 md-5 = "0.10"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-uniffi = { version = "0.33", optional = true, features = ["cli"] }
 
 [dev-dependencies]
 proptest = "1.12"
@@ -44,35 +52,10 @@ proptest = "1.12"
 [[bin]]
 name = "uniffi-bindgen"
 path = "src/bin/uniffi-bindgen.rs"
-required-features = ["uniffi"]
-
-[dev-dependencies]
-proptest = "1"
-
-[features]
-# Opt-in only: `cli` drags in `uniffi/cli` (clap + camino) for the binding
-# generator binary. The shipped cdylib must not link it.
-cli = ["uniffi/cli"]
-
-[[bin]]
-name = "uniffi-bindgen"
-path = "src/bin/uniffi-bindgen.rs"
 required-features = ["cli"]
-
-# KMK -->
-
-[dev-dependencies]
-uniffi = { version = "0.29.5", default-features = false }
-proptest = "1"
-# KMK <--
 
 [profile.release]
 opt-level = 3
 lto = "thin"
 codegen-units = 1
 strip = "symbols"
-
-[[example]]
-name = "reader_ffi"
-crate-type = ["cdylib"]
-test = true

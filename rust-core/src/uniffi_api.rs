@@ -698,7 +698,7 @@ pub fn ffi_duplicate_groups(hashes: Vec<u64>, max_distance: u32) -> Vec<Vec<u32>
 }
 
 #[cfg(test)]
-mod tests {
+mod backup_tests {
     use super::*;
 
     use proptest::prelude::*;
