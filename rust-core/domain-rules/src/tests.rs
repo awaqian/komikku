@@ -50,7 +50,10 @@ proptest! {
 }
 #[test]
 fn skips_numeric_citations_before_objects() {
-    assert_eq!(translation_array("[1] [{}]".into()).as_deref(), Some("[{}]"));
+    assert_eq!(
+        translation_array("[1] [{}]".into()).as_deref(),
+        Some("[{}]")
+    );
 }
 
 #[test]

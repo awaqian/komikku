@@ -62,8 +62,10 @@ pub fn translation_array(raw: String) -> Option<String> {
         budget = budget.checked_sub(candidate.len())?;
         let mut stream =
             serde_json::Deserializer::from_str(candidate).into_iter::<serde_json::Value>();
-        if let Some(Ok(serde_json::Value::Array(_))) = stream.next() {
-            return Some(candidate[..stream.byte_offset()].to_owned());
+        if let Some(Ok(serde_json::Value::Array(items))) = stream.next() {
+            if items.iter().all(serde_json::Value::is_object) {
+                return Some(candidate[..stream.byte_offset()].to_owned());
+            }
         }
     }
     None
