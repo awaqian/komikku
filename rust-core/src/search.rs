@@ -207,9 +207,10 @@ pub fn aggregate_reading_stats(days: Vec<ReadDay>, today_epoch_day: i64) -> Read
         longest_streak_days = longest_streak_days.max(streak);
         previous = Some(*epoch_day);
     }
-    if active.last().is_some_and(|day| {
-        *day == today_epoch_day || *day == today_epoch_day.saturating_sub(1)
-    }) {
+    if active
+        .last()
+        .is_some_and(|day| *day == today_epoch_day || *day == today_epoch_day.saturating_sub(1))
+    {
         current_streak_days = 1;
         let mut cursor = active.len().saturating_sub(1);
         while cursor > 0 && active[cursor] == active[cursor - 1].saturating_add(1) {
@@ -296,7 +297,7 @@ mod tests {
             prop_assert!(ranked.windows(2).all(|pair| {
                 pair[0].count > pair[1].count ||
                     (pair[0].count == pair[1].count && pair[0].first_index < pair[1].first_index)
-            }));
+            }), "recommendations must be stable");
         }
 
         #[test]
@@ -321,20 +322,39 @@ mod tests {
     #[test]
     fn ranking_keeps_input_order_for_equal_scores() {
         let candidates = vec![
-            SearchCandidate { id: "first".into(), title: "same".into() },
-            SearchCandidate { id: "second".into(), title: "same".into() },
+            SearchCandidate {
+                id: "first".into(),
+                title: "same".into(),
+            },
+            SearchCandidate {
+                id: "second".into(),
+                title: "same".into(),
+            },
         ];
         let ranked = rank_search_candidates("same".into(), candidates, 0.0);
-        assert_eq!(ranked.iter().map(|item| item.id.as_str()).collect::<Vec<_>>(), ["first", "second"]);
+        assert_eq!(
+            ranked
+                .iter()
+                .map(|item| item.id.as_str())
+                .collect::<Vec<_>>(),
+            ["first", "second"]
+        );
     }
 
     #[test]
     fn recommendation_ranking_counts_duplicates_and_stably_breaks_ties() {
-        let ranked = rank_recommendation_urls(
-            ["a", "b", "a", "c", "b"].map(str::to_string).into(),
+        let ranked = rank_recommendation_urls(["a", "b", "a", "c", "b"].map(str::to_string).into());
+        assert_eq!(
+            ranked
+                .iter()
+                .map(|row| row.url.as_str())
+                .collect::<Vec<_>>(),
+            ["a", "b", "c"]
         );
-        assert_eq!(ranked.iter().map(|row| row.url.as_str()).collect::<Vec<_>>(), ["a", "b", "c"]);
-        assert_eq!(ranked.iter().map(|row| row.count).collect::<Vec<_>>(), [2, 2, 1]);
+        assert_eq!(
+            ranked.iter().map(|row| row.count).collect::<Vec<_>>(),
+            [2, 2, 1]
+        );
     }
 
     #[test]
@@ -352,10 +372,26 @@ mod tests {
     fn reading_aggregation_sums_duplicate_dates_and_computes_streaks() {
         let stats = aggregate_reading_stats(
             vec![
-                ReadDay { epoch_day: 10, chapter_count: 1, duration_seconds: 30 },
-                ReadDay { epoch_day: 10, chapter_count: 2, duration_seconds: 60 },
-                ReadDay { epoch_day: 11, chapter_count: 1, duration_seconds: 45 },
-                ReadDay { epoch_day: 13, chapter_count: 1, duration_seconds: 15 },
+                ReadDay {
+                    epoch_day: 10,
+                    chapter_count: 1,
+                    duration_seconds: 30,
+                },
+                ReadDay {
+                    epoch_day: 10,
+                    chapter_count: 2,
+                    duration_seconds: 60,
+                },
+                ReadDay {
+                    epoch_day: 11,
+                    chapter_count: 1,
+                    duration_seconds: 45,
+                },
+                ReadDay {
+                    epoch_day: 13,
+                    chapter_count: 1,
+                    duration_seconds: 15,
+                },
             ],
             13,
         );
