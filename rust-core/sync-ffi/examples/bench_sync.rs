@@ -58,6 +58,112 @@ fn main() {
     );
     measure!("apply", 50, apply_patch(black_box(&a), &p));
     measure!("merge", 50, merge_chapters(black_box(&a), &b));
+    let queue = serde_json::to_string(&ids).unwrap();
+    measure!(
+        "plan_json",
+        100,
+        plan_enqueue_json(black_box(&json)).unwrap()
+    );
+    measure!(
+        "front_json",
+        1000,
+        move_to_front_json(black_box(&queue), ids[500]).unwrap()
+    );
+    let merged = merge_chapters(&a, &b);
+    measure!("resolve", 50, resolve_merge(black_box(&merged), &a, &b));
+    measure!("differ", 50, chapters_differ(black_box(&a), &b));
+    measure!(
+        "differ_json",
+        50,
+        chapters_differ_json(black_box(&x), &y).unwrap()
+    );
+    measure!(
+        "merge_json",
+        50,
+        merge_chapters_json(black_box(&x), &y).unwrap()
+    );
+    let add = AnilistAddVars {
+        manga_id: 42,
+        progress: 3,
+        status: "CURRENT".into(),
+        private: false,
+    };
+    let update = AnilistUpdateVars {
+        list_id: 42,
+        progress: 3,
+        status: "COMPLETED".into(),
+        score: 80,
+        private: false,
+        started_at: FuzzyDate::new(2025, 1, 1),
+        completed_at: FuzzyDate::new(2025, 2, 1),
+    };
+    let mal = MalUpdateFields {
+        status: "reading".into(),
+        is_rereading: false,
+        score: 8.0,
+        last_chapter_read: 3.5,
+        start_date: Some("2025-01-01".into()),
+        finish_date: None,
+    };
+    let fields = serde_json::to_string(&mal).unwrap();
+    measure!(
+        "add",
+        10000,
+        anilist_add_vars_json(black_box(&add)).unwrap()
+    );
+    measure!(
+        "update",
+        10000,
+        anilist_update_vars_json(black_box(&update)).unwrap()
+    );
+    measure!("mal", 10000, mal_update_form_pairs(black_box(&mal)));
+    measure!(
+        "mal_json",
+        10000,
+        mal_update_form_pairs_json(black_box(&fields)).unwrap()
+    );
+    measure!(
+        "status",
+        100000,
+        anilist_status_to_api(black_box(1)).unwrap()
+    );
+    measure!(
+        "mal_status",
+        100000,
+        mal_status_to_api(black_box(1)).unwrap()
+    );
+    measure!(
+        "mal_parse",
+        100000,
+        mal_status_from_api(black_box(Some("reading")))
+    );
+    let scale = "POINT_10";
+    measure!(
+        "score",
+        10000,
+        anilist_score_to_api_json(black_box(80.0), scale).unwrap()
+    );
+    measure!(
+        "display",
+        10000,
+        anilist_display_score_json(black_box(80.0), scale).unwrap()
+    );
+    measure!(
+        "index",
+        10000,
+        anilist_index_to_score(black_box(8), scale).unwrap()
+    );
+    measure!(
+        "index_json",
+        10000,
+        anilist_index_to_score_json(black_box(8), scale).unwrap()
+    );
+    measure!("list", 10000, anilist_score_list(black_box(scale)).unwrap());
+    measure!(
+        "list_json",
+        10000,
+        anilist_score_list_json(black_box(scale)).unwrap()
+    );
     let q = "query ($id: Int) { Media(id: $id) { id } }";
     let v = r#"{"id":42}"#;
     measure!("payload", 10000, anilist_payload(black_box(q), v).unwrap());
