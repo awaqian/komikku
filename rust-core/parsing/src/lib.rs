@@ -40,3 +40,45 @@ pub fn parse_manga_details(input: Vec<u8>) -> Result<MangaDetails, MetadataError
 }
 #[cfg(test)]
 mod tests;
+#[derive(Debug, PartialEq, uniffi::Record)]
+pub struct ComicFields {
+    pub genre: Option<String>,
+    pub status: i32,
+}
+/// ComicInfo.kt: distinct before trim. Keep empty fields in the join.
+#[uniffi::export]
+pub fn normalize_comic(
+    genre: Option<String>,
+    tags: Option<String>,
+    categories: Option<String>,
+    status: Option<String>,
+) -> ComicFields {
+    let mut fields = Vec::new();
+    for field in [genre, tags, categories].into_iter().flatten() {
+        if !fields.contains(&field) {
+            fields.push(field);
+        }
+    }
+    let joined = fields
+        .iter()
+        .map(|s| {
+            s.trim_matches(|c: char| {
+                (c.is_whitespace() && c != '\u{85}') || ('\u{1c}'..='\u{1f}').contains(&c)
+            })
+        })
+        .collect::<Vec<_>>()
+        .join(", ");
+    let status = match status.as_deref() {
+        Some("Ongoing") => 1,
+        Some("Completed") => 2,
+        Some("Licensed") => 3,
+        Some("Publishing finished") => 4,
+        Some("Cancelled") => 5,
+        Some("On hiatus") => 6,
+        _ => 0,
+    };
+    ComicFields {
+        genre: (!joined.is_empty()).then_some(joined),
+        status,
+    }
+}

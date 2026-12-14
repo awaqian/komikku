@@ -33,3 +33,34 @@ fn reject_invalid() {
         Err(MetadataError::TooLarge)
     );
 }
+#[test]
+fn comic_fields() {
+    for (code, label) in [
+        "Unknown",
+        "Ongoing",
+        "Completed",
+        "Licensed",
+        "Publishing finished",
+        "Cancelled",
+        "On hiatus",
+    ]
+    .iter()
+    .enumerate()
+    {
+        let fields = normalize_comic(
+            Some(" A".into()),
+            Some("A".into()),
+            Some(" A".into()),
+            Some(label.to_string()),
+        );
+        assert_eq!(fields.genre.as_deref(), Some("A, A"));
+        assert_eq!(fields.status, code as i32);
+    }
+}
+proptest! {
+ #[test] fn normalize_twice(value in any::<String>()){
+ let once=normalize_comic(Some(value.clone()),None,None,Some(value.clone()));
+ let twice=normalize_comic(once.genre.clone(),None,None,Some(value));
+ prop_assert_eq!(once,twice);
+ }
+}
