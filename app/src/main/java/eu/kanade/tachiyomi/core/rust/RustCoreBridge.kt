@@ -232,9 +232,11 @@ object RustCoreBridge {
 
     fun reprioritizeChapter(chapterId: Long, currentPage: Int) {
         if (isNativeLoaded) {
-            if (runCatching { KomikkuRustNative.nativeQueueReprioritize(chapterId, currentPage) }.isSuccess) {
+            // KMK -->
+            if (runCatching { rustQueueReprioritize(chapterId, currentPage) }.isSuccess) {
                 return
             }
+            // KMK <--
         }
         fallbackQueue.reprioritize(chapterId, currentPage)
     }
