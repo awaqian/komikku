@@ -25,7 +25,6 @@ mod reader_checks;
 
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-#[cfg(feature = "uniffi")]
 pub use hash::{hash_page_bytes, translation_cache_key};
 pub use image_ops::{
     decode_and_resize, detect_bubble_candidates, probe_dimensions, NormalizedRect,
