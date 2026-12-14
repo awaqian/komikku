@@ -47,3 +47,6 @@ pub mod download_plan;
 pub mod sync_diff;
 pub mod tracker_payload;
 // KMK <--
+// KMK -->
+pub mod domain_batch;
+// KMK <--

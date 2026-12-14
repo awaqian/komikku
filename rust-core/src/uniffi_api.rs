@@ -35,6 +35,10 @@
 //! 4. Regenerate the bindings (see `scripts/generate-bindings.sh`) and commit the
 //!    regenerated Kotlin together with the Rust change.
 
+use crate::domain_batch::{
+    DomainBatchRequest, DomainBatchResponse, DomainChapterReadFlag, DomainRetryAttempt,
+    DomainRetryDelay, DomainScheduleInput, DomainScheduleOutput,
+};
 use crate::image_ops::NormalizedRect;
 use crate::layout::LayoutInputBubble;
 use crate::queue::{ChapterProgress, TranslationJob, TranslationQueue};
@@ -340,6 +344,61 @@ pub fn queue_cancel_chapter(chapter_id: i64) {
 #[uniffi::export]
 pub fn queue_progress(chapter_id: i64) -> TranslationProgress {
     TranslationProgress::from(TranslationQueue::global().progress(chapter_id))
+}
+
+// ---------------------------------------------------------------------------
+// Domain-rule batches
+// ---------------------------------------------------------------------------
+//
+// The wave-A ports of the six domain rules crossed the bridge once per item, so
+// the ~110 µs per-call cost dominated every measurement (`RUST50-REPORT-domain.md`).
+// These wrappers take the *whole* list of a refresh and answer it in one crossing;
+// the pure logic and the parity notes live in `crate::domain_batch`.
+
+/// Schedules a whole library refresh. One call for every manga row.
+#[uniffi::export]
+pub fn batch_schedule(
+    inputs: Vec<DomainScheduleInput>,
+    window_lower: i64,
+    window_upper: i64,
+) -> Vec<DomainScheduleOutput> {
+    crate::domain_batch::batch_schedule(inputs, window_lower, window_upper)
+}
+
+/// Retry delays for every attempt of every request of a chapter.
+#[uniffi::export]
+pub fn batch_retry_delays(attempts: Vec<DomainRetryAttempt>) -> Vec<DomainRetryDelay> {
+    crate::domain_batch::batch_retry_delays(attempts)
+}
+
+/// Filesystem-safe cache names for a whole page batch.
+#[uniffi::export]
+pub fn batch_cache_names(keys: Vec<String>) -> Vec<String> {
+    crate::domain_batch::batch_cache_names(keys)
+}
+
+/// JSON array slices for every reply of a chapter.
+#[uniffi::export]
+pub fn batch_response_slices(raws: Vec<String>) -> Vec<String> {
+    crate::domain_batch::batch_response_slices(raws)
+}
+
+/// Indices kept by the unread filter of one chapter list.
+#[uniffi::export]
+pub fn batch_read_indices(flags: Vec<DomainChapterReadFlag>, read_mode: i32) -> Vec<i64> {
+    crate::domain_batch::batch_read_indices(flags, read_mode)
+}
+
+/// Category ids with the system category removed.
+#[uniffi::export]
+pub fn batch_category_ids(ids: Vec<i64>) -> Vec<i64> {
+    crate::domain_batch::batch_category_ids(ids)
+}
+
+/// Every domain rule of one refresh document in a single crossing.
+#[uniffi::export]
+pub fn batch_domain_plan(request: DomainBatchRequest) -> DomainBatchResponse {
+    crate::domain_batch::batch_plan(request)
 }
 
 #[cfg(test)]
