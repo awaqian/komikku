@@ -302,6 +302,10 @@ pub fn layout_bubbles(
 /// Enqueues a chapter's jobs, returning how many were actually accepted.
 #[uniffi::export]
 pub fn queue_enqueue_chapter(chapter_id: i64, jobs: Vec<TranslationJobSpec>) -> i32 {
+    // The legacy JSON decoder rejected the entire Vec on a negative usize.
+    if jobs.iter().any(|job| job.page_index < 0) {
+        return 0;
+    }
     let jobs: Vec<TranslationJob> = jobs.into_iter().map(TranslationJob::from).collect();
     saturating_i32(TranslationQueue::global().enqueue_chapter(chapter_id, jobs))
 }
@@ -457,6 +461,45 @@ mod tests {
     }
 
     /// Same equivalence proof for the queue: one job list via JSON, one via records.
+    #[test]
+    fn uniffi_record_round_trip_preserves_wire_values() {
+        let input = TranslationJobSpec {
+            job_id: "job".into(),
+            chapter_id: -7,
+            page_index: i32::MIN,
+            cache_key: "cache".into(),
+            priority: i32::MAX,
+        };
+        let internal = TranslationJob::from(input.clone());
+        assert_eq!(internal.page_index, 0);
+        assert_eq!(TranslationJobSpec::from(internal).page_index, 0);
+        assert_eq!(queue_enqueue_chapter(-7, vec![input]), 0);
+    }
+
+    proptest::proptest! {
+        #[test]
+        fn clamp_decode_params_always_stays_inside_native_contract(
+            width in i32::MIN..=i32::MAX,
+            height in i32::MIN..=i32::MAX,
+            quality in i32::MIN..=i32::MAX,
+        ) {
+            let (width, height, quality) = clamp_decode_params(width, height, quality);
+            proptest::prop_assert!((1..=16_384).contains(&width));
+            proptest::prop_assert!((1..=16_384).contains(&height));
+            proptest::prop_assert!((40..=98).contains(&quality));
+        }
+
+        #[test]
+        fn clamp_viewport_always_stays_inside_layout_contract(
+            width in i32::MIN..=i32::MAX,
+            height in i32::MIN..=i32::MAX,
+        ) {
+            let (width, height) = clamp_viewport_dp(width, height);
+            proptest::prop_assert!((240.0..=4096.0).contains(&width));
+            proptest::prop_assert!((320.0..=4096.0).contains(&height));
+        }
+    }
+
     #[test]
     fn equivalence_with_legacy_json_transport_for_queue() {
         let payload = r#"[
