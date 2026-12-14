@@ -10,6 +10,7 @@ mod invariants;
 #[cfg(test)]
 mod prop;
 pub mod resample;
+pub mod search;
 pub mod uniffi_api;
 
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
