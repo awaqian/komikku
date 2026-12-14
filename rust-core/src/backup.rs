@@ -1,33 +1,7 @@
-//! Backup container codec for `.tachibk` files.
-//!
-//! The shipped format is Kotlinx `ProtoBuf` payload gzipped by okio:
-//!
-//! ```text
-//! [0x1f 0x8b ... gzip(def) ... ]  ->  Backup.serializer() protobuf bytes
-//! ```
-//!
-//! `BackupCreator` writes exactly that and `BackupDecoder` auto-detects it by
-//! peeking the gzip magic, rejecting the three JSON signatures it also accepts
-//! from very old Mihon builds. Nothing in that pipeline is authenticated, so a
-//! single flipped bit in a `.tachibk` either trips the gzip CRC or — for the
-//! uncompressed JSON fallback — silently restores wrong data.
-//!
-//! This module keeps that contract and adds two things on top:
-//!
-//! * **Deterministic gzip** ([`compress_backup`]): same input, same bytes, on
-//!   every platform. okio already writes `mtime = 0`, but `GzEncoder` defaults
-//!   would embed the current time and the host OS byte, which makes byte-level
-//!   backup diffing and dedupe impossible.
-//! * **An opt-in sealed envelope** ([`seal_backup`] / [`open_backup`]): format
-//!   version 2, AES-256-GCM with an Argon2id-derived key. Reading is version
-//!   dispatched, so plain gzip (version 1), raw protobuf, and sealed files all
-//!   restore from the same entry point. A sealed file is only ever produced when
-//!   a password is supplied; the default write path stays byte-compatible with
-//!   every Komikku/Mihon build in the wild.
-//!
-//! [`verify_backup_digest`] covers the integrity half: a BLAKE3 digest over the
-//! *decompressed* payload is stable regardless of the compressor used, so it can
-//! be checked across the Kotlin and Rust paths.
+//! Backup containers for opaque Kotlin protobuf bytes. Legacy files are raw or
+//! gzip. The optional KMBK v2 envelope authenticates its header and encrypts
+//! the supplied bytes directly. Only open_sealed requires authentication.
+//! BLAKE3 checks require a separately trusted digest.
 
 use std::io::{Read, Write};
 
@@ -42,12 +16,17 @@ pub const SEALED_MAGIC: [u8; 4] = *b"KMBK";
 pub const SEALED_VERSION: u8 = 2;
 
 /// KDF identifier stored in the header: Argon2id with explicit cost parameters.
+#[cfg(feature = "backup-codec")]
 const KDF_ARGON2ID: u8 = 1;
 
+#[cfg(feature = "backup-codec")]
 const SALT_LEN: usize = 16;
+#[cfg(feature = "backup-codec")]
 const NONCE_LEN: usize = 12;
+#[cfg(feature = "backup-codec")]
 const KEY_LEN: usize = 32;
 /// magic + version + kdf + m_cost + t_cost + p_cost + salt_len + salt + nonce
+#[cfg(feature = "backup-codec")]
 const HEADER_LEN: usize = 4 + 1 + 1 + 4 + 4 + 4 + 1 + SALT_LEN + NONCE_LEN;
 
 /// Upper bound on a decompressed backup. A restore that wants more than this is
@@ -224,7 +203,7 @@ pub fn decompress_backup_limited(blob: &[u8], max_bytes: usize) -> Result<Vec<u8
 
 fn gunzip(blob: &[u8], max_bytes: usize) -> Result<Vec<u8>, BackupError> {
     let mut decoder = flate2::bufread::GzDecoder::new(blob);
-    // Read one byte past the cap so an over-limit stream is detected without
+    // Check each decoded chunk so an over-limit stream is detected without
     // trusting the (attacker-controlled) ISIZE trailer.
     let mut out = Vec::new();
     let mut buf = [0u8; 32 * 1024];
@@ -276,7 +255,7 @@ pub fn verify_backup_digest(raw: &[u8], expected_hex: &str) -> bool {
 }
 
 /// Argon2id cost parameters. Defaults follow the OWASP recommendation
-/// (19 MiB, t=2, p=1) which keeps a phone restore under a second.
+/// (19 MiB, t=2, p=1) with device latency to be measured.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SealParams {
     pub m_cost_kib: u32,
@@ -286,26 +265,39 @@ pub struct SealParams {
 
 impl Default for SealParams {
     fn default() -> Self {
-        Self { m_cost_kib: 19_456, t_cost: 2, p_cost: 1 }
-    }
-}
-
-impl SealParams {
-    /// Cheap parameters for tests and benchmarks; never written by the app.
-    pub fn fast() -> Self {
-        Self { m_cost_kib: 8, t_cost: 1, p_cost: 1 }
-    }
-
-    fn clamp(self) -> Self {
         Self {
-            // 8 KiB is the Argon2 floor; 1 GiB the practical ceiling on mobile.
-            m_cost_kib: self.m_cost_kib.clamp(8, 1024 * 1024),
-            t_cost: self.t_cost.clamp(1, 16),
-            p_cost: self.p_cost.clamp(1, 8),
+            m_cost_kib: 19_456,
+            t_cost: 2,
+            p_cost: 1,
         }
     }
 }
 
+#[cfg(feature = "backup-codec")]
+impl SealParams {
+    /// Cheap parameters for tests and benchmarks; never written by the app.
+    #[cfg(test)]
+    fn fast() -> Self {
+        Self {
+            m_cost_kib: 8,
+            t_cost: 1,
+            p_cost: 1,
+        }
+    }
+
+    fn validate(self) -> Result<Self, BackupError> {
+        // The header is untrusted until after key derivation.
+        if !(1..=8).contains(&self.p_cost)
+            || !(1..=6).contains(&self.t_cost)
+            || !(8 * self.p_cost..=65536).contains(&self.m_cost_kib)
+        {
+            return Err(BackupError::Kdf);
+        }
+        Ok(self)
+    }
+}
+
+#[cfg(feature = "backup-codec")]
 fn write_header(params: SealParams, salt: &[u8], nonce: &[u8]) -> Vec<u8> {
     let mut header = Vec::with_capacity(HEADER_LEN);
     header.extend_from_slice(&SEALED_MAGIC);
@@ -321,10 +313,19 @@ fn write_header(params: SealParams, salt: &[u8], nonce: &[u8]) -> Vec<u8> {
 }
 
 #[cfg(feature = "backup-codec")]
-fn derive_key(password: &str, salt: &[u8], params: SealParams) -> Result<[u8; KEY_LEN], BackupError> {
+fn derive_key(
+    password: &str,
+    salt: &[u8],
+    params: SealParams,
+) -> Result<[u8; KEY_LEN], BackupError> {
     use argon2::{Algorithm, Argon2, Params, Version};
-    let params = Params::new(params.m_cost_kib, params.t_cost, params.p_cost, Some(KEY_LEN))
-        .map_err(|_| BackupError::Kdf)?;
+    let params = Params::new(
+        params.m_cost_kib,
+        params.t_cost,
+        params.p_cost,
+        Some(KEY_LEN),
+    )
+    .map_err(|_| BackupError::Kdf)?;
     let argon = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
     let mut key = [0u8; KEY_LEN];
     argon
@@ -345,18 +346,17 @@ fn fill_random(buf: &mut [u8]) -> Result<(), BackupError> {
 /// the KDF cost or flipping the version byte fails decryption instead of being
 /// silently ignored.
 #[cfg(feature = "backup-codec")]
-pub fn seal_backup(
-    password: &str,
-    raw: &[u8],
-    params: SealParams,
-) -> Result<Vec<u8>, BackupError> {
+pub fn seal_backup(password: &str, raw: &[u8], params: SealParams) -> Result<Vec<u8>, BackupError> {
     use aes_gcm::aead::{Aead, KeyInit, Payload};
     use aes_gcm::{Aes256Gcm, Nonce};
 
     if password.is_empty() {
         return Err(BackupError::PasswordRequired);
     }
-    let params = params.clamp();
+    if raw.len() > MAX_BACKUP_BYTES {
+        return Err(BackupError::TooLarge);
+    }
+    let params = params.validate()?;
     let mut salt = [0u8; SALT_LEN];
     let mut nonce_bytes = [0u8; NONCE_LEN];
     fill_random(&mut salt)?;
@@ -368,7 +368,10 @@ pub fn seal_backup(
     let ciphertext = cipher
         .encrypt(
             Nonce::from_slice(&nonce_bytes),
-            Payload { msg: raw, aad: &header },
+            Payload {
+                msg: raw,
+                aad: &header,
+            },
         )
         .map_err(|_| BackupError::Crypto)?;
 
@@ -402,6 +405,9 @@ pub fn open_sealed(password: &str, blob: &[u8]) -> Result<Vec<u8>, BackupError> 
     if !is_sealed(blob) {
         return Err(BackupError::BadHeader);
     }
+    if blob.len() > HEADER_LEN + 16 + MAX_BACKUP_BYTES {
+        return Err(BackupError::TooLarge);
+    }
     let version = blob[4];
     if version != SEALED_VERSION {
         return Err(BackupError::UnsupportedVersion(version));
@@ -424,18 +430,24 @@ pub fn open_sealed(password: &str, blob: &[u8]) -> Result<Vec<u8>, BackupError> 
     if password.is_empty() {
         return Err(BackupError::PasswordRequired);
     }
-    let params = SealParams { m_cost_kib, t_cost, p_cost }.clamp();
+    let params = SealParams {
+        m_cost_kib,
+        t_cost,
+        p_cost,
+    }
+    .validate()?;
     let key = derive_key(password, salt, params)?;
     let cipher = Aes256Gcm::new_from_slice(&key).map_err(|_| BackupError::Kdf)?;
     let plain = cipher
         .decrypt(
             Nonce::from_slice(nonce_bytes),
-            Payload { msg: ciphertext, aad: header },
+            Payload {
+                msg: ciphertext,
+                aad: header,
+            },
         )
         .map_err(|_| BackupError::Crypto)?;
-    if plain.len() > MAX_BACKUP_BYTES {
-        return Err(BackupError::TooLarge);
-    }
+
     Ok(plain)
 }
 
@@ -460,9 +472,11 @@ mod tests {
     use proptest::prelude::*;
 
     fn gzip_with_default_header(raw: &[u8]) -> Vec<u8> {
-        // `GzEncoder::new` is what any other producer does: real mtime, real OS
-        // byte. Decoding it must work, otherwise we only read our own files.
-        let mut enc = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        // Exercise optional filename and a nonzero timestamp.
+        let mut enc = flate2::GzBuilder::new()
+            .mtime(123)
+            .filename("backup")
+            .write(Vec::new(), flate2::Compression::default());
         enc.write_all(raw).unwrap();
         enc.finish().unwrap()
     }
@@ -568,6 +582,15 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "backup-codec")]
+    #[test]
+    fn invalid_cost_is_rejected_before_derivation() {
+        let mut blob = seal_backup("pw", b"x", SealParams::fast()).unwrap();
+        blob[10..14].fill(0);
+        assert_eq!(open_sealed("pw", &blob), Err(BackupError::Kdf));
+    }
+
+    #[cfg(feature = "backup-codec")]
     #[test]
     fn sealed_blob_is_not_mistaken_for_protobuf() {
         let blob = seal_backup("hunter2", b"payload", SealParams::fast()).unwrap();
@@ -576,6 +599,7 @@ mod tests {
         assert_eq!(sealed_params(&blob), Some(SealParams::fast()));
     }
 
+    #[cfg(feature = "backup-codec")]
     #[test]
     fn sealed_round_trip_and_wrong_password() {
         let raw = b"protobuf bytes that look like a library".to_vec();
@@ -586,6 +610,7 @@ mod tests {
         assert_eq!(open_sealed("", &blob), Err(BackupError::PasswordRequired));
     }
 
+    #[cfg(feature = "backup-codec")]
     #[test]
     fn legacy_blobs_still_restore_through_open_backup() {
         let raw = b"v1 library".to_vec();
@@ -594,6 +619,7 @@ mod tests {
         assert_eq!(open_backup("ignored", &raw).unwrap(), raw);
     }
 
+    #[cfg(feature = "backup-codec")]
     #[test]
     fn tampering_with_header_or_ciphertext_fails_authentication() {
         let raw = b"sealed".to_vec();
@@ -608,11 +634,15 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "backup-codec")]
     #[test]
     fn unknown_version_is_rejected_by_number() {
         let mut blob = seal_backup("pw", b"x", SealParams::fast()).unwrap();
         blob[4] = 7;
-        assert_eq!(open_sealed("pw", &blob), Err(BackupError::UnsupportedVersion(7)));
+        assert_eq!(
+            open_sealed("pw", &blob),
+            Err(BackupError::UnsupportedVersion(7))
+        );
     }
 
     #[test]
@@ -636,7 +666,10 @@ mod tests {
     fn digest_hex_shape_is_validated() {
         assert!(!verify_backup_digest(b"x", ""));
         assert!(!verify_backup_digest(b"x", "zz"));
-        assert!(verify_backup_digest(b"x", &backup_digest_hex(b"x").to_uppercase()));
+        assert!(verify_backup_digest(
+            b"x",
+            &backup_digest_hex(b"x").to_uppercase()
+        ));
     }
 
     #[test]

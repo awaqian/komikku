@@ -1,12 +1,6 @@
 //! Perceptual hashing for duplicate page / cover detection.
 //!
-//! Komikku ships no image-duplicate detection today: `DuplicateMangaDialog` only
-//! compares library entries by source id + URL, so two covers that are the same
-//! artwork at different resolutions, or a page re-downloaded at a different JPEG
-//! quality, are invisible to it. A byte hash cannot answer that question — the
-//! crate's own `hash_page_bytes` returns a different digest for the same artwork
-//! re-encoded at q=90 instead of q=85.
-//!
+//! Complements the title-based library query. Similarity is heuristic.
 //! This module provides the missing primitive:
 //!
 //! * [`dhash_luma`] / [`dhash_rgb`] — 64-bit difference hash: box-resample to
@@ -57,7 +51,7 @@ pub fn luma_from_rgb(rgb: &[u8], width: u32, height: u32) -> Option<Vec<u8>> {
 }
 
 fn normalize_luma(luma: &[u8], width: u32, height: u32, dw: u32, dh: u32) -> Option<Vec<u8>> {
-    if width == 0 || height == 0 || luma.len() != width as usize * height as usize {
+    if width == 0 || height == 0 || luma.len() != (width as usize).checked_mul(height as usize)? {
         return None;
     }
     if width == dw && height == dh {
@@ -227,7 +221,10 @@ mod tests {
     }
 
     fn inverted_horizontal_gradient(width: u32, height: u32) -> Vec<u8> {
-        horizontal_gradient(width, height).into_iter().map(|v| 255 - v).collect()
+        horizontal_gradient(width, height)
+            .into_iter()
+            .map(|v| 255 - v)
+            .collect()
     }
 
     fn synthetic_page(width: u32, height: u32) -> Vec<u8> {
@@ -307,7 +304,7 @@ mod tests {
         let near = base | 0b1111; // distance 4
         let chain = base | 0b1111_1111; // distance 8 from base, 4 from `near`
         let far = u64::MAX; // distance 64 from base
-        let groups = duplicate_groups(&[base, far, near, chain], DEFAULT_MAX_DISTANCE);
+        let groups = duplicate_groups(&[base, far, near, chain], 4);
         assert_eq!(groups, vec![vec![0, 2, 3]]);
     }
 
@@ -335,14 +332,19 @@ mod tests {
         let mut jpeg = Vec::new();
         img.write_to(&mut std::io::Cursor::new(&mut jpeg), ImageFormat::Jpeg)
             .expect("encode jpeg");
-        let decoded = image::load_from_memory(&jpeg).expect("decode jpeg").to_luma8();
+        let decoded = image::load_from_memory(&jpeg)
+            .expect("decode jpeg")
+            .to_luma8();
         let (w, h) = decoded.dimensions();
         let recompressed = decoded.into_raw();
 
         let a = dhash_luma(&page, 720, 1024).unwrap();
         let b = dhash_luma(&recompressed, w, h).unwrap();
         let d = hamming(a, b);
-        assert!(d <= DEFAULT_MAX_DISTANCE, "jpeg round-trip distance was {d}");
+        assert!(
+            d <= DEFAULT_MAX_DISTANCE,
+            "jpeg round-trip distance was {d}"
+        );
     }
 
     proptest! {
@@ -437,7 +439,7 @@ mod tests {
 
         #[test]
         fn groups_are_disjoint_and_cover_every_match(
-            hashes in vec(any::<u64>(), 0..24),
+            hashes in vec(0u64..65536, 0..24),
             max_distance in 0u32..12,
         ) {
             let groups = duplicate_groups(&hashes, max_distance);
@@ -454,6 +456,7 @@ mod tests {
                 for j in (i + 1)..hashes.len() {
                     if is_near_duplicate(hashes[i], hashes[j], max_distance) {
                         let gi = groups.iter().position(|g| g.contains(&i));
+                        prop_assert!(gi.is_some());
                         prop_assert_eq!(gi, groups.iter().position(|g| g.contains(&j)));
                     }
                 }

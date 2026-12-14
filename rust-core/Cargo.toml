@@ -27,13 +27,11 @@ proptest = "1.5"
 
 [features]
 default = ["backup-codec"]
-# Backup container v1 (AES-256-GCM + Argon2id). On by default: the Kotlin bridge
-# calls into it, so the shipping .so must contain it. Drop it with
-# `--no-default-features` to get the gzip-only build.
+# Optional v2 sealed envelopes. Legacy gzip works without default features.
 backup-codec = ["dep:aes-gcm", "dep:argon2", "dep:getrandom"]
 # UniFFI scaffolding for the Kotlin bridge. Off by default: the shipping Android
 # build links the JNI surface only, and `cargo ndk` never sees this feature.
-uniffi = ["dep:uniffi"]
+uniffi = ["dep:uniffi", "backup-codec"]
 
 [[bin]]
 name = "uniffi-bindgen"

@@ -41,8 +41,16 @@ pub struct BackupResult {
 impl BackupResult {
     fn from(result: Result<Vec<u8>, BackupError>) -> Self {
         match result {
-            Ok(bytes) => Self { ok: true, code: 0, bytes },
-            Err(e) => Self { ok: false, code: e.code(), bytes: Vec::new() },
+            Ok(bytes) => Self {
+                ok: true,
+                code: 0,
+                bytes,
+            },
+            Err(e) => Self {
+                ok: false,
+                code: e.code(),
+                bytes: Vec::new(),
+            },
         }
     }
 }
@@ -86,7 +94,11 @@ pub fn ffi_seal_backup(
     t_cost: u32,
     p_cost: u32,
 ) -> BackupResult {
-    let params = SealParams { m_cost_kib, t_cost, p_cost };
+    let params = SealParams {
+        m_cost_kib,
+        t_cost,
+        p_cost,
+    };
     BackupResult::from(crate::backup::seal_backup(&password, &raw, params))
 }
 
@@ -96,16 +108,16 @@ pub fn ffi_open_backup(password: String, blob: Vec<u8>) -> BackupResult {
     BackupResult::from(crate::backup::open_backup(&password, &blob))
 }
 
-/// 64-bit difference hash of a single-channel image, or `u64::MAX` on bad input.
+/// 64-bit difference hash of a single-channel image, or null on bad input.
 #[uniffi::export]
-pub fn ffi_dhash_luma(luma: Vec<u8>, width: u32, height: u32) -> u64 {
-    dhash_luma(&luma, width, height).unwrap_or(u64::MAX)
+pub fn ffi_dhash_luma(luma: Vec<u8>, width: u32, height: u32) -> Option<u64> {
+    dhash_luma(&luma, width, height)
 }
 
-/// 64-bit difference hash of a packed RGB8 image, or `u64::MAX` on bad input.
+/// 64-bit difference hash of a packed RGB8 image, or null on bad input.
 #[uniffi::export]
-pub fn ffi_dhash_rgb(rgb: Vec<u8>, width: u32, height: u32) -> u64 {
-    dhash_rgb(&rgb, width, height).unwrap_or(u64::MAX)
+pub fn ffi_dhash_rgb(rgb: Vec<u8>, width: u32, height: u32) -> Option<u64> {
+    dhash_rgb(&rgb, width, height)
 }
 
 /// Luma plane of a packed RGB8 image; empty when the buffer size is wrong.
@@ -135,10 +147,13 @@ mod tests {
 
     #[test]
     fn invalid_is_distinct_from_descending_gradient() {
-        let row = [90,80,70,60,50,40,30,20,10];
-        assert_ne!(ffi_dhash_luma(row.repeat(8),9,8), ffi_dhash_luma(vec![],9,8));
-        let rgb = row.repeat(8).into_iter().flat_map(|v| [v;3]).collect();
-        assert_ne!(ffi_dhash_rgb(rgb,9,8), ffi_dhash_rgb(vec![],9,8));
+        let row = [90, 80, 70, 60, 50, 40, 30, 20, 10];
+        assert_ne!(
+            ffi_dhash_luma(row.repeat(8), 9, 8),
+            ffi_dhash_luma(vec![], 9, 8)
+        );
+        let rgb = row.repeat(8).into_iter().flat_map(|v| [v; 3]).collect();
+        assert_ne!(ffi_dhash_rgb(rgb, 9, 8), ffi_dhash_rgb(vec![], 9, 8));
     }
 
     #[test]
@@ -157,8 +172,11 @@ mod tests {
     #[test]
     fn hash_helpers_agree_with_the_core_module() {
         let luma = vec![10u8; 32 * 32];
-        assert_eq!(ffi_dhash_luma(luma.clone(), 32, 32), dhash_luma(&luma, 32, 32).unwrap());
-        assert_eq!(ffi_dhash_luma(vec![0u8; 5], 32, 32), u64::MAX);
+        assert_eq!(
+            ffi_dhash_luma(luma.clone(), 32, 32),
+            dhash_luma(&luma, 32, 32)
+        );
+        assert_eq!(ffi_dhash_luma(vec![0u8; 5], 32, 32), None);
         assert_eq!(ffi_hash_distance(0, u64::MAX), 64);
         assert_eq!(ffi_duplicate_groups(vec![7, 7, 8], 0), vec![vec![0u32, 1]]);
     }
