@@ -40,3 +40,15 @@ proptest! {
     prop_assert_ne!(name,translation_cache_name(key+"!"));
  }
 }
+proptest! {
+ #[test]
+ fn array_preserves_literal_brackets(text in ".*") {
+   let json=serde_json::json!([{"text":text,"tail":"]\\\"["}]).to_string();
+   let raw=format!("[note] ```json\n{json}\n``` []");
+   prop_assert_eq!(translation_array(raw), Some(json));
+ }
+}
+#[test]
+fn malformed_bracket_storm_defers_to_caller() {
+    assert_eq!(translation_array("[".repeat(10000)), None);
+}

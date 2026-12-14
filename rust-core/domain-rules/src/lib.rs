@@ -48,3 +48,23 @@ pub fn translation_cache_name(key: String) -> String {
     let digest = blake3::hash(key.as_bytes()).to_hex();
     format!("v2_{prefix}_{}", &digest[..32])
 }
+
+/// Return the first strict JSON array verbatim. Defer to the original parser on
+/// malformed or unusually large responses. Bound aggregate candidate bytes.
+#[uniffi::export]
+pub fn translation_array(raw: String) -> Option<String> {
+    let mut budget = 1_048_576usize;
+    if raw.len() > budget {
+        return None;
+    }
+    for (start, _) in raw.match_indices('[') {
+        let candidate = &raw[start..];
+        budget = budget.checked_sub(candidate.len())?;
+        let mut stream =
+            serde_json::Deserializer::from_str(candidate).into_iter::<serde_json::Value>();
+        if let Some(Ok(serde_json::Value::Array(_))) = stream.next() {
+            return Some(candidate[..stream.byte_offset()].to_owned());
+        }
+    }
+    None
+}
