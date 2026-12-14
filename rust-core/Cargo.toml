@@ -19,7 +19,8 @@ required-features = ["uniffi"]
 [[example]]
 name = "reader_ffi"
 crate-type = ["cdylib"]
-test = true
+test = false
+required-features = ["cli"]
 
 [features]
 default = ["backup-codec"]
