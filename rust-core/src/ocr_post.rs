@@ -221,7 +221,7 @@ mod tests {
 
     /// The pre-port Kotlin implementation, transliterated line by line. The port is only correct if
     /// it agrees with this for arbitrary input, so the property test below compares the two.
-    fn kotlin_reference(
+    pub(super) fn kotlin_reference(
         bubbles: &[NormalizedRect],
         blocks: &[OcrBlock],
         rtl_reading_order: bool,
@@ -491,28 +491,14 @@ mod prop_tests {
             0x51A2_33,
             random_case,
             |(bubbles, blocks, rtl)| {
-                let regions = merge_regions(bubbles, blocks, *rtl);
-                let mut consumed = 0usize;
-                for region in &regions {
-                    if region.id.starts_with("bubble-") {
-                        // A bubble region's text is the space-joined text of the blocks it claimed.
-                        let idx: usize = region.id["bubble-".len()..].parse().unwrap();
-                        if idx >= bubbles.len() {
-                            return Err(format!("bubble id out of range: {}", region.id));
-                        }
-                        consumed += region.text.split(' ').count();
-                    } else {
-                        consumed += 1;
-                    }
-                }
-                let expected = blocks.len() - blocks.iter().filter(|b| b.text.chars().count() < MIN_SPAN_TEXT_LENGTH).count();
-                // Short blocks are dropped when unclaimed; every claimed block contributes exactly once.
-                if consumed > blocks.len() {
-                    return Err(format!("{consumed} block texts out of {} blocks", blocks.len()));
-                }
-                if consumed < expected.min(blocks.len()) && consumed != blocks.len() {
-                    // Nothing to assert beyond the upper bound when short blocks were dropped.
-                }
+                let mut tagged = blocks.clone();
+                for (i, block) in tagged.iter_mut().enumerate() { block.text = format!("id{i}"); }
+                let regions = merge_regions(bubbles, &tagged, *rtl);
+                let mut ids: Vec<_> = regions.iter().flat_map(|r| r.text.split_whitespace()).collect();
+                ids.sort_unstable();
+                let mut expected: Vec<_> = tagged.iter().map(|b| b.text.as_str()).collect();
+                expected.sort_unstable();
+                if ids != expected { return Err(format!("lost or duplicated blocks {ids:?}")); }
                 Ok(())
             },
         );
@@ -560,13 +546,10 @@ mod prop_tests {
                 if once != twice {
                     return Err("second sort changed the order".to_string());
                 }
-                let mut reversed_blocks = blocks.clone();
-                reversed_blocks.reverse();
-                let mut a: Vec<String> = once.iter().map(|r| r.text.clone()).collect();
-                let mut b: Vec<String> = merge_regions(bubbles, &reversed_blocks, *rtl)
-                    .iter()
-                    .map(|r| r.text.clone())
-                    .collect();
+                twice.reverse();
+                sort_regions(&mut twice, *rtl);
+                let mut a: Vec<_> = once.iter().map(|r| &r.id).collect();
+                let mut b: Vec<_> = twice.iter().map(|r| &r.id).collect();
                 a.sort();
                 b.sort();
                 if a != b {

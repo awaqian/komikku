@@ -156,7 +156,6 @@ pub fn wrap_text(text: &str, max_chars_per_line: usize) -> Vec<String> {
             // Flush what we have, then hard-chunk the long word.
             if !current.is_empty() {
                 lines.push(std::mem::take(&mut current));
-                current_chars = 0;
             }
             let mut chunk = String::new();
             let mut chunk_chars = 0usize;
@@ -642,7 +641,7 @@ mod prop_tests {
                     if !(0.0..=1.0).contains(&p.text_scale) {
                         return Err(format!("text_scale out of range: {p:?}"));
                     }
-                    let requested = by_id[p.id.as_str()].font_size_sp * font_scale;
+                    let requested = (by_id[p.id.as_str()].font_size_sp * font_scale).max(req.min_font_sp);
                     if p.font_size_sp > requested + 1e-3 {
                         return Err(format!(
                             "font {} exceeds requested {requested}: {p:?}",

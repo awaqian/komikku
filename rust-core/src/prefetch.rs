@@ -194,7 +194,7 @@ mod tests {
 #[cfg(test)]
 mod prop_tests {
     use super::*;
-    use crate::prop::{check, Rng};
+    use crate::prop::check;
 
     #[test]
     fn plan_is_in_bounds_deduplicated_and_never_the_current_page() {
@@ -308,7 +308,7 @@ mod prop_tests {
             |&(current, count, forward, backward)| {
                 let plan = plan_prefetch(current, count, forward, backward);
                 for p in 0..count {
-                    let expected = if p > current {
+                    let expected = if current >= count { false } else if p > current {
                         p - current <= forward
                     } else if p < current {
                         current - p <= backward

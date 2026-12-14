@@ -11,6 +11,12 @@ mod invariants;
 #[cfg(test)]
 mod prop;
 pub mod resample;
+// KMK -->
+pub mod prefetch;
+pub mod overlay;
+pub mod palette;
+pub mod ocr_post;
+// KMK <--
 
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 

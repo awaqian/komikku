@@ -32,6 +32,7 @@ pub const BUCKET_BITS: u32 = 5;
 const BUCKETS: usize = 1 << (BUCKET_BITS * 3);
 const CHANNEL_SHIFT: u32 = 8 - BUCKET_BITS;
 /// Half of a bucket's value range; the bucket mean can never be further than this from any member.
+#[cfg(test)]
 const BUCKET_HALF_SPAN: i32 = (1 << CHANNEL_SHIFT) - 1;
 
 #[inline]
@@ -116,11 +117,9 @@ pub fn relative_luminance_argb(argb: u32) -> f32 {
 
 /// Text colour to draw on top of `background`: black on light backgrounds, white on dark ones.
 ///
-/// This is the same decision androidx `Swatch.getTitleTextColor()` makes, expressed with the WCAG
-/// luminance formula instead of an HSL lightness check so that the threshold has a published
-/// meaning. Returns opaque ARGB.
+/// Choose whichever opaque colour has the higher WCAG contrast ratio.
 pub fn title_text_color_argb(background: u32) -> u32 {
-    if relative_luminance_argb(background) > 0.5 {
+    if relative_luminance_argb(background) > 0.179_128_78 {
         0xFF00_0000
     } else {
         0xFFFF_FFFF
