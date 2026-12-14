@@ -50,7 +50,11 @@ fn string_to_jstring<'local>(env: &mut JNIEnv<'local>, s: &str) -> JString<'loca
     }
 }
 
-pub(crate) fn clamp_decode_params(max_width: jint, max_height: jint, jpeg_quality: jint) -> (u32, u32, u8) {
+pub(crate) fn clamp_decode_params(
+    max_width: jint,
+    max_height: jint,
+    jpeg_quality: jint,
+) -> (u32, u32, u8) {
     (
         max_width.clamp(1, 16_384) as u32,
         max_height.clamp(1, 16_384) as u32,
@@ -84,15 +88,22 @@ pub(crate) fn parse_jobs_json(raw: &str) -> Vec<TranslationJob> {
 }
 
 #[no_mangle]
-pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeVersion<'local>(
+pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeVersion<
+    'local,
+>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) -> JString<'local> {
-    catch_unwind(AssertUnwindSafe(|| string_to_jstring(&mut env, CORE_VERSION))).unwrap_or_default()
+    catch_unwind(AssertUnwindSafe(|| {
+        string_to_jstring(&mut env, CORE_VERSION)
+    }))
+    .unwrap_or_default()
 }
 
 #[no_mangle]
-pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeHashBytes<'local>(
+pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeHashBytes<
+    'local,
+>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     bytes: JByteArray<'local>,
@@ -108,7 +119,9 @@ pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nati
 }
 
 #[no_mangle]
-pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeTranslationCacheKey<'local>(
+pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeTranslationCacheKey<
+    'local,
+>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     page_hash: JString<'local>,
@@ -127,7 +140,9 @@ pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nati
 }
 
 #[no_mangle]
-pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeDecodeResize<'local>(
+pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeDecodeResize<
+    'local,
+>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     bytes: JByteArray<'local>,
@@ -155,7 +170,9 @@ pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nati
 }
 
 #[no_mangle]
-pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeDetectBubbleCandidates<'local>(
+pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeDetectBubbleCandidates<
+    'local,
+>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     bytes: JByteArray<'local>,
@@ -166,8 +183,12 @@ pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nati
         let Some(data) = jbytes_to_vec(&mut env, &bytes) else {
             return string_to_jstring(&mut env, "[]");
         };
-        let rects = detect_bubble_candidates(&data, clamp_max_regions(max_regions), rtl_reading_order != 0)
-            .unwrap_or_default();
+        let rects = detect_bubble_candidates(
+            &data,
+            clamp_max_regions(max_regions),
+            rtl_reading_order != 0,
+        )
+        .unwrap_or_default();
         let json = serde_json::to_string(&rects).unwrap_or_else(|_| "[]".to_string());
         string_to_jstring(&mut env, &json)
     }))
@@ -175,7 +196,9 @@ pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nati
 }
 
 #[no_mangle]
-pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeComputeBubbleLayouts<'local>(
+pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeComputeBubbleLayouts<
+    'local,
+>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     input_json: JString<'local>,
@@ -194,7 +217,9 @@ pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nati
 }
 
 #[no_mangle]
-pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeQueueEnqueueChapter<'local>(
+pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeQueueEnqueueChapter<
+    'local,
+>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     chapter_id: jlong,
@@ -221,7 +246,9 @@ pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nati
 }
 
 #[no_mangle]
-pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeQueueNextJob<'local>(
+pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeQueueNextJob<
+    'local,
+>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
 ) -> JString<'local> {
@@ -238,7 +265,9 @@ pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nati
 }
 
 #[no_mangle]
-pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeQueueMarkDone<'local>(
+pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeQueueMarkDone<
+    'local,
+>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     chapter_id: jlong,
@@ -263,7 +292,9 @@ pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nati
 }
 
 #[no_mangle]
-pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeQueueProgress<'local>(
+pub extern "system" fn Java_eu_kanade_tachiyomi_core_rust_KomikkuRustNative_nativeQueueProgress<
+    'local,
+>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     chapter_id: jlong,
@@ -283,7 +314,10 @@ mod tests {
     #[test]
     fn boundary_clamping_handles_negative_and_extreme_values() {
         assert_eq!(clamp_decode_params(-10, 0, 10), (1, 1, 40));
-        assert_eq!(clamp_decode_params(99_999, 50_000, 150), (16_384, 16_384, 98));
+        assert_eq!(
+            clamp_decode_params(99_999, 50_000, 150),
+            (16_384, 16_384, 98)
+        );
         assert_eq!(clamp_max_regions(-5), 0);
         assert_eq!(clamp_max_regions(500), 64);
         assert_eq!(clamp_viewport_dp(-1, 100), (240.0, 320.0));
@@ -297,7 +331,8 @@ mod tests {
         assert!(parse_jobs_json("").is_empty());
         assert!(parse_jobs_json("not-json").is_empty());
 
-        let valid_layout = r#"[{"id":"b1","rect":{"left":0.1,"top":0.1,"right":0.4,"bottom":0.2},"text":"Halo"}]"#;
+        let valid_layout =
+            r#"[{"id":"b1","rect":{"left":0.1,"top":0.1,"right":0.4,"bottom":0.2},"text":"Halo"}]"#;
         let parsed = parse_layout_inputs_json(valid_layout);
         assert_eq!(parsed.len(), 1);
         assert_eq!(parsed[0].font_scale, 1.0);
@@ -305,7 +340,8 @@ mod tests {
 
     #[test]
     fn json_roundtrip_for_jobs_and_layouts_is_lossless() {
-        let jobs_json = r#"[{"job_id":"j1","chapter_id":42,"page_index":3,"cache_key":"ck","priority":500}]"#;
+        let jobs_json =
+            r#"[{"job_id":"j1","chapter_id":42,"page_index":3,"cache_key":"ck","priority":500}]"#;
         let jobs = parse_jobs_json(jobs_json);
         assert_eq!(jobs.len(), 1);
         assert_eq!(jobs[0].chapter_id, 42);
