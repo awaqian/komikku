@@ -181,7 +181,11 @@ mod prop_tests {
                     right: r.range(40, 90) as f32 / 100.0,
                     bottom: r.range(40, 90) as f32 / 100.0,
                 },
-                text: "Halo dunia".to_string(),
+                lines: vec!["Halo dunia".to_string()],
+                font_size_sp: 18.0,
+                line_height_sp: 22.32,
+                horizontal_padding_dp: 8.0,
+                vertical_padding_dp: 6.0,
             })
             .collect();
         OverlayRequest {
@@ -301,8 +305,13 @@ mod prop_tests {
                 if order.contains(&req.current_index) {
                     return Err(format!("order contains the current page: {order:?}"));
                 }
-                if sorted != (0..req.page_count).collect::<Vec<u32>>() {
-                    return Err(format!("order is not every page of the chapter: {order:?}"));
+                let expected: Vec<u32> = (0..req.page_count)
+                    .filter(|idx| *idx != req.current_index)
+                    .collect();
+                if sorted != expected {
+                    return Err(format!(
+                        "order is not every page but the current one: {order:?}"
+                    ));
                 }
                 Ok(())
             },

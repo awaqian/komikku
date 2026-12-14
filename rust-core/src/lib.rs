@@ -19,6 +19,7 @@ pub mod prefetch;
 pub mod overlay;
 pub mod palette;
 pub mod ocr_post;
+pub mod batch;
 #[cfg(test)]
 mod reader_checks;
 // KMK <--
