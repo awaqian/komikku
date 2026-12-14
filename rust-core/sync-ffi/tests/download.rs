@@ -1,4 +1,4 @@
-use komikku_rust_core::{EnqueueInput, QueueCandidate, QueuedEntry};
+use komikku_rust_core::download_plan::{EnqueueInput, QueueCandidate, QueuedEntry};
 use proptest::prelude::*;
 proptest! {
  #[test]

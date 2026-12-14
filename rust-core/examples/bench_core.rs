@@ -10,18 +10,8 @@ fn make_synthetic_manga_png(width: u32, height: u32) -> Vec<u8> {
     let mut img = ImageBuffer::from_pixel(width, height, Luma([24u8]));
     let boxes = [
         (width / 2, height / 10, width * 9 / 10, height * 3 / 10),
-        (
-            width / 10,
-            height * 4 / 10,
-            width * 45 / 100,
-            height * 6 / 10,
-        ),
-        (
-            width * 55 / 100,
-            height * 65 / 100,
-            width * 9 / 10,
-            height * 85 / 100,
-        ),
+        (width / 10, height * 4 / 10, width * 45 / 100, height * 6 / 10),
+        (width * 55 / 100, height * 65 / 100, width * 9 / 10, height * 85 / 100),
     ];
     for (x0, y0, x1, y1) in boxes {
         for y in y0..y1 {

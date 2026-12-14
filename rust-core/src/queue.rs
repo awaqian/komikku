@@ -127,10 +127,7 @@ impl TranslationQueue {
             guard.dirty = false;
         }
         let job = guard.pending.pop()?;
-        *guard
-            .in_flight_by_chapter
-            .entry(job.chapter_id)
-            .or_insert(0) += 1;
+        *guard.in_flight_by_chapter.entry(job.chapter_id).or_insert(0) += 1;
         guard
             .in_flight
             .entry(job.job_id.clone())
@@ -399,23 +396,11 @@ mod prop_tests {
 
     #[derive(Debug, Clone)]
     enum Op {
-        Enqueue {
-            arg_chapter: i64,
-            chapter: i64,
-            page: usize,
-            cache: usize,
-        },
+        Enqueue { arg_chapter: i64, chapter: i64, page: usize, cache: usize },
         Next,
-        Finish {
-            success: bool,
-        },
-        Reprioritize {
-            chapter: i64,
-            page: usize,
-        },
-        Cancel {
-            chapter: i64,
-        },
+        Finish { success: bool },
+        Reprioritize { chapter: i64, page: usize },
+        Cancel { chapter: i64 },
         Clear,
     }
 
@@ -443,9 +428,7 @@ mod prop_tests {
                     }
                 }
                 4..=6 => Op::Next,
-                7 => Op::Finish {
-                    success: rng.bool(),
-                },
+                7 => Op::Finish { success: rng.bool() },
                 8 => Op::Reprioritize {
                     chapter: rng.i64_in(0, chapters),
                     page: rng.below(pages),
@@ -476,12 +459,7 @@ mod prop_tests {
 
         for (step, op) in ops.iter().enumerate() {
             match op {
-                Op::Enqueue {
-                    arg_chapter,
-                    chapter,
-                    page,
-                    cache,
-                } => {
+                Op::Enqueue { arg_chapter, chapter, page, cache } => {
                     let added = q.enqueue_chapter(*arg_chapter, vec![job(*chapter, *page, *cache)]);
                     // The argument is authoritative: dedup and ownership follow it,
                     // whatever the job's own `chapter_id` claims.
@@ -603,12 +581,9 @@ mod prop_tests {
 
     #[test]
     fn accounting_adds_up_under_any_operation_order() {
-        check(
-            "accounting_adds_up_under_any_operation_order",
-            0xA11CE,
-            gen_ops,
-            |ops| replay(ops),
-        );
+        check("accounting_adds_up_under_any_operation_order", 0xA11CE, gen_ops, |ops| {
+            replay(ops)
+        });
     }
 
     /// Pinned regression: this exact sequence used to report
@@ -620,17 +595,11 @@ mod prop_tests {
         assert_eq!(q.enqueue_chapter(0, vec![job(0, 2, 1)]), 1);
         let j = q.next_job().expect("one job");
         let p = q.progress(0);
-        assert_eq!(
-            (p.total, p.completed, p.failed, p.pending, p.in_flight),
-            (1, 0, 0, 0, 1)
-        );
+        assert_eq!((p.total, p.completed, p.failed, p.pending, p.in_flight), (1, 0, 0, 0, 1));
         assert_eq!(p.total, p.completed + p.failed + p.pending + p.in_flight);
         q.mark_done(j.chapter_id, &j.job_id, false);
         let p = q.progress(0);
-        assert_eq!(
-            (p.total, p.completed, p.failed, p.pending, p.in_flight),
-            (1, 0, 1, 0, 0)
-        );
+        assert_eq!((p.total, p.completed, p.failed, p.pending, p.in_flight), (1, 0, 1, 0, 0));
     }
 
     /// Pinned regression: the chapter id passed to `enqueue_chapter` is authoritative,

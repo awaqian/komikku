@@ -33,9 +33,7 @@ fn baseline(bytes: &[u8], max_w: u32, max_h: u32, quality: u8) -> Vec<u8> {
         .expect("reader");
     let img = reader.decode().expect("decode");
     let (w, h) = (img.width(), img.height());
-    let scale = (max_w as f32 / w as f32)
-        .min(max_h as f32 / h as f32)
-        .min(1.0);
+    let scale = (max_w as f32 / w as f32).min(max_h as f32 / h as f32).min(1.0);
     let tw = ((w as f32 * scale).round() as u32).max(1);
     let th = ((h as f32 * scale).round() as u32).max(1);
     let resized = img
