@@ -4,9 +4,23 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import androidx.compose.runtime.Immutable
+import eu.kanade.tachiyomi.core.rust.uniffi.BubbleInput as UniFfiBubbleInput
+import eu.kanade.tachiyomi.core.rust.uniffi.RectF as UniFfiRectF
+import eu.kanade.tachiyomi.core.rust.uniffi.TranslationJobSpec as UniFfiTranslationJobSpec
+import eu.kanade.tachiyomi.core.rust.uniffi.TranslationProgress as UniFfiTranslationProgress
+import eu.kanade.tachiyomi.core.rust.uniffi.coreVersion as rustCoreVersion
+import eu.kanade.tachiyomi.core.rust.uniffi.decodeAndResize as rustDecodeAndResize
+import eu.kanade.tachiyomi.core.rust.uniffi.detectBubbleCandidates as rustDetectBubbleCandidates
+import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubbles as rustLayoutBubbles
+import eu.kanade.tachiyomi.core.rust.uniffi.pageBytesHash as rustPageBytesHash
+import eu.kanade.tachiyomi.core.rust.uniffi.queueCancelChapter as rustQueueCancelChapter
+import eu.kanade.tachiyomi.core.rust.uniffi.queueEnqueueChapter as rustQueueEnqueueChapter
+import eu.kanade.tachiyomi.core.rust.uniffi.queueMarkDone as rustQueueMarkDone
+import eu.kanade.tachiyomi.core.rust.uniffi.queueNextJob as rustQueueNextJob
+import eu.kanade.tachiyomi.core.rust.uniffi.queueProgress as rustQueueProgress
+import eu.kanade.tachiyomi.core.rust.uniffi.queueReprioritize as rustQueueReprioritize
+import eu.kanade.tachiyomi.core.rust.uniffi.translationCacheKey as rustTranslationCacheKey
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -75,23 +89,35 @@ data class RustChapterProgress(
 )
 
 /**
- * Facade over `komikku_rust_core` JNI library with an automatic pure-Kotlin fallback
+ * Facade over `komikku_rust_core` UniFFI library with an automatic pure-Kotlin fallback
  * whenever the `.so` is absent (for example on hosts without NDK cross-compile).
  */
 object RustCoreBridge {
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
+    // KMK -->
+    val isNativeLoaded: Boolean = runCatching { rustCoreVersion() }.isSuccess
 
-    val isNativeLoaded: Boolean
-        get() = KomikkuRustNative.isLoaded
+    private fun RustNormalizedRect.toUniFfi() = UniFfiRectF(left, top, right, bottom)
+
+    private fun UniFfiRectF.toRust() = RustNormalizedRect(left, top, right, bottom)
+
+    private fun RustTranslationJob.toUniFfi() =
+        UniFfiTranslationJobSpec(job_id, chapter_id, page_index, cache_key, priority)
+
+    private fun UniFfiTranslationJobSpec.toRust() =
+        RustTranslationJob(jobId, chapterId, pageIndex, cacheKey, priority)
+
+    private fun UniFfiTranslationProgress.toRust() =
+        RustChapterProgress(chapterId, total, completed, failed, pending)
+    // KMK <--
+
 
     fun engineSummary(): String {
         return if (isNativeLoaded) {
-            val ver = runCatching { KomikkuRustNative.nativeVersion() }.getOrDefault("unknown")
-            "Rust JNI v$ver"
+            // KMK -->
+            val ver = runCatching { rustCoreVersion() }.getOrDefault("unknown")
+            "Rust UniFFI v$ver"
+            // KMK <--
         } else {
             "Kotlin fallback (native .so not bundled)"
         }
