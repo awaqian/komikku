@@ -125,8 +125,10 @@ object RustCoreBridge {
 
     fun hashPageBytes(bytes: ByteArray): String {
         if (isNativeLoaded) {
-            val res = runCatching { KomikkuRustNative.nativeHashBytes(bytes) }.getOrNull()
+            // KMK -->
+            val res = runCatching { rustPageBytesHash(bytes) }.getOrNull()
             if (!res.isNullOrBlank()) return res
+            // KMK <--
         }
         return sha256Hex(bytes)
     }
