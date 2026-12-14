@@ -8,6 +8,9 @@ import androidx.core.net.toUri
 import eu.kanade.domain.manga.model.toSManga
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
+import eu.kanade.tachiyomi.core.rust.uniffi.RecommendationCount
+import eu.kanade.tachiyomi.core.rust.uniffi.rankRecommendationUrlsMulti
 import exh.log.ResettableLogger
 import exh.log.safeXLogTag
 import exh.recs.sources.RecommendationPagingSource
@@ -152,7 +155,37 @@ class RecommendationSearchHelper(val context: Context) {
                 throttleManager.throttle()
             }
 
-            val rankedMap = resultsMap.map {
+            // KMK -->
+            // Batch rank all sources at once: one bridge crossing for every source's URL list,
+            // amortising UniFFI overhead over all URLs. Falls back to Kotlin on load failure.
+            val rankedMap = if (RustCoreBridge.isNativeLoaded) {
+                try {
+                    val urlLists = resultsMap.map { it.value.results.map { manga -> manga.url } }
+                    val rankedLists = rankRecommendationUrlsMulti(urlLists)
+                    resultsMap.keys.zip(rankedLists).map { (key, ranked) ->
+                        val result = resultsMap.getValue(key)
+                        // Reorder the existing SManga list by the Rust-ranked URL order, keeping
+                        // the first-seen manga for each URL (stable first-index tie-break in Rust)
+                        val rankedByUrl = ranked.associate { rc ->
+                            val manga = result.results.first { it.url == rc.url }
+                            manga to rc.count.toInt()
+                        }
+                        RankedSearchResults(
+                            recSourceName = result.recSourceName,
+                            recSourceCategoryResId = result.recSourceCategoryResId,
+                            recAssociatedSourceId = result.recAssociatedSourceId,
+                            results = rankedByUrl,
+                        )
+                    }
+                } catch (e: Throwable) {
+                    logger()?.w("rankRecommendationUrlsMulti failed, falling back to Kotlin", e)
+                    null
+                }
+            } else {
+                null
+            }
+            val rankedMap = rankedMap ?: resultsMap.map {
+                // KMK <--
                 RankedSearchResults(
                     recSourceName = it.value.recSourceName,
                     recSourceCategoryResId = it.value.recSourceCategoryResId,
@@ -171,6 +204,7 @@ class RecommendationSearchHelper(val context: Context) {
                         },
                 )
             }
+            // KMK -->
 
             status.value = when {
                 rankedMap.isNotEmpty() -> SearchStatus.Finished.WithResults(rankedMap)
