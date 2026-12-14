@@ -23,7 +23,8 @@ fun main(args: Array<String>) {
     fun queue(): Any {
         check(Core.enqueueChapter(42, jobs) == 1)
         Core.reprioritizeChapter(42, -1)
-        check(Core.nextJob() == jobs.single() && Core.nextJob() == null)
+        val next = Core.nextJob()
+        check(next?.job_id == "job" && next.priority == 10_000 && Core.nextJob() == null)
         Core.markDone(42, "job", true)
         return Core.progress(42).also { Core.cancelChapter(42) }
     }
