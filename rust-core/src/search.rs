@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 
@@ -69,6 +69,37 @@ fn is_edge_trim_char(ch: char) -> bool {
     ch.is_whitespace() || matches!(ch, '-' | '_' | ',' | ':')
 }
 
+/// Batch form of [`normalize_search_text`]: the whole candidate list crosses the
+/// bridge once and every entry is normalized in the same call.
+#[uniffi::export]
+pub fn normalize_search_texts(inputs: Vec<String>) -> Vec<String> {
+    inputs.into_iter().map(normalize_search_text).collect()
+}
+
+/// Batch title scoring for smart search: one call scores every candidate title of
+/// one query and returns the scores in input order.
+///
+/// Parity contract with `BaseSmartSearchEngine` (Kotlin `NormalizedLevenshtein`
+/// over `CharSequence`): the edit distance walks UTF-16 code units and is case
+/// sensitive, and the score is `1 - distance / max(length_a, length_b)`. The
+/// caller keeps its own threshold filter and first-max tie-breaking, because the
+/// scores are returned unsorted and aligned with `titles`.
+#[uniffi::export]
+pub fn score_title_similarities(query: String, titles: Vec<String>) -> Vec<f64> {
+    let query: Vec<u16> = query.encode_utf16().collect();
+    let mut title_buffer: Vec<u16> = Vec::new();
+    let mut previous: Vec<usize> = Vec::new();
+    let mut current: Vec<usize> = Vec::new();
+    titles
+        .into_iter()
+        .map(|title| {
+            title_buffer.clear();
+            title_buffer.extend(title.encode_utf16());
+            normalized_levenshtein_utf16(&query, &title_buffer, &mut previous, &mut current)
+        })
+        .collect()
+}
+
 /// Rank candidates by normalized Levenshtein similarity, preserving input order for ties.
 #[uniffi::export]
 pub fn rank_search_candidates(
@@ -130,10 +161,59 @@ fn normalized_levenshtein(left: &str, right: &str) -> f64 {
     1.0 - previous[right.len()] as f64 / longest as f64
 }
 
-/// Count recommendation occurrences per URL and keep stable first-seen ordering on ties.
+/// Same normalized distance as [`normalized_levenshtein`], but over UTF-16 code
+/// units (the unit Kotlin's `CharSequence` indexing sees) with reusable rows, so a
+/// batch of titles does not allocate two vectors per pair.
+fn normalized_levenshtein_utf16(
+    left: &[u16],
+    right: &[u16],
+    previous: &mut Vec<usize>,
+    current: &mut Vec<usize>,
+) -> f64 {
+    let longest = left.len().max(right.len());
+    if longest == 0 {
+        return 1.0;
+    }
+
+    previous.clear();
+    previous.extend(0..=right.len());
+    current.clear();
+    current.resize(right.len() + 1, 0);
+    for (left_index, left_unit) in left.iter().enumerate() {
+        current[0] = left_index + 1;
+        for (right_index, right_unit) in right.iter().enumerate() {
+            let substitution_cost = usize::from(left_unit != right_unit);
+            current[right_index + 1] = (previous[right_index + 1] + 1)
+                .min(current[right_index] + 1)
+                .min(previous[right_index] + substitution_cost);
+        }
+        std::mem::swap(previous, current);
+    }
+    1.0 - previous[right.len()] as f64 / longest as f64
+}
+
+/// Count recommendation occurrences per URL and keep stable first-seen ordering on
+/// ties. `first_index` is the position of the first occurrence in the input list, so
+/// a caller resolves the `SManga` instance by index instead of rescanning the list.
 #[uniffi::export]
 pub fn rank_recommendation_urls(urls: Vec<String>) -> Vec<RecommendationCount> {
-    let mut by_url: BTreeMap<String, (u64, u64)> = BTreeMap::new();
+    count_recommendation_urls(urls)
+}
+
+/// Batch form of [`rank_recommendation_urls`]: every recommendation source of one
+/// search crosses the bridge in a single call and keeps its own ranking.
+#[uniffi::export]
+pub fn rank_recommendation_urls_multi(
+    url_lists: Vec<Vec<String>>,
+) -> Vec<Vec<RecommendationCount>> {
+    url_lists
+        .into_iter()
+        .map(count_recommendation_urls)
+        .collect()
+}
+
+fn count_recommendation_urls(urls: Vec<String>) -> Vec<RecommendationCount> {
+    let mut by_url: HashMap<String, (u64, u64)> = HashMap::with_capacity(urls.len());
     for (index, url) in urls.into_iter().enumerate() {
         let entry = by_url.entry(url).or_insert((0, index as u64));
         entry.0 = entry.0.saturating_add(1);
@@ -146,6 +226,8 @@ pub fn rank_recommendation_urls(urls: Vec<String>) -> Vec<RecommendationCount> {
             first_index,
         })
         .collect();
+    // Total order: `count` desc then `first_index` asc, and `first_index` is unique,
+    // so the hash map's iteration order never leaks into the result.
     ranked.sort_by(|left, right| {
         right
             .count
@@ -233,11 +315,94 @@ mod tests {
 
     use super::{
         aggregate_library_chapters, aggregate_reading_stats, normalize_search_text,
-        rank_recommendation_urls, rank_search_candidates, LibraryChapterCount, ReadDay,
-        SearchCandidate,
+        normalize_search_texts, rank_recommendation_urls, rank_recommendation_urls_multi,
+        rank_search_candidates, score_title_similarities, LibraryChapterCount, ReadDay,
+        RecommendationCount, SearchCandidate,
     };
 
+    /// Reference implementation of Kotlin's `NormalizedLevenshtein` semantics, kept
+    /// in the test module only so the batch scorer is checked against something that
+    /// does not share its code path.
+    fn reference_similarity(query: &str, title: &str) -> f64 {
+        let left: Vec<u16> = query.encode_utf16().collect();
+        let right: Vec<u16> = title.encode_utf16().collect();
+        let longest = left.len().max(right.len());
+        if longest == 0 {
+            return 1.0;
+        }
+        let mut previous: Vec<usize> = (0..=right.len()).collect();
+        let mut current = vec![0usize; right.len() + 1];
+        for (i, a) in left.iter().enumerate() {
+            current[0] = i + 1;
+            for (j, b) in right.iter().enumerate() {
+                let cost = usize::from(a != b);
+                current[j + 1] = (previous[j + 1] + 1)
+                    .min(current[j] + 1)
+                    .min(previous[j] + cost);
+            }
+            std::mem::swap(&mut previous, &mut current);
+        }
+        1.0 - previous[right.len()] as f64 / longest as f64
+    }
+
     proptest! {
+        #[test]
+        fn batch_normalization_matches_per_item(inputs in prop::collection::vec(any::<String>(), 0..64)) {
+            let batch = normalize_search_texts(inputs.clone());
+            let per_item = inputs
+                .iter()
+                .map(|input| normalize_search_text(input.clone()))
+                .collect::<Vec<_>>();
+            prop_assert_eq!(&batch, &per_item);
+        }
+
+        #[test]
+        fn batch_scores_match_per_item_and_reference(
+            query in "[a-zA-Z0-9 \u{2013}\u{2026}]{0,24}",
+            titles in prop::collection::vec("[a-zA-Z0-9 \u{2013}\u{2026}\u{4e00}\u{3042}]{0,32}", 0..64),
+        ) {
+            let batch = score_title_similarities(query.clone(), titles.clone());
+            prop_assert_eq!(batch.len(), titles.len());
+            for (score, title) in batch.iter().zip(titles.iter()) {
+                // Batch keeps input order and equals an independent implementation of
+                // the Kotlin `NormalizedLevenshtein` contract over UTF-16 code units.
+                prop_assert!((score - reference_similarity(&query, title)).abs() < 1e-12);
+                prop_assert!((0.0..=1.0).contains(score));
+            }
+            // Re-asking for a single title returns the same value as the batch entry.
+            for (index, title) in titles.iter().enumerate() {
+                let single = score_title_similarities(query.clone(), vec![title.clone()]);
+                prop_assert_eq!(single[0], batch[index]);
+            }
+        }
+
+        #[test]
+        fn scoring_is_case_sensitive_and_normalization_free(
+            a in "[a-zA-Z]{1,8}",
+            b in "[a-zA-Z]{1,8}",
+        ) {
+            let upper = score_title_similarities(a.clone(), vec![b.to_uppercase()])[0];
+            let lower = score_title_similarities(a.clone(), vec![b.to_lowercase()])[0];
+            if b.to_uppercase() != b.to_lowercase() {
+                // `NormalizedLevenshtein` in `BaseSmartSearchEngine` does not fold case:
+                // the caller decides on lowering, so the kernel must not do it.
+                prop_assert!((upper - reference_similarity(&a, &b.to_uppercase())).abs() < 1e-12);
+                prop_assert!((lower - reference_similarity(&a, &b.to_lowercase())).abs() < 1e-12);
+            }
+        }
+
+        #[test]
+        fn batch_multi_ranking_matches_per_list(
+            lists in prop::collection::vec(prop::collection::vec("[a-z]{1,8}", 0..48), 0..8),
+        ) {
+            let batch = rank_recommendation_urls_multi(lists.clone());
+            let per_list = lists
+                .iter()
+                .map(|urls| rank_recommendation_urls(urls.clone()))
+                .collect::<Vec<Vec<RecommendationCount>>>();
+            prop_assert_eq!(&batch, &per_list);
+        }
+
         #[test]
         fn normalization_is_idempotent(input in any::<String>()) {
             let once = normalize_search_text(input);

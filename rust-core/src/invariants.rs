@@ -33,9 +33,15 @@ fn cache_key_ignores_case_and_padding() {
         },
         |(hash, lang, model, version, upper)| {
             let (h, l) = if *upper {
-                (format!("  {}  ", hash.to_ascii_uppercase()), format!("\t{} ", lang.to_ascii_uppercase()))
+                (
+                    format!("  {}  ", hash.to_ascii_uppercase()),
+                    format!("\t{} ", lang.to_ascii_uppercase()),
+                )
             } else {
-                (format!(" {} ", hash.to_ascii_lowercase()), format!("{}  ", lang.to_ascii_lowercase()))
+                (
+                    format!(" {} ", hash.to_ascii_lowercase()),
+                    format!("{}  ", lang.to_ascii_lowercase()),
+                )
             };
             let canonical = crate::hash::translation_cache_key(hash, lang, model, *version);
             let respelled = crate::hash::translation_cache_key(&h, &l, model, *version);
@@ -67,12 +73,28 @@ fn cache_key_separates_every_component() {
             let base = crate::hash::translation_cache_key(hash, lang, model, *version);
             let other_hash = crate::hash::hash_page_bytes(hash.as_bytes());
             let other_lang = if lang == "id" { "en" } else { "id" };
-            let other_model = if model == "gpt-4o-mini" { "deepseek-chat" } else { "gpt-4o-mini" };
+            let other_model = if model == "gpt-4o-mini" {
+                "deepseek-chat"
+            } else {
+                "gpt-4o-mini"
+            };
             let variants = [
-                ("page hash", crate::hash::translation_cache_key(&other_hash, lang, model, *version)),
-                ("target lang", crate::hash::translation_cache_key(hash, other_lang, model, *version)),
-                ("model id", crate::hash::translation_cache_key(hash, lang, other_model, *version)),
-                ("prompt version", crate::hash::translation_cache_key(hash, lang, model, version + 1)),
+                (
+                    "page hash",
+                    crate::hash::translation_cache_key(&other_hash, lang, model, *version),
+                ),
+                (
+                    "target lang",
+                    crate::hash::translation_cache_key(hash, other_lang, model, *version),
+                ),
+                (
+                    "model id",
+                    crate::hash::translation_cache_key(hash, lang, other_model, *version),
+                ),
+                (
+                    "prompt version",
+                    crate::hash::translation_cache_key(hash, lang, model, version + 1),
+                ),
             ];
             for (what, key) in variants {
                 if key == base {
@@ -98,7 +120,11 @@ fn page_hash_is_hex_and_sensitive_to_one_bit() {
         },
         |bytes| {
             let h = crate::hash::hash_page_bytes(bytes);
-            if h.len() != 64 || !h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+            if h.len() != 64
+                || !h
+                    .bytes()
+                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            {
                 return Err(format!("not a lowercase 64-char hex digest: {h}"));
             }
             if bytes.is_empty() {
@@ -126,7 +152,9 @@ fn normalized_text_hash_is_whitespace_blind_but_token_aware() {
             let words: Vec<String> = (0..1 + r.below(5))
                 .map(|_| {
                     let n = 1 + r.below(4);
-                    (0..n).map(|_| (b'a' + (r.below(26) as u8)) as char).collect()
+                    (0..n)
+                        .map(|_| (b'a' + (r.below(26) as u8)) as char)
+                        .collect()
                 })
                 .collect();
             let sep = r.pick(&[" ", "  ", "\t", "\n", " \t\n "]).to_string();
@@ -161,7 +189,11 @@ fn random_rect(r: &mut Rng) -> crate::image_ops::NormalizedRect {
     // clamps it against `0.99 - height`, which used to go negative.
     let tall = r.bool();
     let left = (r.below(1000) as f32) / 1000.0;
-    let top = if tall { 0.0 } else { (r.below(1000) as f32) / 1000.0 };
+    let top = if tall {
+        0.0
+    } else {
+        (r.below(1000) as f32) / 1000.0
+    };
     let max_h = if tall { 1000 } else { 400 };
     crate::image_ops::NormalizedRect {
         left,
@@ -204,11 +236,18 @@ fn layout_preserves_count_and_ids() {
         |bubbles| {
             let out = crate::layout::compute_bubble_layouts(bubbles, 360.0, 640.0);
             if out.len() != bubbles.len() {
-                return Err(format!("{} layouts for {} bubbles", out.len(), bubbles.len()));
+                return Err(format!(
+                    "{} layouts for {} bubbles",
+                    out.len(),
+                    bubbles.len()
+                ));
             }
             for (i, (got, want)) in out.iter().zip(bubbles).enumerate() {
                 if got.id != want.id {
-                    return Err(format!("layout {i} has id {:?}, want {:?}", got.id, want.id));
+                    return Err(format!(
+                        "layout {i} has id {:?}, want {:?}",
+                        got.id, want.id
+                    ));
                 }
             }
             Ok(())
@@ -226,8 +265,24 @@ fn layout_output_is_drawable() {
         0x2B3C,
         |r| {
             let bubbles = random_bubbles(r);
-            let vw = *r.pick(&[360.0f32, 240.0, 1080.0, 0.0, -100.0, f32::NAN, f32::INFINITY]);
-            let vh = *r.pick(&[640.0f32, 320.0, 1920.0, 0.0, -100.0, f32::NAN, f32::INFINITY]);
+            let vw = *r.pick(&[
+                360.0f32,
+                240.0,
+                1080.0,
+                0.0,
+                -100.0,
+                f32::NAN,
+                f32::INFINITY,
+            ]);
+            let vh = *r.pick(&[
+                640.0f32,
+                320.0,
+                1920.0,
+                0.0,
+                -100.0,
+                f32::NAN,
+                f32::INFINITY,
+            ]);
             (bubbles, vw, vh)
         },
         |(bubbles, vw, vh)| {
@@ -248,7 +303,10 @@ fn layout_output_is_drawable() {
                     }
                 }
                 if !(0.0..=1.0).contains(&rect.left) || !(0.0..=1.0).contains(&rect.right) {
-                    return Err(format!("horizontal bounds escaped for {:?}: {rect:?}", b.id));
+                    return Err(format!(
+                        "horizontal bounds escaped for {:?}: {rect:?}",
+                        b.id
+                    ));
                 }
                 if !(0.0..=1.0).contains(&rect.top) || !(0.0..=1.0).contains(&rect.bottom) {
                     return Err(format!("vertical bounds escaped for {:?}: {rect:?}", b.id));
@@ -335,12 +393,18 @@ fn layout_outputs_do_not_overlap() {
                             right: (left + 0.05 + (r.below(400) as f32) / 1000.0).min(1.0),
                             bottom: (top + 0.02 + (r.below(80) as f32) / 1000.0).min(1.0),
                         },
-                        text: r.pick(&["halo", "selamat pagi semua", "aaaaaaaaaaaa"]).to_string(),
+                        text: r
+                            .pick(&["halo", "selamat pagi semua", "aaaaaaaaaaaa"])
+                            .to_string(),
                         font_scale: *r.pick(&[1.0f32, 0.7, 1.6]),
                     }
                 })
                 .collect::<Vec<_>>();
-            (bubbles, 240.0f32 + r.below(600) as f32, 320.0f32 + r.below(900) as f32)
+            (
+                bubbles,
+                240.0f32 + r.below(600) as f32,
+                320.0f32 + r.below(900) as f32,
+            )
         },
         |(bubbles, vw, vh)| {
             let out = crate::layout::compute_bubble_layouts(bubbles, *vw, *vh);

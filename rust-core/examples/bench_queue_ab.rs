@@ -84,20 +84,28 @@ impl OldQueue {
     }
 
     fn progress(&self, chapter_id: i64) -> (usize, usize) {
-        let pending = self.pending.iter().filter(|j| j.chapter_id == chapter_id).count();
+        let pending = self
+            .pending
+            .iter()
+            .filter(|j| j.chapter_id == chapter_id)
+            .count();
         let completed = *self.completed.get(&chapter_id).unwrap_or(&0);
         (pending, completed)
     }
 }
 
 fn main() {
-    let label = format!("{CHAPTERS} chapters x {PAGES} pages = {} jobs", CHAPTERS as usize * PAGES);
+    let label = format!(
+        "{CHAPTERS} chapters x {PAGES} pages = {} jobs",
+        CHAPTERS as usize * PAGES
+    );
     println!("workload: {label}\n");
 
     // Build the chapters once so the timed enqueue measures queue work, not job
     // construction; both sides pay the same `clone`.
-    let workload: Vec<Vec<TranslationJob>> =
-        (0..CHAPTERS).map(|c| (0..PAGES).map(|p| job(c, p)).collect()).collect();
+    let workload: Vec<Vec<TranslationJob>> = (0..CHAPTERS)
+        .map(|c| (0..PAGES).map(|p| job(c, p)).collect())
+        .collect();
 
     // ---- enqueue (input moved in, so the timer sees only queue work) ----
     let mut for_old = workload.clone();

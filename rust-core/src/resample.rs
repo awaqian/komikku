@@ -344,7 +344,10 @@ mod tests {
         for src_len in 1u32..40 {
             for dst_len in 1u32..40 {
                 for (a, b) in axis_ranges(src_len, dst_len) {
-                    assert!(b > a && b <= src_len, "src={src_len} dst={dst_len} {a}..{b}");
+                    assert!(
+                        b > a && b <= src_len,
+                        "src={src_len} dst={dst_len} {a}..{b}"
+                    );
                 }
             }
         }
@@ -398,10 +401,14 @@ mod tests {
         let mut out = Vec::new();
         for dy in 0..dh {
             let y0 = (dy as u64 * sh as u64 / dh as u64) as u32;
-            let y1 = (((dy as u64 + 1) * sh as u64 / dh as u64) as u32).max(y0 + 1).min(sh);
+            let y1 = (((dy as u64 + 1) * sh as u64 / dh as u64) as u32)
+                .max(y0 + 1)
+                .min(sh);
             for dx in 0..dw {
                 let x0 = (dx as u64 * sw as u64 / dw as u64) as u32;
-                let x1 = (((dx as u64 + 1) * sw as u64 / dw as u64) as u32).max(x0 + 1).min(sw);
+                let x1 = (((dx as u64 + 1) * sw as u64 / dw as u64) as u32)
+                    .max(x0 + 1)
+                    .min(sw);
                 for c in 0..C {
                     let mut sum = 0u32;
                     for sy in y0..y1 {
@@ -473,7 +480,13 @@ mod tests {
 
     /// The pre-optimisation implementation, kept verbatim as the oracle for the fast
     /// paths. Any divergence is a rounding change, which is a behaviour change.
-    fn reference<const C: usize>(src: &[u8], sw: u32, sh: u32, dw: u32, dh: u32) -> Option<Vec<u8>> {
+    fn reference<const C: usize>(
+        src: &[u8],
+        sw: u32,
+        sh: u32,
+        dw: u32,
+        dh: u32,
+    ) -> Option<Vec<u8>> {
         if sw == 0 || sh == 0 || dw == 0 || dh == 0 || C == 0 {
             return None;
         }
@@ -606,11 +619,17 @@ mod tests {
         // 1600x2400 -> 1280x1920 uses small divisors, so the LUT path handles it.
         let (sw, sh, dw, dh) = (1600u32, 2400u32, 1280u32, 1920u32);
         let (dx, dy) = divisors(&axis_ranges(sw, dw), &axis_ranges(sh, dh));
-        assert!(div_lut(&dx, &dy).is_some(), "expected the LUT path to be taken");
+        assert!(
+            div_lut(&dx, &dy).is_some(),
+            "expected the LUT path to be taken"
+        );
 
         // 2000x2000 -> 100x100 reaches divisor 400, past LUT_MAX_DIV: reciprocal path.
         let (dx, dy) = divisors(&axis_ranges(2000, 100), &axis_ranges(2000, 100));
-        assert!(div_lut(&dx, &dy).is_none(), "expected the reciprocal path to be taken");
+        assert!(
+            div_lut(&dx, &dy).is_none(),
+            "expected the reciprocal path to be taken"
+        );
 
         // Both were already compared against the reference above; this pins that the
         // two fast paths produce identical bytes for the same logical divisor.

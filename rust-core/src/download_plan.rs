@@ -317,8 +317,7 @@ mod tests {
                         .or_insert((candidate.source_order, index));
                 }
                 for pair in plan.ids.windows(2) {
-                    let (Some(left), Some(right)) =
-                        (winners.get(&pair[0]), winners.get(&pair[1]))
+                    let (Some(left), Some(right)) = (winners.get(&pair[0]), winners.get(&pair[1]))
                     else {
                         return Err(format!("plan holds an id with no winner: {pair:?}"));
                     };
@@ -513,9 +512,8 @@ mod tests {
                         ));
                     }
                 }
-                let others = |ids: &[i64]| -> Vec<i64> {
-                    ids.iter().copied().filter(|v| v != id).collect()
-                };
+                let others =
+                    |ids: &[i64]| -> Vec<i64> { ids.iter().copied().filter(|v| v != id).collect() };
                 if others(&moved) != others(queue) {
                     return Err(format!(
                         "the other queued chapters were reordered: {queue:?} -> {moved:?}"

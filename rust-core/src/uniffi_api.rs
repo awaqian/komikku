@@ -364,7 +364,10 @@ mod tests {
     fn version_and_hash_match_core() {
         assert_eq!(core_version(), CORE_VERSION.to_string());
         let payload = b"page-bytes".to_vec();
-        assert_eq!(page_bytes_hash(payload.clone()), crate::hash::hash_page_bytes(&payload));
+        assert_eq!(
+            page_bytes_hash(payload.clone()),
+            crate::hash::hash_page_bytes(&payload)
+        );
         assert_eq!(
             page_bytes_hash(Vec::new()),
             crate::hash::hash_page_bytes(&[]),
@@ -375,7 +378,10 @@ mod tests {
     #[test]
     fn negative_prompt_version_is_clamped_like_jni() {
         let expected = crate::hash::translation_cache_key("h", "id", "m", 0);
-        assert_eq!(translation_cache_key("h".into(), "id".into(), "m".into(), -7), expected);
+        assert_eq!(
+            translation_cache_key("h".into(), "id".into(), "m".into(), -7),
+            expected
+        );
     }
 
     #[test]
@@ -430,7 +436,13 @@ mod tests {
         let dto = TranslationProgress::from(progress);
         assert_eq!(dto.chapter_id, 42);
         assert_eq!(
-            (dto.total, dto.completed, dto.failed, dto.pending, dto.in_flight),
+            (
+                dto.total,
+                dto.completed,
+                dto.failed,
+                dto.pending,
+                dto.in_flight
+            ),
             (7, 3, 1, 3, 1)
         );
         assert_eq!(saturating_i32(usize::MAX), i32::MAX);
@@ -448,10 +460,14 @@ mod tests {
 
         // Legacy path: JSON string -> serde -> core.
         let parsed: Vec<LayoutInputBubble> = serde_json::from_str(payload).expect("parse bubbles");
-        let legacy: Vec<LaidOutBubble> = crate::layout::compute_bubble_layouts(&parsed, 360.0, 640.0);
+        let legacy: Vec<LaidOutBubble> =
+            crate::layout::compute_bubble_layouts(&parsed, 360.0, 640.0);
 
         // UniFFI path: records -> core (same clamps applied to the viewport).
-        let typed: Vec<BubbleInput> = parsed.iter().map(|b| BubbleInput::from(b.clone())).collect();
+        let typed: Vec<BubbleInput> = parsed
+            .iter()
+            .map(|b| BubbleInput::from(b.clone()))
+            .collect();
         let migrated: Vec<BubbleLayout> = layout_bubbles(typed, 360, 640);
 
         assert_eq!(legacy.len(), migrated.len());
@@ -561,11 +577,18 @@ mod tests {
         let legacy_added = legacy_queue.enqueue_chapter(9001, parsed.clone());
 
         let typed_queue = TranslationQueue::new();
-        let typed: Vec<TranslationJobSpec> = parsed.iter().map(|j| TranslationJobSpec::from(j.clone())).collect();
-        let migrated_added = typed_queue.enqueue_chapter(9001, typed.into_iter().map(TranslationJob::from).collect());
+        let typed: Vec<TranslationJobSpec> = parsed
+            .iter()
+            .map(|j| TranslationJobSpec::from(j.clone()))
+            .collect();
+        let migrated_added = typed_queue
+            .enqueue_chapter(9001, typed.into_iter().map(TranslationJob::from).collect());
 
         assert_eq!(legacy_added, migrated_added);
-        assert_eq!(legacy_queue.next_job().map(TranslationJobSpec::from), typed_queue.next_job().map(TranslationJobSpec::from));
+        assert_eq!(
+            legacy_queue.next_job().map(TranslationJobSpec::from),
+            typed_queue.next_job().map(TranslationJobSpec::from)
+        );
 
         legacy_queue.mark_done(9001, "j1", true);
         typed_queue.mark_done(9001, "j1", true);
@@ -582,7 +605,6 @@ use crate::backup::{
     BackupError, SealParams,
 };
 use crate::phash::{dhash_luma, dhash_rgb, duplicate_groups, hamming, luma_from_rgb};
-
 
 /// Outcome of a fallible codec call.
 #[derive(Debug, Clone, uniffi::Record)]
