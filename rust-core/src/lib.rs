@@ -11,6 +11,9 @@ mod invariants;
 #[cfg(test)]
 mod prop;
 pub mod resample;
+pub mod search;
+
+uniffi::setup_scaffolding!();
 
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
