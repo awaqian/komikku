@@ -838,8 +838,13 @@ mod tests {
     /// each other's hand-outs.
     static QUEUE_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+    /// Every queue test starts (and ends) with a drained global queue: the queue
+    /// outlives the test process, so a case that asserts "nothing to hand out"
+    /// has to clean up after the tests that enqueue work.
     fn queue_test_guard() -> std::sync::MutexGuard<'static, ()> {
-        QUEUE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+        let guard = QUEUE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        TranslationQueue::global().clear_all();
+        guard
     }
 
     fn spec(chapter_id: i64, job_id: &str, page_index: i32, priority: i32) -> TranslationJobSpec {
@@ -1291,55 +1296,67 @@ mod tests {
         }
 
         /// Random queue work: batched hand-outs/completions == repeated singles.
+        ///
+        /// The queue is a process-global singleton, so the two legs cannot be
+        /// observed side by side on two live chapters: the second `next_job`
+        /// would pop the *twin* chapter's job, not the one the first leg took.
+        /// Each leg therefore runs on a freshly drained queue with identical
+        /// input, and the two result vectors are what gets compared.
         #[test]
         fn batch_queue_equal_per_item_results(
             count in 1usize..6,
             limit in 0i32..8,
             success_bits in proptest::collection::vec(proptest::bool::ANY, 6),
         ) {
-            use proptest::{prop_assert, prop_assert_eq};
+            use proptest::prop_assert_eq;
             let _guard = queue_test_guard();
-            let batched_chapter = 940_001;
-            let single_chapter = 940_002;
-            let specs = |chapter_id: i64, priority: i32| (0..count).map(|page|
-                spec(chapter_id, &format!("{chapter_id}-p{page}"), page as i32, priority))
-                .collect::<Vec<_>>();
-            let expected = specs(batched_chapter, 100);
-            prop_assert_eq!(queue_enqueue_chapter(batched_chapter, expected.clone()), count as i32);
-            prop_assert_eq!(queue_enqueue_chapter(single_chapter, specs(single_chapter, 10)), count as i32);
-
-            // Clamp the hand-out to the chapter's own length: `queue_next_jobs`
-            // pops from the global queue, so a larger limit would spill into the
-            // lower-priority twin chapter and the two sides would pop different
-            // jobs (the spill is covered by the dedicated unit test above).
+            let chapter_id = 940_001;
             let limit = limit.min(count as i32);
-
-            let batched = queue_next_jobs(limit);
-            let singles: Vec<TranslationJobSpec> = (0..limit).filter_map(|_| queue_next_job()).collect();
-            prop_assert_eq!(page_indices(&batched), page_indices(&singles));
-
-            // Both sides report the *same* per-job outcome, so the only variable
-            // left is batched-vs-repeated submission.
+            let specs = (0..count).map(|page|
+                spec(chapter_id, &format!("{chapter_id}-p{page}"), page as i32, 100))
+                .collect::<Vec<_>>();
             let outcomes = |jobs: &[TranslationJobSpec]| -> Vec<JobOutcome> {
                 jobs.iter().enumerate().map(|(i, job)|
                     done(job.chapter_id, &job.job_id, success_bits[i % 6])).collect()
             };
+            let drain = || {
+                TranslationQueue::global().clear_all();
+                assert_eq!(queue_enqueue_chapter(chapter_id, specs.clone()), count as i32);
+            };
+
+            // Leg A — one crossing for the hand-out and one for the completion report.
+            drain();
+            let batched = queue_next_jobs(limit);
             let snapshots = queue_mark_done_batch(outcomes(&batched));
-            prop_assert!(snapshots.len() <= 1);
+            let batched_progress = queue_progress(chapter_id);
+            queue_cancel_chapter(chapter_id);
+
+            // Leg B — the same work applied one call at a time.
+            drain();
+            let singles: Vec<TranslationJobSpec> = (0..limit).filter_map(|_| queue_next_job()).collect();
             for entry in outcomes(&singles) {
                 queue_mark_done(entry.chapter_id, entry.job_id, entry.success);
             }
+            let singles_progress = queue_progress(chapter_id);
+            queue_cancel_chapter(chapter_id);
 
-            let batched_progress = queue_progress(batched_chapter);
-            let singles_progress = queue_progress(single_chapter);
+            prop_assert_eq!(page_indices(&batched), page_indices(&singles));
+            prop_assert_eq!(
+                snapshots.iter().map(|s| s.chapter_id).collect::<Vec<_>>(),
+                if limit == 0 { Vec::new() } else { vec![chapter_id] },
+                "one snapshot per touched chapter"
+            );
             prop_assert_eq!(
                 (batched_progress.total, batched_progress.completed, batched_progress.failed,
                     batched_progress.pending, batched_progress.in_flight),
                 (singles_progress.total, singles_progress.completed, singles_progress.failed,
                     singles_progress.pending, singles_progress.in_flight),
             );
-            queue_cancel_chapter(batched_chapter);
-            queue_cancel_chapter(single_chapter);
+            prop_assert_eq!(
+                snapshots.first().map(|s| s.completed + s.failed),
+                if limit == 0 { None } else { Some(batched_progress.completed + batched_progress.failed) },
+                "the fused completion report already counts every submitted outcome"
+            );
         }
     }
 }
