@@ -44,3 +44,8 @@ proptest! {
         prop_assert_eq!(first.max(second)+width/2,width);
     }
 }
+
+#[test]
+fn excessive_font_is_bounded() {
+    assert!(fit_text("a",10000.,10000.,5000.,10.).0 <= 512.);
+}

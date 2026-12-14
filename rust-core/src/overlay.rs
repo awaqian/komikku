@@ -207,8 +207,8 @@ pub fn fit_text(
 ) -> (f32, Vec<String>, bool) {
     let width_px = finite_or(width_px, 0.0).max(0.0);
     let height_px = finite_or(height_px, 0.0).max(0.0);
-    let min_font = finite_or(min_font_sp, MIN_FONT_SP).max(0.5);
-    let base = finite_or(base_font_sp, min_font).max(min_font);
+    let min_font = finite_or(min_font_sp, MIN_FONT_SP).clamp(0.5,512.0);
+    let base = finite_or(base_font_sp, min_font).clamp(min_font,512.0);
 
     let mut font = base;
     while font >= min_font {
