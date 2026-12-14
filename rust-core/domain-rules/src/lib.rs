@@ -78,3 +78,10 @@ pub fn chapter_indices(read_flags: Vec<bool>, show_read: bool) -> Vec<i64> {
         .filter_map(|(i, read)| (read == show_read).then_some(i as i64))
         .collect()
 }
+
+/// Category.UNCATEGORIZED_ID is the only system category.
+#[uniffi::export]
+pub fn reorderable_categories(mut ids: Vec<i64>) -> Vec<i64> {
+    ids.retain(|id| *id != 0);
+    ids
+}

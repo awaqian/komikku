@@ -61,3 +61,11 @@ proptest! {
    }
  }
 }
+proptest! {
+ #[test]
+ fn reorder_excludes_only_system(ids in proptest::collection::vec(-5i64..6,0..128)) {
+    let mut expected=ids.clone();
+    expected.retain(|id| *id!=0);
+    prop_assert_eq!(reorderable_categories(ids), expected);
+ }
+}
