@@ -150,6 +150,14 @@ android {
     }
 }
 
+// KMK -->
+spotless {
+    kotlin {
+        targetExclude("src/main/java/eu/kanade/tachiyomi/core/rust/uniffi/komikku_rust_core.kt")
+    }
+}
+// KMK <--
+
 kotlin {
     compilerOptions {
         freeCompilerArgs.addAll(
