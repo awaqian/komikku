@@ -96,6 +96,13 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew assembleDebug
 
+      - name: Verify arm64 bridge libraries
+        run: |
+          for apk in app/build/outputs/apk/debug/*.apk; do
+            unzip -t "$apk" lib/arm64-v8a/libkomikku_rust_core.so
+            unzip -t "$apk" lib/arm64-v8a/libjnidispatch.so
+          done
+
       - name: Upload Debug APKs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

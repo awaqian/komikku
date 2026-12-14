@@ -115,6 +115,8 @@ jobs:
       - name: Check code format
         run: ./gradlew spotlessCheck
 
+      - uses: ./.github/actions/build-rust
+
       - name: Build app
         run: ./gradlew assembleRelease -Penable-updater
 
@@ -160,6 +162,8 @@ jobs:
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
           cache-disabled: true
+
+      - uses: ./.github/actions/build-rust
 
       - name: Build app
         run: ./gradlew assembleFoss -Penable-updater
