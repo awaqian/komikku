@@ -39,3 +39,11 @@ proptest::proptest! {
     #[test]
     fn empty_ocr(n in 0usize..100) { assert_eq!(reader_ocr(&" ".repeat(n)),"[]"); }
 }
+
+#[uniffi::export]
+fn reader_palette(pixels:Vec<u32>)->Option<u32> {palette::dominant_color_argb(&pixels)}
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn alpha(p in 0u32..=u32::MAX) {assert_eq!(reader_palette(vec![p]).is_some(),p>>24>=125);}
+}
