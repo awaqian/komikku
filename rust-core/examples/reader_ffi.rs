@@ -19,3 +19,15 @@ mod tests {
         }
     }
 }
+
+#[uniffi::export]
+fn reader_half(width:u32, rtl:bool, inserted:bool, invert:bool)->u32 {
+    prefetch::reader_half_start(width,rtl,inserted,invert)
+}
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn crop(w in 2u32..=u32::MAX) {
+        assert_eq!(reader_half(w,true,false,false)+w/2,w);
+    }
+}
