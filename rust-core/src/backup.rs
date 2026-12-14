@@ -470,7 +470,7 @@ mod tests {
         #[test]
         fn round_trip_is_lossless(raw in vec(any::<u8>(), 0..64 * 1024)) {
             let blob = compress_backup(&raw).unwrap();
-            prop_assert_eq!(blob[0..2], GZIP_MAGIC);
+            prop_assert_eq!(&blob[0..2], &GZIP_MAGIC);
             prop_assert_eq!(decompress_backup(&blob).unwrap(), raw);
         }
 
