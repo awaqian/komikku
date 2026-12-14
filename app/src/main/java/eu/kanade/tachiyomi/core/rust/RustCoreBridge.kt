@@ -243,11 +243,9 @@ object RustCoreBridge {
 
     fun nextJob(): RustTranslationJob? {
         if (isNativeLoaded) {
-            val raw = runCatching { KomikkuRustNative.nativeQueueNextJob() }.getOrNull()
-            if (raw != null) {
-                if (raw.isBlank()) return null
-                return runCatching { json.decodeFromString<RustTranslationJob>(raw) }.getOrNull()
-            }
+            // KMK -->
+            return runCatching { rustQueueNextJob()?.toRust() }.getOrElse { fallbackQueue.nextJob() }
+            // KMK <--
         }
         return fallbackQueue.nextJob()
     }
