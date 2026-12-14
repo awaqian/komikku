@@ -68,3 +68,13 @@ pub fn translation_array(raw: String) -> Option<String> {
     }
     None
 }
+
+/// Preserve caller order for either chapter read filter.
+#[uniffi::export]
+pub fn chapter_indices(read_flags: Vec<bool>, show_read: bool) -> Vec<i64> {
+    read_flags
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, read)| (read == show_read).then_some(i as i64))
+        .collect()
+}

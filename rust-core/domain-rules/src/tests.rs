@@ -52,3 +52,12 @@ proptest! {
 fn malformed_bracket_storm_defers_to_caller() {
     assert_eq!(translation_array("[".repeat(10000)), None);
 }
+proptest! {
+ #[test]
+ fn read_filter_is_stable_partition(flags in proptest::collection::vec(any::<bool>(),0..512)) {
+   for read in [false,true] {
+     let expected:Vec<_>=flags.iter().enumerate().filter(|(_,flag)| **flag==read).map(|(i,_)|i as i64).collect();
+     prop_assert_eq!(chapter_indices(flags.clone(),read),expected);
+   }
+ }
+}
