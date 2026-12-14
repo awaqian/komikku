@@ -205,18 +205,10 @@ pub fn aggregate_reading_stats(days: Vec<ReadDay>, today_epoch_day: i64) -> Read
             1
         };
         longest_streak_days = longest_streak_days.max(streak);
-        previous = Some(*epoch_day);
-    }
-    if active
-        .last()
-        .is_some_and(|day| *day == today_epoch_day || *day == today_epoch_day.saturating_sub(1))
-    {
-        current_streak_days = 1;
-        let mut cursor = active.len().saturating_sub(1);
-        while cursor > 0 && active[cursor] == active[cursor - 1].saturating_add(1) {
-            current_streak_days = current_streak_days.saturating_add(1);
-            cursor -= 1;
+        if *epoch_day == today_epoch_day || *epoch_day == today_epoch_day.saturating_sub(1) {
+            current_streak_days = streak;
         }
+        previous = Some(*epoch_day);
     }
 
     let active_days = active.len() as i64;
@@ -280,7 +272,11 @@ mod tests {
             let expected_total = rows.iter().map(|(_, count, _)| count).sum::<i64>();
             let stats = aggregate_reading_stats(days, today);
             prop_assert_eq!(stats.total_chapters, expected_total);
-            prop_assert!(stats.active_days >= 0);
+            let active = |day| rows.iter().any(|&(d, c, s)| d == day && (c > 0 || s > 0));
+            let end = if active(today) { today } else { today - 1 };
+            let expected_streak = (-30..=end).rev().take_while(|&day| active(day)).count();
+            prop_assert_eq!(stats.current_streak_days, expected_streak as i64);
+            prop_assert_eq!(stats.total_duration_seconds, rows.iter().map(|r| r.2).sum::<i64>());
             prop_assert!(stats.current_streak_days <= stats.longest_streak_days);
             prop_assert!(stats.longest_streak_days <= stats.active_days);
             if stats.active_days == 0 {
@@ -367,6 +363,19 @@ mod tests {
         assert_eq!(stats.total, 14);
         assert_eq!(stats.read, 5);
         assert_eq!(stats.unread, 9);
+    }
+
+    #[test]
+    fn current_streak_ignores_future_days() {
+        let days = [9, 10, 11].map(|epoch_day| ReadDay {
+            epoch_day,
+            chapter_count: 1,
+            duration_seconds: 0,
+        });
+        let stats = aggregate_reading_stats(days.into(), 10);
+        assert_eq!(stats.current_streak_days, 2);
+        assert_eq!(stats.longest_streak_days, 3);
+        assert_eq!(stats.total_chapters, 3);
     }
 
     #[test]
