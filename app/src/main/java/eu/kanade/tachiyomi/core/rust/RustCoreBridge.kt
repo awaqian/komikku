@@ -252,9 +252,11 @@ object RustCoreBridge {
 
     fun markDone(chapterId: Long, jobId: String, success: Boolean) {
         if (isNativeLoaded) {
-            if (runCatching { KomikkuRustNative.nativeQueueMarkDone(chapterId, jobId, success) }.isSuccess) {
+            // KMK -->
+            if (runCatching { rustQueueMarkDone(chapterId, jobId, success) }.isSuccess) {
                 return
             }
+            // KMK <--
         }
         fallbackQueue.markDone(chapterId, jobId, success)
     }
