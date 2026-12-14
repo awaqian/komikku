@@ -114,9 +114,10 @@ fn index(keys: &[ChapterKey]) -> (Vec<&str>, HashMap<&str, &ChapterKey>) {
 pub fn merge_chapters(local: &[ChapterKey], remote: &[ChapterKey]) -> Vec<MergedChapterRef> {
     let (local_order, local_map) = index(local);
     let (remote_order, remote_map) = index(remote);
-    // Kotlin compares the *deduplicated* map sizes, not the raw list lengths.
-    let local_len = local_order.len();
-    let remote_len = remote_order.len();
+    // Kotlin uses the original list sizes for this side effect, even when duplicate URLs
+    // collapse in `associateBy`.
+    let local_len = local.len();
+    let remote_len = remote.len();
 
     let mut seen: HashSet<&str> = HashSet::with_capacity(local_len + remote_len);
     let mut merged: Vec<MergedChapterRef> = Vec::with_capacity(local_len + remote_len);
@@ -400,9 +401,9 @@ mod tests {
             0x5A1C_0003,
             |r| (gen_keys(r, 8), gen_keys(r, 8)),
             |(local, remote)| {
-                let (local_order, local_map) = index(local);
-                let (remote_order, remote_map) = index(remote);
-                let shorter_local = local_order.len() < remote_order.len();
+                let (_, local_map) = index(local);
+                let (_, remote_map) = index(remote);
+                let shorter_local = local.len() < remote.len();
                 for entry in merge_chapters(local, remote) {
                     let (Some(l), Some(r)) = (
                         local_map.get(entry.url.as_str()),
@@ -444,7 +445,13 @@ mod tests {
                 let resolved = resolve_merge(&once, local, remote);
                 let twice = merge_chapters(&resolved, remote);
                 let resolved_twice = resolve_merge(&twice, &resolved, remote);
-                if resolved != resolved_twice {
+                // Collapsing duplicates can make the local list shorter on pass two.
+                // Only sourceOrder may change then, and pass three must be stable.
+                if local.len() >= remote.len() && resolved.len() < remote.len() {
+                    assert!(!chapters_differ(&resolved, &resolved_twice));
+                    let third = merge_chapters(&resolved_twice, remote);
+                    assert_eq!(resolve_merge(&third, &resolved_twice, remote), resolved_twice);
+                } else if resolved != resolved_twice {
                     return Err(format!(
                         "second merge changed the result:\n  once  {resolved:?}\n  twice {resolved_twice:?}"
                     ));
