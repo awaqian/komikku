@@ -129,7 +129,12 @@ pub fn score_title_similarities_multi(queries: Vec<SmartSearchQuery>) -> Vec<Vec
         .collect()
 }
 
-fn score_titles_into(scratch: &mut ScoreScratch, query: &str, titles: &[String], scores: &mut Vec<f64>) {
+fn score_titles_into(
+    scratch: &mut ScoreScratch,
+    query: &str,
+    titles: &[String],
+    scores: &mut Vec<f64>,
+) {
     scratch.query.clear();
     scratch.query.extend(query.encode_utf16());
     scores.clear();
