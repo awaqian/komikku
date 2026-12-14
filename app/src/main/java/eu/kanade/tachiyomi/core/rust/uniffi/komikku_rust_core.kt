@@ -756,6 +756,13 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_komikku_rust_core_checksum_func_queue_reprioritize(): Int
     external fun uniffi_komikku_rust_core_checksum_func_translation_cache_key(): Int
     external fun ffi_komikku_rust_core_uniffi_contract_version(): Int
+    external fun uniffi_komikku_rust_core_checksum_func_batch_cache_names(): Int
+    external fun uniffi_komikku_rust_core_checksum_func_batch_category_ids(): Int
+    external fun uniffi_komikku_rust_core_checksum_func_batch_domain_plan(): Int
+    external fun uniffi_komikku_rust_core_checksum_func_batch_read_indices(): Int
+    external fun uniffi_komikku_rust_core_checksum_func_batch_response_slices(): Int
+    external fun uniffi_komikku_rust_core_checksum_func_batch_retry_delays(): Int
+    external fun uniffi_komikku_rust_core_checksum_func_batch_schedule(): Int
 }
 
 internal object UniffiLib {
@@ -1023,6 +1030,43 @@ internal object UniffiLib {
         `handle`: Long,
         uniffi_out_err: Pointer,
     ): Unit
+    external fun uniffi_komikku_rust_core_fn_func_batch_cache_names(
+        `keys`: RustBuffer.ByValue,
+        uniffi_out_err: Pointer,
+    ): RustBuffer.ByValue
+
+    external fun uniffi_komikku_rust_core_fn_func_batch_category_ids(
+        `ids`: RustBuffer.ByValue,
+        uniffi_out_err: Pointer,
+    ): RustBuffer.ByValue
+
+    external fun uniffi_komikku_rust_core_fn_func_batch_domain_plan(
+        `request`: RustBuffer.ByValue,
+        uniffi_out_err: Pointer,
+    ): RustBuffer.ByValue
+
+    external fun uniffi_komikku_rust_core_fn_func_batch_read_indices(
+        `flags`: RustBuffer.ByValue,
+        `readMode`: Int,
+        uniffi_out_err: Pointer,
+    ): RustBuffer.ByValue
+
+    external fun uniffi_komikku_rust_core_fn_func_batch_response_slices(
+        `raws`: RustBuffer.ByValue,
+        uniffi_out_err: Pointer,
+    ): RustBuffer.ByValue
+
+    external fun uniffi_komikku_rust_core_fn_func_batch_retry_delays(
+        `attempts`: RustBuffer.ByValue,
+        uniffi_out_err: Pointer,
+    ): RustBuffer.ByValue
+
+    external fun uniffi_komikku_rust_core_fn_func_batch_schedule(
+        `inputs`: RustBuffer.ByValue,
+        `windowLower`: Long,
+        `windowUpper`: Long,
+        uniffi_out_err: Pointer,
+    ): RustBuffer.ByValue
 }
 
 private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
@@ -1071,6 +1115,27 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_translation_cache_key() and 0xFFFF) != 22178) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_batch_cache_names() and 0xFFFF) != 55825) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_batch_category_ids() and 0xFFFF) != 62934) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_batch_domain_plan() and 0xFFFF) != 45179) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_batch_read_indices() and 0xFFFF) != 64969) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_batch_response_slices() and 0xFFFF) != 44648) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_batch_retry_delays() and 0xFFFF) != 16867) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_batch_schedule() and 0xFFFF) != 39747) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -1724,6 +1789,535 @@ public object FfiConverterSequenceTypeTranslationJobSpec : FfiConverterRustBuffe
     }
 }
 /**
+ * Whole-document payload of a refresh. Kotlin: `DomainBatchRequest`.
+ */
+data class DomainBatchRequest(
+    var `schedule`: List<DomainScheduleInput>,
+    var `windowLower`: kotlin.Long,
+    var `windowUpper`: kotlin.Long,
+    var `retries`: List<DomainRetryAttempt>,
+    var `cacheKeys`: List<kotlin.String>,
+    var `rawResponses`: List<kotlin.String>,
+    var `readFlags`: List<DomainChapterReadFlag>,
+    var `readMode`: kotlin.Int,
+    var `categoryIds`: List<kotlin.Long>,
+) {
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDomainBatchRequest : FfiConverterRustBuffer<DomainBatchRequest> {
+    override fun read(buf: ByteBuffer): DomainBatchRequest =
+        DomainBatchRequest(
+            FfiConverterSequenceTypeDomainScheduleInput.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterSequenceTypeDomainRetryAttempt.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceTypeDomainChapterReadFlag.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterSequenceLong.read(buf),
+        )
+
+    override fun allocationSize(value: DomainBatchRequest) =
+        (
+            FfiConverterSequenceTypeDomainScheduleInput.allocationSize(value.`schedule`) +
+                FfiConverterLong.allocationSize(value.`windowLower`) +
+                FfiConverterLong.allocationSize(value.`windowUpper`) +
+                FfiConverterSequenceTypeDomainRetryAttempt.allocationSize(value.`retries`) +
+                FfiConverterSequenceString.allocationSize(value.`cacheKeys`) +
+                FfiConverterSequenceString.allocationSize(value.`rawResponses`) +
+                FfiConverterSequenceTypeDomainChapterReadFlag.allocationSize(value.`readFlags`) +
+                FfiConverterInt.allocationSize(value.`readMode`) +
+                FfiConverterSequenceLong.allocationSize(value.`categoryIds`)
+            )
+
+    override fun write(
+        value: DomainBatchRequest,
+        buf: ByteBuffer,
+    ) {
+        FfiConverterSequenceTypeDomainScheduleInput.write(value.`schedule`, buf)
+        FfiConverterLong.write(value.`windowLower`, buf)
+        FfiConverterLong.write(value.`windowUpper`, buf)
+        FfiConverterSequenceTypeDomainRetryAttempt.write(value.`retries`, buf)
+        FfiConverterSequenceString.write(value.`cacheKeys`, buf)
+        FfiConverterSequenceString.write(value.`rawResponses`, buf)
+        FfiConverterSequenceTypeDomainChapterReadFlag.write(value.`readFlags`, buf)
+        FfiConverterInt.write(value.`readMode`, buf)
+        FfiConverterSequenceLong.write(value.`categoryIds`, buf)
+    }
+}
+
+/**
+ * Whole-document answer of a refresh. Kotlin: `DomainBatchResponse`.
+ */
+data class DomainBatchResponse(
+    var `schedule`: List<DomainScheduleOutput>,
+    var `retries`: List<DomainRetryDelay>,
+    var `cacheNames`: List<kotlin.String>,
+    var `responseSlices`: List<kotlin.String>,
+    var `readIndices`: List<kotlin.Long>,
+    var `categoryIds`: List<kotlin.Long>,
+) {
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDomainBatchResponse : FfiConverterRustBuffer<DomainBatchResponse> {
+    override fun read(buf: ByteBuffer): DomainBatchResponse =
+        DomainBatchResponse(
+            FfiConverterSequenceTypeDomainScheduleOutput.read(buf),
+            FfiConverterSequenceTypeDomainRetryDelay.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceLong.read(buf),
+            FfiConverterSequenceLong.read(buf),
+        )
+
+    override fun allocationSize(value: DomainBatchResponse) =
+        (
+            FfiConverterSequenceTypeDomainScheduleOutput.allocationSize(value.`schedule`) +
+                FfiConverterSequenceTypeDomainRetryDelay.allocationSize(value.`retries`) +
+                FfiConverterSequenceString.allocationSize(value.`cacheNames`) +
+                FfiConverterSequenceString.allocationSize(value.`responseSlices`) +
+                FfiConverterSequenceLong.allocationSize(value.`readIndices`) +
+                FfiConverterSequenceLong.allocationSize(value.`categoryIds`)
+            )
+
+    override fun write(
+        value: DomainBatchResponse,
+        buf: ByteBuffer,
+    ) {
+        FfiConverterSequenceTypeDomainScheduleOutput.write(value.`schedule`, buf)
+        FfiConverterSequenceTypeDomainRetryDelay.write(value.`retries`, buf)
+        FfiConverterSequenceString.write(value.`cacheNames`, buf)
+        FfiConverterSequenceString.write(value.`responseSlices`, buf)
+        FfiConverterSequenceLong.write(value.`readIndices`, buf)
+        FfiConverterSequenceLong.write(value.`categoryIds`, buf)
+    }
+}
+
+/**
+ * One chapter row of a read filter. Kotlin: `DomainChapterReadFlag`.
+ */
+data class DomainChapterReadFlag(
+    /**
+     * Index inside the caller's own list, echoed back so the filtered subset stays addressable.
+     */
+    var `index`: kotlin.Long,
+    var `read`: kotlin.Boolean,
+) {
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDomainChapterReadFlag : FfiConverterRustBuffer<DomainChapterReadFlag> {
+    override fun read(buf: ByteBuffer): DomainChapterReadFlag =
+        DomainChapterReadFlag(
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+
+    override fun allocationSize(value: DomainChapterReadFlag) =
+        (
+            FfiConverterLong.allocationSize(value.`index`) +
+                FfiConverterBoolean.allocationSize(value.`read`)
+            )
+
+    override fun write(
+        value: DomainChapterReadFlag,
+        buf: ByteBuffer,
+    ) {
+        FfiConverterLong.write(value.`index`, buf)
+        FfiConverterBoolean.write(value.`read`, buf)
+    }
+}
+
+/**
+ * One attempt of a chat-completion request. Kotlin: `DomainRetryAttempt`.
+ */
+data class DomainRetryAttempt(
+    /**
+     * 0-based attempt index.
+     */
+    var `attempt`: kotlin.Int,
+    /**
+     * `Random.nextLong(0L, 250L)` sampled by Kotlin so the jitter stream is unchanged.
+     */
+    var `jitterMs`: kotlin.Int,
+    /**
+     * Clamped `Retry-After` header, if the reply carried one.
+     */
+    var `retryAfterMs`: kotlin.Long?,
+) {
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDomainRetryAttempt : FfiConverterRustBuffer<DomainRetryAttempt> {
+    override fun read(buf: ByteBuffer): DomainRetryAttempt =
+        DomainRetryAttempt(
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterOptionalLong.read(buf),
+        )
+
+    override fun allocationSize(value: DomainRetryAttempt) =
+        (
+            FfiConverterInt.allocationSize(value.`attempt`) +
+                FfiConverterInt.allocationSize(value.`jitterMs`) +
+                FfiConverterOptionalLong.allocationSize(value.`retryAfterMs`)
+            )
+
+    override fun write(
+        value: DomainRetryAttempt,
+        buf: ByteBuffer,
+    ) {
+        FfiConverterInt.write(value.`attempt`, buf)
+        FfiConverterInt.write(value.`jitterMs`, buf)
+        FfiConverterOptionalLong.write(value.`retryAfterMs`, buf)
+    }
+}
+
+/**
+ * Delay to sleep before the next attempt. Kotlin: `DomainRetryDelay`.
+ */
+data class DomainRetryDelay(
+    /**
+     * `None` on the last allowed attempt: the caller must surface the failure instead of sleeping.
+     */
+    var `delayMs`: kotlin.Long?,
+) {
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDomainRetryDelay : FfiConverterRustBuffer<DomainRetryDelay> {
+    override fun read(buf: ByteBuffer): DomainRetryDelay =
+        DomainRetryDelay(
+            FfiConverterOptionalLong.read(buf),
+        )
+
+    override fun allocationSize(value: DomainRetryDelay) =
+        (
+            FfiConverterOptionalLong.allocationSize(value.`delayMs`)
+            )
+
+    override fun write(
+        value: DomainRetryDelay,
+        buf: ByteBuffer,
+    ) {
+        FfiConverterOptionalLong.write(value.`delayMs`, buf)
+    }
+}
+
+/**
+ * One manga row of a library refresh. Kotlin: `DomainScheduleInput`.
+ */
+data class DomainScheduleInput(
+    /**
+     * `Manga.nextUpdate` as epoch milliseconds.
+     */
+    var `nextUpdate`: kotlin.Long,
+    /**
+     * `ChronoUnit.DAYS.between(latestDate, now)`, computed by Kotlin (needs a zone).
+     */
+    var `timeSinceLatest`: kotlin.Int,
+    /**
+     * `FetchInterval.calculateInterval(chapters, zone)`.
+     */
+    var `computedInterval`: kotlin.Int,
+    /**
+     * `Manga.fetchInterval`; a negative value is a manual override.
+     */
+    var `fetchInterval`: kotlin.Int,
+) {
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDomainScheduleInput : FfiConverterRustBuffer<DomainScheduleInput> {
+    override fun read(buf: ByteBuffer): DomainScheduleInput =
+        DomainScheduleInput(
+            FfiConverterLong.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+        )
+
+    override fun allocationSize(value: DomainScheduleInput) =
+        (
+            FfiConverterLong.allocationSize(value.`nextUpdate`) +
+                FfiConverterInt.allocationSize(value.`timeSinceLatest`) +
+                FfiConverterInt.allocationSize(value.`computedInterval`) +
+                FfiConverterInt.allocationSize(value.`fetchInterval`)
+            )
+
+    override fun write(
+        value: DomainScheduleInput,
+        buf: ByteBuffer,
+    ) {
+        FfiConverterLong.write(value.`nextUpdate`, buf)
+        FfiConverterInt.write(value.`timeSinceLatest`, buf)
+        FfiConverterInt.write(value.`computedInterval`, buf)
+        FfiConverterInt.write(value.`fetchInterval`, buf)
+    }
+}
+
+/**
+ * Scheduling result for one manga. Kotlin: `DomainScheduleOutput`.
+ */
+data class DomainScheduleOutput(
+    /**
+     * `Manga.nextUpdate` already sits in the window: keep it untouched.
+     */
+    var `inWindow`: kotlin.Boolean,
+    /**
+     * Days to add to `latestDate` (start of day) via `plusDays`, so DST stays correct.
+     */
+    var `day`: kotlin.Long?,
+    /**
+     * Interval the caller must store on the manga.
+     */
+    var `interval`: kotlin.Int,
+) {
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDomainScheduleOutput : FfiConverterRustBuffer<DomainScheduleOutput> {
+    override fun read(buf: ByteBuffer): DomainScheduleOutput =
+        DomainScheduleOutput(
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalLong.read(buf),
+            FfiConverterInt.read(buf),
+        )
+
+    override fun allocationSize(value: DomainScheduleOutput) =
+        (
+            FfiConverterBoolean.allocationSize(value.`inWindow`) +
+                FfiConverterOptionalLong.allocationSize(value.`day`) +
+                FfiConverterInt.allocationSize(value.`interval`)
+            )
+
+    override fun write(
+        value: DomainScheduleOutput,
+        buf: ByteBuffer,
+    ) {
+        FfiConverterBoolean.write(value.`inWindow`, buf)
+        FfiConverterOptionalLong.write(value.`day`, buf)
+        FfiConverterInt.write(value.`interval`, buf)
+    }
+}
+
+public object FfiConverterOptionalLong : FfiConverterRustBuffer<kotlin.Long?> {
+    override fun read(buf: ByteBuffer): kotlin.Long? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterLong.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Long?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterLong.allocationSize(value)
+        }
+    }
+
+    override fun write(
+        value: kotlin.Long?,
+        buf: ByteBuffer,
+    ) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterLong.write(value, buf)
+        }
+    }
+}
+
+/**
+ * @suppress
+public object FfiConverterSequenceLong : FfiConverterRustBuffer<List<kotlin.Long>> {
+    override fun read(buf: ByteBuffer): List<kotlin.Long> {
+        val len = buf.getInt()
+        return List<kotlin.Long>(len) {
+            FfiConverterLong.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.Long>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterLong.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(
+        value: List<kotlin.Long>,
+        buf: ByteBuffer,
+    ) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterLong.write(it, buf)
+        }
+    }
+}
+
+public object FfiConverterSequenceTypeDomainChapterReadFlag : FfiConverterRustBuffer<List<DomainChapterReadFlag>> {
+    override fun read(buf: ByteBuffer): List<DomainChapterReadFlag> {
+        val len = buf.getInt()
+        return List<DomainChapterReadFlag>(len) {
+            FfiConverterTypeDomainChapterReadFlag.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DomainChapterReadFlag>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDomainChapterReadFlag.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(
+        value: List<DomainChapterReadFlag>,
+        buf: ByteBuffer,
+    ) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDomainChapterReadFlag.write(it, buf)
+        }
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeDomainRetryAttempt : FfiConverterRustBuffer<List<DomainRetryAttempt>> {
+    override fun read(buf: ByteBuffer): List<DomainRetryAttempt> {
+        val len = buf.getInt()
+        return List<DomainRetryAttempt>(len) {
+            FfiConverterTypeDomainRetryAttempt.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DomainRetryAttempt>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDomainRetryAttempt.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(
+        value: List<DomainRetryAttempt>,
+        buf: ByteBuffer,
+    ) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDomainRetryAttempt.write(it, buf)
+        }
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeDomainRetryDelay : FfiConverterRustBuffer<List<DomainRetryDelay>> {
+    override fun read(buf: ByteBuffer): List<DomainRetryDelay> {
+        val len = buf.getInt()
+        return List<DomainRetryDelay>(len) {
+            FfiConverterTypeDomainRetryDelay.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DomainRetryDelay>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDomainRetryDelay.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(
+        value: List<DomainRetryDelay>,
+        buf: ByteBuffer,
+    ) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDomainRetryDelay.write(it, buf)
+        }
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeDomainScheduleInput : FfiConverterRustBuffer<List<DomainScheduleInput>> {
+    override fun read(buf: ByteBuffer): List<DomainScheduleInput> {
+        val len = buf.getInt()
+        return List<DomainScheduleInput>(len) {
+            FfiConverterTypeDomainScheduleInput.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DomainScheduleInput>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDomainScheduleInput.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(
+        value: List<DomainScheduleInput>,
+        buf: ByteBuffer,
+    ) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDomainScheduleInput.write(it, buf)
+        }
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeDomainScheduleOutput : FfiConverterRustBuffer<List<DomainScheduleOutput>> {
+    override fun read(buf: ByteBuffer): List<DomainScheduleOutput> {
+        val len = buf.getInt()
+        return List<DomainScheduleOutput>(len) {
+            FfiConverterTypeDomainScheduleOutput.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DomainScheduleOutput>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDomainScheduleOutput.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(
+        value: List<DomainScheduleOutput>,
+        buf: ByteBuffer,
+    ) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDomainScheduleOutput.write(it, buf)
+        }
+    }
+}
+/**
  * Version of the Rust core, surfaced in `RustCoreBridge.engineSummary()`.
  */
 fun `coreVersion`(): kotlin.String {
@@ -1888,3 +2482,89 @@ fun `translationCacheKey`(`pageHash`: kotlin.String, `targetLang`: kotlin.String
         },
     )
 }
+
+fun `batchCacheNames`(`keys`: List<kotlin.String>): List<kotlin.String> =
+    FfiConverterSequenceString.lift(
+        uniffiRustCall { _status ->
+            UniffiLib.uniffi_komikku_rust_core_fn_func_batch_cache_names(FfiConverterSequenceString.lower(`keys`), _status)
+        },
+    )
+
+/**
+ * Category ids with the system category removed.
+ */
+fun `batchCategoryIds`(`ids`: List<kotlin.Long>): List<kotlin.Long> =
+    FfiConverterSequenceLong.lift(
+        uniffiRustCall { _status ->
+            UniffiLib.uniffi_komikku_rust_core_fn_func_batch_category_ids(FfiConverterSequenceLong.lower(`ids`), _status)
+        },
+    )
+
+/**
+ * Every domain rule of one refresh document in a single crossing.
+ */
+fun `batchDomainPlan`(`request`: DomainBatchRequest): DomainBatchResponse =
+    FfiConverterTypeDomainBatchResponse.lift(
+        uniffiRustCall { _status ->
+            UniffiLib.uniffi_komikku_rust_core_fn_func_batch_domain_plan(FfiConverterTypeDomainBatchRequest.lower(`request`), _status)
+        },
+    )
+
+/**
+ * Indices kept by the unread filter of one chapter list.
+ */
+fun `batchReadIndices`(
+    `flags`: List<DomainChapterReadFlag>,
+    `readMode`: kotlin.Int,
+): List<kotlin.Long> =
+    FfiConverterSequenceLong.lift(
+        uniffiRustCall { _status ->
+            UniffiLib.uniffi_komikku_rust_core_fn_func_batch_read_indices(
+                FfiConverterSequenceTypeDomainChapterReadFlag.lower(`flags`),
+                FfiConverterInt.lower(`readMode`),
+                _status,
+            )
+        },
+    )
+
+/**
+ * JSON array slices for every reply of a chapter.
+ */
+fun `batchResponseSlices`(`raws`: List<kotlin.String>): List<kotlin.String> =
+    FfiConverterSequenceString.lift(
+        uniffiRustCall { _status ->
+            UniffiLib.uniffi_komikku_rust_core_fn_func_batch_response_slices(FfiConverterSequenceString.lower(`raws`), _status)
+        },
+    )
+
+/**
+ * Retry delays for every attempt of every request of a chapter.
+ */
+fun `batchRetryDelays`(`attempts`: List<DomainRetryAttempt>): List<DomainRetryDelay> =
+    FfiConverterSequenceTypeDomainRetryDelay.lift(
+        uniffiRustCall { _status ->
+            UniffiLib.uniffi_komikku_rust_core_fn_func_batch_retry_delays(
+                FfiConverterSequenceTypeDomainRetryAttempt.lower(`attempts`),
+                _status,
+            )
+        },
+    )
+
+/**
+ * Schedules a whole library refresh. One call for every manga row.
+ */
+fun `batchSchedule`(
+    `inputs`: List<DomainScheduleInput>,
+    `windowLower`: kotlin.Long,
+    `windowUpper`: kotlin.Long,
+): List<DomainScheduleOutput> =
+    FfiConverterSequenceTypeDomainScheduleOutput.lift(
+        uniffiRustCall { _status ->
+            UniffiLib.uniffi_komikku_rust_core_fn_func_batch_schedule(
+                FfiConverterSequenceTypeDomainScheduleInput.lower(`inputs`),
+                FfiConverterLong.lower(`windowLower`),
+                FfiConverterLong.lower(`windowUpper`),
+                _status,
+            )
+        },
+    )
