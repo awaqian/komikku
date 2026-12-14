@@ -29,3 +29,14 @@ proptest! {
     }
  }
 }
+proptest! {
+ #[test]
+ fn cache_suffix_distinguishes_shared_prefix(prefix in ".{48,80}", suffix in ".*") {
+    let key = prefix+&suffix;
+    let name = translation_cache_name(key.clone());
+    prop_assert_eq!(name.len(), 56);
+    prop_assert!(name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-'));
+    prop_assert_eq!(&name, &translation_cache_name(key.clone()));
+    prop_assert_ne!(name,translation_cache_name(key+"!"));
+ }
+}

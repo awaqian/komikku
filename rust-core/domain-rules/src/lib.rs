@@ -31,3 +31,20 @@ pub fn retry_delay_ms(
         None => (600i64 << attempt) + i64::from(jitter_ms.clamp(0, 249)),
     })
 }
+/// Versioned filename, capped below the previous 57-byte limit. Hash the full UTF-8 key.
+#[uniffi::export]
+pub fn translation_cache_name(key: String) -> String {
+    let prefix: String = key
+        .chars()
+        .take(20)
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() || ch == '-' {
+                ch
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let digest = blake3::hash(key.as_bytes()).to_hex();
+    format!("v2_{prefix}_{}", &digest[..32])
+}
