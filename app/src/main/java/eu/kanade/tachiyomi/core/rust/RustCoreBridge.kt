@@ -140,10 +140,12 @@ object RustCoreBridge {
         promptVersion: Int = 1,
     ): String {
         if (isNativeLoaded) {
+            // KMK -->
             val res = runCatching {
-                KomikkuRustNative.nativeTranslationCacheKey(pageHash, targetLang, modelId, promptVersion)
+                rustTranslationCacheKey(pageHash, targetLang, modelId, promptVersion)
             }.getOrNull()
             if (!res.isNullOrBlank()) return res
+            // KMK <--
         }
         val payload = "komikku-tr-v1\u0000${pageHash.trim()}\u0000${targetLang.trim().lowercase()}\u0000${modelId.trim()}\u0000$promptVersion"
         return sha256Hex(payload.toByteArray(Charsets.UTF_8))
