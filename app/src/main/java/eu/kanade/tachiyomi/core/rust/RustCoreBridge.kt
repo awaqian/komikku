@@ -194,15 +194,25 @@ object RustCoreBridge {
     ): List<RustLaidOutBubble> {
         if (bubbles.isEmpty()) return emptyList()
         if (isNativeLoaded) {
-            val encoded = json.encodeToString(bubbles)
-            val raw = runCatching {
-                KomikkuRustNative.nativeComputeBubbleLayouts(encoded, viewportWidthDp, viewportHeightDp)
-            }.getOrNull()
-            if (!raw.isNullOrBlank()) {
-                runCatching { json.decodeFromString<List<RustLaidOutBubble>>(raw) }
-                    .getOrNull()
-                    ?.let { return it }
+            // KMK -->
+            val input = bubbles.map {
+                UniFfiBubbleInput(it.id, it.rect.toUniFfi(), it.text, it.font_scale)
             }
+            val result = runCatching {
+                rustLayoutBubbles(input, viewportWidthDp, viewportHeightDp).map { bubble ->
+                    RustLaidOutBubble(
+                        bubble.id,
+                        bubble.rect.toRust(),
+                        bubble.lines,
+                        bubble.fontSizeSp,
+                        bubble.lineHeightSp,
+                        bubble.horizontalPaddingDp,
+                        bubble.verticalPaddingDp,
+                    )
+                }
+            }.getOrNull()
+            if (result != null) return result
+            // KMK <--
         }
         return fallbackComputeBubbleLayouts(bubbles, viewportWidthDp.toFloat(), viewportHeightDp.toFloat())
     }
