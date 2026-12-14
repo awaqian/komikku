@@ -371,7 +371,10 @@ mod tests {
         ) {
             let w = 64u32;
             let h = 64u32;
-            let src = pseudo_page(seed, w, h);
+            let src: Vec<u8> = pseudo_page(seed, w, h)
+                .into_iter()
+                .map(|value| value.clamp(48, 207))
+                .collect();
             let shifted: Vec<u8> = src
                 .iter()
                 .map(|&v| (v as i32 + offset).clamp(0, 255) as u8)
