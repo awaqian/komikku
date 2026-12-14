@@ -232,7 +232,9 @@ fn decode_entities(s: &str) -> String {
     while let Some(pos) = rest.find('&') {
         out.push_str(&rest[..pos]);
         rest = &rest[pos..];
-        if let Some(end) = rest.find(';') {
+        // An intervening ampersand starts a new candidate. Never rescan its suffix.
+        let end = rest[1..].find(['&', ';']).map(|offset| offset + 1);
+        if let Some(end) = end.filter(|&i| rest.as_bytes()[i] == b';') {
             let ent = &rest[1..end];
             let decoded = match ent {
                 "amp" => Some('&'),
