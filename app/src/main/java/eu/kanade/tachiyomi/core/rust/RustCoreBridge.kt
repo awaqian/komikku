@@ -220,10 +220,12 @@ object RustCoreBridge {
     fun enqueueChapter(chapterId: Long, jobs: List<RustTranslationJob>): Int {
         if (jobs.isEmpty()) return 0
         if (isNativeLoaded) {
+            // KMK -->
             val res = runCatching {
-                KomikkuRustNative.nativeQueueEnqueueChapter(chapterId, json.encodeToString(jobs))
+                rustQueueEnqueueChapter(chapterId, jobs.map { it.toUniFfi() })
             }.getOrNull()
             if (res != null) return res
+            // KMK <--
         }
         return fallbackQueue.enqueueChapter(chapterId, jobs)
     }
