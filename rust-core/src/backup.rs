@@ -223,7 +223,7 @@ pub fn decompress_backup_limited(blob: &[u8], max_bytes: usize) -> Result<Vec<u8
 }
 
 fn gunzip(blob: &[u8], max_bytes: usize) -> Result<Vec<u8>, BackupError> {
-    let mut decoder = flate2::read::GzDecoder::new(blob);
+    let mut decoder = flate2::bufread::GzDecoder::new(blob);
     // Read one byte past the cap so an over-limit stream is detected without
     // trusting the (attacker-controlled) ISIZE trailer.
     let mut out = Vec::new();
@@ -239,6 +239,9 @@ fn gunzip(blob: &[u8], max_bytes: usize) -> Result<Vec<u8>, BackupError> {
             }
             Err(_) => return Err(BackupError::Corrupt),
         }
+    }
+    if !decoder.into_inner().is_empty() {
+        return Err(BackupError::Corrupt);
     }
     Ok(out)
 }
@@ -500,14 +503,14 @@ mod tests {
         #[test]
         fn any_single_bit_flip_is_detected_or_harmless(
             raw in vec(any::<u8>(), 1..4096),
-            index in 0usize..64,
+            index in any::<usize>(),
             bit in 0u8..8,
         ) {
             let blob = compress_backup(&raw).unwrap();
             let mut broken = blob.clone();
             let i = index % broken.len();
             broken[i] ^= 1 << bit;
-            match decompress_backup(&broken) {
+            match gunzip(&broken, MAX_BACKUP_BYTES) {
                 Err(_) => {}
                 Ok(decoded) => {
                     // Header bytes (mtime/OS/flags) are not covered by the CRC, so a
@@ -543,6 +546,15 @@ mod tests {
             let i = index % mutated.len();
             mutated[i] ^= 0x01;
             prop_assert!(!verify_backup_digest(&mutated, &expected));
+        }
+
+        #[test]
+        fn digest_detects_corrupted_gzip_magic(raw in vec(any::<u8>(), 1..4096)) {
+            let expected = backup_digest_hex(&raw);
+            let mut blob = compress_backup(&raw).unwrap();
+            blob[0] ^= 1;
+            let decoded = decompress_backup(&blob).unwrap();
+            prop_assert!(!verify_backup_digest(&decoded, &expected));
         }
     }
 
@@ -601,6 +613,13 @@ mod tests {
         let mut blob = seal_backup("pw", b"x", SealParams::fast()).unwrap();
         blob[4] = 7;
         assert_eq!(open_sealed("pw", &blob), Err(BackupError::UnsupportedVersion(7)));
+    }
+
+    #[test]
+    fn gzip_rejects_trailing_bytes() {
+        let mut blob = compress_backup(b"test").unwrap();
+        blob.push(1);
+        assert_eq!(decompress_backup(&blob), Err(BackupError::Corrupt));
     }
 
     #[test]
