@@ -4,7 +4,6 @@
 pub mod backup;
 pub mod hash;
 pub mod image_ops;
-pub mod jni_backup;
 pub mod jni_bridge;
 pub mod layout;
 pub mod phash;
@@ -19,12 +18,8 @@ pub mod uniffi_api;
 
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-pub use backup::{
-    backup_digest, backup_digest_hex, classify_backup, compress_backup, decompress_backup,
-    is_sealed, verify_backup_digest, BackupError, BackupFormat, SealParams,
-};
-#[cfg(feature = "backup-codec")]
-pub use backup::{open_backup, open_sealed, seal_backup, sealed_params};
+#[cfg(feature = "uniffi")]
+pub use uniffi_api::UniFfiTag;
 pub use hash::{hash_page_bytes, translation_cache_key};
 pub use image_ops::{
     decode_and_resize, detect_bubble_candidates, probe_dimensions, NormalizedRect,

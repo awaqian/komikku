@@ -134,6 +134,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn invalid_is_distinct_from_descending_gradient() {
+        let row = [90,80,70,60,50,40,30,20,10];
+        assert_ne!(ffi_dhash_luma(row.repeat(8),9,8), ffi_dhash_luma(vec![],9,8));
+        let rgb = row.repeat(8).into_iter().flat_map(|v| [v;3]).collect();
+        assert_ne!(ffi_dhash_rgb(rgb,9,8), ffi_dhash_rgb(vec![],9,8));
+    }
+
+    #[test]
     fn records_carry_the_error_code() {
         let empty = ffi_decompress_backup(Vec::new());
         assert!(!empty.ok);
