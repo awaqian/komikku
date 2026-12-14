@@ -8,10 +8,13 @@ pub enum MetadataError {
     InvalidEncoding,
     #[error("expected a JSON object")]
     ExpectedObject,
+    #[error("HTML exceeds 256 KiB")]
+    HtmlTooLarge,
     #[error("invalid manga JSON at {line}:{column}")]
     InvalidJson { line: u64, column: u64 },
 }
 #[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize, uniffi::Record)]
+#[serde(deny_unknown_fields)]
 pub struct MangaDetails {
     pub title: Option<String>,
     pub author: Option<String>,
@@ -81,4 +84,185 @@ pub fn normalize_comic(
         genre: (!joined.is_empty()).then_some(joined),
         status,
     }
+}
+
+/// Extract Jsoup's `meta[property=og:url]` content from a bounded HTML fragment.
+#[uniffi::export]
+pub fn extract_og_url(html: String) -> Result<Option<String>, MetadataError> {
+    if html.len() > LIMIT {
+        return Err(MetadataError::HtmlTooLarge);
+    }
+    let bytes = html.as_bytes();
+    let mut cursor = 0;
+    while let Some(relative) = bytes[cursor..].iter().position(|b| *b == b'<') {
+        let start = cursor + relative;
+        if bytes[start..].starts_with(b"<!--") {
+            if let Some(end) = find_bytes(bytes, start + 4, b"-->") {
+                cursor = end + 3;
+                continue;
+            }
+            break;
+        }
+        let end = match tag_end(bytes, start + 1) {
+            Some(end) => end,
+            None => break,
+        };
+        let mut name_start = start + 1;
+        while name_start < end
+            && (bytes[name_start].is_ascii_whitespace() || bytes[name_start] == b'/')
+        {
+            name_start += 1;
+        }
+        let mut name_end = name_start;
+        while name_end < end
+            && (bytes[name_end].is_ascii_alphanumeric()
+                || bytes[name_end] == b'-'
+                || bytes[name_end] == b':')
+        {
+            name_end += 1;
+        }
+        let name = &html[name_start..name_end];
+        if name.eq_ignore_ascii_case("meta") {
+            let attrs = parse_attrs(&html, name_end, end);
+            if attrs
+                .iter()
+                .any(|(k, v)| k.eq_ignore_ascii_case("property") && v.as_deref() == Some("og:url"))
+            {
+                if let Some(value) = attrs
+                    .iter()
+                    .find(|(k, _)| k.eq_ignore_ascii_case("content"))
+                    .and_then(|(_, v)| v.as_ref())
+                {
+                    return Ok(Some(value.clone()));
+                }
+            }
+        }
+        cursor = end + 1;
+        if ["script", "style", "textarea", "title"]
+            .iter()
+            .any(|raw| name.eq_ignore_ascii_case(raw))
+        {
+            if let Some(close) = find_ascii_case(&html, cursor, &format!("</{name}")) {
+                cursor = tag_end(bytes, close + 2 + name.len()).map_or(bytes.len(), |e| e + 1);
+            } else {
+                break;
+            }
+        }
+    }
+    Ok(None)
+}
+
+fn tag_end(bytes: &[u8], mut i: usize) -> Option<usize> {
+    let mut quote = None;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if let Some(q) = quote {
+            if b == q {
+                quote = None;
+            }
+        } else if b == b'\'' || b == b'"' {
+            quote = Some(b);
+        } else if b == b'>' {
+            return Some(i);
+        }
+        i += 1;
+    }
+    None
+}
+fn find_bytes(bytes: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
+    bytes
+        .get(from..)?
+        .windows(needle.len())
+        .position(|w| w == needle)
+        .map(|n| from + n)
+}
+fn find_ascii_case(s: &str, from: usize, needle: &str) -> Option<usize> {
+    s.get(from..)?
+        .to_ascii_lowercase()
+        .find(&needle.to_ascii_lowercase())
+        .map(|n| from + n)
+}
+fn parse_attrs(html: &str, mut i: usize, end: usize) -> Vec<(String, Option<String>)> {
+    let bytes = html.as_bytes();
+    let mut out = Vec::new();
+    while i < end {
+        while i < end && (bytes[i].is_ascii_whitespace() || bytes[i] == b'/') {
+            i += 1;
+        }
+        let start = i;
+        while i < end && !bytes[i].is_ascii_whitespace() && bytes[i] != b'=' && bytes[i] != b'/' {
+            i += 1;
+        }
+        if i == start {
+            i += 1;
+            continue;
+        }
+        let key = html[start..i].to_owned();
+        while i < end && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        let value = if i < end && bytes[i] == b'=' {
+            i += 1;
+            while i < end && bytes[i].is_ascii_whitespace() {
+                i += 1;
+            }
+            if i < end && (bytes[i] == b'\'' || bytes[i] == b'"') {
+                let q = bytes[i];
+                i += 1;
+                let start = i;
+                while i < end && bytes[i] != q {
+                    i += 1;
+                }
+                let v = decode_entities(&html[start..i]);
+                i += (i < end) as usize;
+                Some(v)
+            } else {
+                let start = i;
+                while i < end && !bytes[i].is_ascii_whitespace() && bytes[i] != b'>' {
+                    i += 1;
+                }
+                Some(decode_entities(&html[start..i]))
+            }
+        } else {
+            None
+        };
+        out.push((key, value));
+    }
+    out
+}
+fn decode_entities(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(pos) = rest.find('&') {
+        out.push_str(&rest[..pos]);
+        rest = &rest[pos..];
+        if let Some(end) = rest.find(';') {
+            let ent = &rest[1..end];
+            let decoded = match ent {
+                "amp" => Some('&'),
+                "quot" => Some('"'),
+                "apos" => Some('\''),
+                "lt" => Some('<'),
+                "gt" => Some('>'),
+                _ => {
+                    if let Some(hex) = ent.strip_prefix("#x").or_else(|| ent.strip_prefix("#X")) {
+                        u32::from_str_radix(hex, 16).ok().and_then(char::from_u32)
+                    } else if let Some(dec) = ent.strip_prefix('#') {
+                        dec.parse::<u32>().ok().and_then(char::from_u32)
+                    } else {
+                        None
+                    }
+                }
+            };
+            if let Some(c) = decoded {
+                out.push(c);
+                rest = &rest[end + 1..];
+                continue;
+            }
+        }
+        out.push('&');
+        rest = &rest[1..];
+    }
+    out.push_str(rest);
+    out
 }

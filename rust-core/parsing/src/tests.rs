@@ -21,6 +21,7 @@ fn reject_invalid() {
         r#"{"title":"x","title":null}"#,
         r#"{"status":2147483648}"#,
         r#"{"genre":[null]}"#,
+        r#"{"unknown":"field"}"#,
         "{}{}",
     ] {
         assert!(matches!(
@@ -28,6 +29,10 @@ fn reject_invalid() {
             Err(MetadataError::InvalidJson { .. })
         ));
     }
+    assert_eq!(
+        parse_manga_details(vec![0xff]),
+        Err(MetadataError::InvalidEncoding)
+    );
     assert_eq!(
         parse_manga_details(vec![0; LIMIT + 1]),
         Err(MetadataError::TooLarge)
@@ -63,4 +68,30 @@ proptest! {
  let twice=normalize_comic(once.genre.clone(),None,None,Some(value));
  prop_assert_eq!(once,twice);
  }
+}
+#[test]
+fn extracts_real_meta_not_script_or_comment() {
+    let html = r#"<!-- <meta property='og:url' content='bad'> --><script>"<meta property=og:url content=fake>"</script><META content="https://example.invalid/a?x=1&amp;y=2" PROPERTY=og:url>"#;
+    assert_eq!(
+        extract_og_url(html.to_string()).unwrap().as_deref(),
+        Some("https://example.invalid/a?x=1&y=2")
+    );
+    assert_eq!(
+        extract_og_url("<meta property=og:url content=https://x.invalid/a>".into())
+            .unwrap()
+            .as_deref(),
+        Some("https://x.invalid/a")
+    );
+    assert_eq!(
+        extract_og_url("<meta property=og:image content=x>".into()).unwrap(),
+        None
+    );
+}
+proptest! { #[test] fn arbitrary_html_does_not_panic(html in ".{0,2048}"){prop_assert!(extract_og_url(html).is_ok());} }
+#[test]
+fn rejects_large_html() {
+    assert_eq!(
+        extract_og_url("x".repeat(LIMIT + 1)),
+        Err(MetadataError::HtmlTooLarge)
+    );
 }
