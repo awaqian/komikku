@@ -23,5 +23,6 @@ pub use queue::{ChapterProgress, TranslationJob, TranslationQueue};
 pub use resample::{resample_luma, resample_rgb};
 
 // KMK -->
+pub mod cbz;
 pub mod image_cache;
 // KMK <--
