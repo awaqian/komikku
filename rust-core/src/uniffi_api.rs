@@ -265,10 +265,7 @@ pub fn decode_and_resize(
     jpeg_quality: i32,
 ) -> Vec<u8> {
     let (width, height, quality) = clamp_decode_params(max_width, max_height, jpeg_quality);
-    match crate::image_ops::decode_and_resize(&bytes, width, height, quality) {
-        Ok(out) => out,
-        Err(_) => Vec::new(),
-    }
+    crate::image_ops::decode_and_resize(&bytes, width, height, quality).unwrap_or_default()
 }
 
 /// Detects speech-bubble candidates (bright, connected, text-dense blobs).
