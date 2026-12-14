@@ -97,6 +97,17 @@ proptest! {
 }
 
 #[test]
+fn first_matching_meta_wins() {
+    for (first, expected) in [
+        ("property=og:url", ""),
+        ("property=OG:URL content=first", "first"),
+    ] {
+        let html = format!("<meta {first}><meta property=og:url content=second>");
+        assert_eq!(extract_og_url(html), Ok(Some(expected.into())));
+    }
+}
+
+#[test]
 fn rejects_large_html() {
     assert_eq!(
         extract_og_url("x".repeat(LIMIT + 1)),

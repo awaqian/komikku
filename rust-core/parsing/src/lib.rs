@@ -117,15 +117,16 @@ pub fn extract_og_url(html: String) -> Result<Option<String>, MetadataError> {
             let attrs = parse_attrs(&html, name_end, end);
             if attrs
                 .iter()
-                .any(|(k, v)| k.eq_ignore_ascii_case("property") && v.as_deref() == Some("og:url"))
+                .find(|(k, _)| k.eq_ignore_ascii_case("property"))
+                .and_then(|(_, v)| v.as_deref())
+                .is_some_and(|v| v.trim().eq_ignore_ascii_case("og:url"))
             {
-                if let Some(value) = attrs
-                    .iter()
+                let value = attrs
+                    .into_iter()
                     .find(|(k, _)| k.eq_ignore_ascii_case("content"))
-                    .and_then(|(_, v)| v.as_ref())
-                {
-                    return Ok(Some(value.clone()));
-                }
+                    .and_then(|(_, v)| v)
+                    .unwrap_or_default();
+                return Ok(Some(value));
             }
         }
         cursor = end + 1;
