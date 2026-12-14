@@ -76,6 +76,24 @@ pub fn normalize_search_texts(inputs: Vec<String>) -> Vec<String> {
     inputs.into_iter().map(normalize_search_text).collect()
 }
 
+/// One query of a smart search together with every candidate title that query
+/// returned, so a whole multi-query search fits in a single batch call.
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, uniffi::Record)]
+pub struct SmartSearchQuery {
+    pub query: String,
+    pub titles: Vec<String>,
+}
+
+/// Scratch buffers shared by every query and candidate of one batch, so the
+/// batch does not allocate two vectors per compared pair.
+#[derive(Default)]
+struct ScoreScratch {
+    query: Vec<u16>,
+    title: Vec<u16>,
+    previous: Vec<usize>,
+    current: Vec<usize>,
+}
+
 /// Batch title scoring for smart search: one call scores every candidate title of
 /// one query and returns the scores in input order.
 ///
@@ -86,18 +104,46 @@ pub fn normalize_search_texts(inputs: Vec<String>) -> Vec<String> {
 /// scores are returned unsorted and aligned with `titles`.
 #[uniffi::export]
 pub fn score_title_similarities(query: String, titles: Vec<String>) -> Vec<f64> {
-    let query: Vec<u16> = query.encode_utf16().collect();
-    let mut title_buffer: Vec<u16> = Vec::new();
-    let mut previous: Vec<usize> = Vec::new();
-    let mut current: Vec<usize> = Vec::new();
-    titles
+    let mut scratch = ScoreScratch::default();
+    let mut scores = Vec::new();
+    score_titles_into(&mut scratch, &query, &titles, &mut scores);
+    scores
+}
+
+/// Batch form of [`score_title_similarities`] for a whole smart search: every
+/// query and all of its candidate titles cross the bridge once, and the score
+/// lists come back aligned with `queries`.
+///
+/// A `Vec<SmartSearchQuery>` (instead of two parallel `Vec`s) keeps the pairing
+/// structural: a caller cannot hand over a query without its titles.
+#[uniffi::export]
+pub fn score_title_similarities_multi(queries: Vec<SmartSearchQuery>) -> Vec<Vec<f64>> {
+    let mut scratch = ScoreScratch::default();
+    queries
         .into_iter()
-        .map(|title| {
-            title_buffer.clear();
-            title_buffer.extend(title.encode_utf16());
-            normalized_levenshtein_utf16(&query, &title_buffer, &mut previous, &mut current)
+        .map(|SmartSearchQuery { query, titles }| {
+            let mut scores = Vec::new();
+            score_titles_into(&mut scratch, &query, &titles, &mut scores);
+            scores
         })
         .collect()
+}
+
+fn score_titles_into(scratch: &mut ScoreScratch, query: &str, titles: &[String], scores: &mut Vec<f64>) {
+    scratch.query.clear();
+    scratch.query.extend(query.encode_utf16());
+    scores.clear();
+    scores.reserve(titles.len());
+    for title in titles {
+        scratch.title.clear();
+        scratch.title.extend(title.encode_utf16());
+        scores.push(normalized_levenshtein_utf16(
+            &scratch.query,
+            &scratch.title,
+            &mut scratch.previous,
+            &mut scratch.current,
+        ));
+    }
 }
 
 /// Rank candidates by normalized Levenshtein similarity, preserving input order for ties.
@@ -316,8 +362,8 @@ mod tests {
     use super::{
         aggregate_library_chapters, aggregate_reading_stats, normalize_search_text,
         normalize_search_texts, rank_recommendation_urls, rank_recommendation_urls_multi,
-        rank_search_candidates, score_title_similarities, LibraryChapterCount, ReadDay,
-        RecommendationCount, SearchCandidate,
+        rank_search_candidates, score_title_similarities, score_title_similarities_multi,
+        LibraryChapterCount, ReadDay, RecommendationCount, SearchCandidate, SmartSearchQuery,
     };
 
     /// Reference implementation of Kotlin's `NormalizedLevenshtein` semantics, kept
@@ -373,6 +419,33 @@ mod tests {
             for (index, title) in titles.iter().enumerate() {
                 let single = score_title_similarities(query.clone(), vec![title.clone()]);
                 prop_assert_eq!(single[0], batch[index]);
+            }
+        }
+
+        #[test]
+        fn batch_multi_scores_match_single_query_calls(
+            queries in prop::collection::vec("[a-zA-Z0-9 \\u{2013}\\u{2026}\\u{4e00}\\u{3042}]{0,24}", 0..6),
+            title_lists in prop::collection::vec(
+                prop::collection::vec("[a-zA-Z0-9 \\u{2013}\\u{2026}\\u{4e00}\\u{3042}]{0,32}", 0..48),
+                0..6,
+            ),
+        ) {
+            // The whole multi-query search in one call must equal one call per query,
+            // so the shared scratch buffers cannot leak a previous query's result into
+            // the next one.
+            let batch_input = queries
+                .iter()
+                .zip(title_lists.iter())
+                .map(|(query, titles)| SmartSearchQuery {
+                    query: query.clone(),
+                    titles: titles.clone(),
+                })
+                .collect::<Vec<_>>();
+            let batch = score_title_similarities_multi(batch_input.clone());
+            prop_assert_eq!(batch.len(), batch_input.len());
+            for (scores, SmartSearchQuery { query, titles }) in batch.iter().zip(batch_input.iter()) {
+                prop_assert_eq!(scores, &score_title_similarities(query.clone(), titles.clone()));
+                prop_assert_eq!(scores.len(), titles.len());
             }
         }
 
