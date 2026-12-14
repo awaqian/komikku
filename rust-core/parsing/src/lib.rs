@@ -107,18 +107,9 @@ pub fn extract_og_url(html: String) -> Result<Option<String>, MetadataError> {
             Some(end) => end,
             None => break,
         };
-        let mut name_start = start + 1;
-        while name_start < end
-            && (bytes[name_start].is_ascii_whitespace() || bytes[name_start] == b'/')
-        {
-            name_start += 1;
-        }
+        let name_start = start + 1;
         let mut name_end = name_start;
-        while name_end < end
-            && (bytes[name_end].is_ascii_alphanumeric()
-                || bytes[name_end] == b'-'
-                || bytes[name_end] == b':')
-        {
+        while name_end < end && !bytes[name_end].is_ascii_whitespace() && bytes[name_end] != b'/' {
             name_end += 1;
         }
         let name = &html[name_start..name_end];
@@ -177,9 +168,14 @@ fn find_bytes(bytes: &[u8], from: usize, needle: &[u8]) -> Option<usize> {
         .map(|n| from + n)
 }
 fn find_ascii_case(s: &str, from: usize, needle: &str) -> Option<usize> {
-    s.get(from..)?
-        .to_ascii_lowercase()
-        .find(&needle.to_ascii_lowercase())
+    s.as_bytes()
+        .get(from..)?
+        .windows(needle.len() + 1)
+        .position(|window| {
+            let (prefix, delimiter) = window.split_at(needle.len());
+            prefix.eq_ignore_ascii_case(needle.as_bytes())
+                && (delimiter[0].is_ascii_whitespace() || matches!(delimiter[0], b'/' | b'>'))
+        })
         .map(|n| from + n)
 }
 fn parse_attrs(html: &str, mut i: usize, end: usize) -> Vec<(String, Option<String>)> {
