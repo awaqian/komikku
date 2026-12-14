@@ -274,12 +274,9 @@ object RustCoreBridge {
 
     fun progress(chapterId: Long): RustChapterProgress {
         if (isNativeLoaded) {
-            val raw = runCatching { KomikkuRustNative.nativeQueueProgress(chapterId) }.getOrNull()
-            if (!raw.isNullOrBlank()) {
-                runCatching { json.decodeFromString<RustChapterProgress>(raw) }
-                    .getOrNull()
-                    ?.let { return it }
-            }
+            // KMK -->
+            runCatching { rustQueueProgress(chapterId).toRust() }.getOrNull()?.let { return it }
+            // KMK <--
         }
         return fallbackQueue.progress(chapterId)
     }
