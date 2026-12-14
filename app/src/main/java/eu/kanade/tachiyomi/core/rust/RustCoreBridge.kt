@@ -14,6 +14,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import eu.kanade.tachiyomi.core.rust.uniffi.BubbleInput as UniFfiBubbleInput
+import eu.kanade.tachiyomi.core.rust.uniffi.JobOutcome as UniFfiJobOutcome
+import eu.kanade.tachiyomi.core.rust.uniffi.PageKeyRequest as UniFfiPageKeyRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.RectF as UniFfiRectF
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationJobSpec as UniFfiTranslationJobSpec
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationProgress as UniFfiTranslationProgress
@@ -22,12 +24,14 @@ import eu.kanade.tachiyomi.core.rust.uniffi.decodeAndResize as rustDecodeAndResi
 import eu.kanade.tachiyomi.core.rust.uniffi.detectBubbleCandidates as rustDetectBubbleCandidates
 import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubbles as rustLayoutBubbles
 import eu.kanade.tachiyomi.core.rust.uniffi.pageBytesHash as rustPageBytesHash
+import eu.kanade.tachiyomi.core.rust.uniffi.preparePageKeysBatch as rustPreparePageKeysBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.queueCancelChapter as rustQueueCancelChapter
 import eu.kanade.tachiyomi.core.rust.uniffi.queueEnqueueChapter as rustQueueEnqueueChapter
 import eu.kanade.tachiyomi.core.rust.uniffi.queueMarkDone as rustQueueMarkDone
 import eu.kanade.tachiyomi.core.rust.uniffi.queueNextJob as rustQueueNextJob
 import eu.kanade.tachiyomi.core.rust.uniffi.queueProgress as rustQueueProgress
 import eu.kanade.tachiyomi.core.rust.uniffi.queueReprioritize as rustQueueReprioritize
+import eu.kanade.tachiyomi.core.rust.uniffi.queueTick as rustQueueTick
 import eu.kanade.tachiyomi.core.rust.uniffi.translationCacheKey as rustTranslationCacheKey
 // KMK <--
 
@@ -90,6 +94,50 @@ data class RustChapterProgress(
     val pending: Int = 0,
 )
 
+// KMK -->
+/**
+ * Input of a fused page-hash + cache-key crossing ([RustCoreBridge.pageKey] /
+ * [RustCoreBridge.pageKeys]).
+ */
+data class RustPageKeyRequest(
+    val page_index: Int,
+    val bytes: ByteArray,
+    val target_lang: String,
+    val model_id: String,
+    val prompt_version: Int = 1,
+)
+
+/**
+ * Page hash + translation cache key for one page, computed in Rust in a single
+ * boundary crossing instead of two (`hashPageBytes` + `translationCacheKey`).
+ */
+@Immutable
+@Serializable
+data class RustPageKey(
+    val page_index: Int,
+    val page_hash: String,
+    val cache_key: String,
+)
+
+/** One finished job reported to [RustCoreBridge.tickQueue]. */
+@Immutable
+@Serializable
+data class RustJobOutcome(
+    val chapter_id: Long,
+    val job_id: String,
+    val success: Boolean,
+)
+
+/**
+ * Result of [RustCoreBridge.tickQueue]: the jobs handed out for this round plus
+ * the progress snapshot the worker loop would have read before the hand-out.
+ */
+data class RustQueueTick(
+    val jobs: List<RustTranslationJob>,
+    val progress: Map<Long, RustChapterProgress>,
+)
+// KMK <--
+
 /**
  * Facade over `komikku_rust_core` UniFFI library with an automatic pure-Kotlin fallback
  * whenever the `.so` is absent (for example on hosts without NDK cross-compile).
@@ -151,6 +199,109 @@ object RustCoreBridge {
         val payload = "komikku-tr-v1\u0000${pageHash.trim()}\u0000${targetLang.trim().lowercase()}\u0000${modelId.trim()}\u0000$promptVersion"
         return sha256Hex(payload.toByteArray(Charsets.UTF_8))
     }
+
+    // KMK -->
+    /**
+     * Page hash + cache key for one page in a single native crossing.
+     *
+     * Equivalent to `translationCacheKey(hashPageBytes(bytes), ...)`, but the two
+     * Rust calls collapse into one, which removes a whole UniFFI round trip per
+     * translated page.
+     */
+    fun pageKey(
+        pageIndex: Int,
+        bytes: ByteArray,
+        targetLang: String,
+        modelId: String,
+        promptVersion: Int = 1,
+    ): RustPageKey = pageKeys(
+        listOf(RustPageKeyRequest(pageIndex, bytes, targetLang, modelId, promptVersion)),
+    ).first()
+
+    /**
+     * Page hashes + cache keys for a whole page list in ONE native crossing.
+     *
+     * Falls back to the legacy per-page Kotlin path (SHA-256 hash, then the
+     * `komikku-tr-v1` payload hash) whenever the `.so` is absent or the native
+     * call fails, so the bridge keeps working on hosts without the native core.
+     */
+    fun pageKeys(requests: List<RustPageKeyRequest>): List<RustPageKey> {
+        if (requests.isEmpty()) return emptyList()
+        if (isNativeLoaded) {
+            // KMK -->
+            val res = runCatching {
+                rustPreparePageKeysBatch(
+                    requests.map {
+                        UniFfiPageKeyRequest(
+                            it.page_index,
+                            it.bytes,
+                            it.target_lang,
+                            it.model_id,
+                            it.prompt_version,
+                        )
+                    },
+                ).map { RustPageKey(it.pageIndex, it.pageHash, it.cacheKey) }
+            }.getOrNull()
+            if (res != null && res.size == requests.size) return res
+            // KMK <--
+        }
+        return requests.map { request ->
+            val hash = hashPageBytes(request.bytes)
+            RustPageKey(
+                page_index = request.page_index,
+                page_hash = hash,
+                cache_key = translationCacheKey(
+                    pageHash = hash,
+                    targetLang = request.target_lang,
+                    modelId = request.model_id,
+                    promptVersion = request.prompt_version,
+                ),
+            )
+        }
+    }
+
+    /**
+     * One worker round in a single native crossing: report the jobs that just
+     * finished, snapshot the progress to display, and hand out the next
+     * `nextLimit` jobs.
+     *
+     * Replaces `markDone` + `progress` + `nextJob` (three crossings per processed
+     * page). Mutation order matches the worker loop exactly, so the returned
+     * snapshot is the one the loop would have read before its next hand-out.
+     */
+    fun tickQueue(
+        done: List<RustJobOutcome>,
+        nextLimit: Int = 1,
+        progressChapters: List<Long> = emptyList(),
+    ): RustQueueTick {
+        if (isNativeLoaded) {
+            // KMK -->
+            val res = runCatching {
+                rustQueueTick(
+                    nextLimit,
+                    done.map { UniFfiJobOutcome(it.chapter_id, it.job_id, it.success) },
+                    progressChapters,
+                )
+            }.getOrNull()
+            if (res != null) {
+                return RustQueueTick(
+                    jobs = res.jobs.map { it.toRust() },
+                    progress = res.progress.associate { it.chapterId to it.toRust() },
+                )
+            }
+            // KMK <--
+        }
+        // Pure-Kotlin fallback: same mutation order as the native tick.
+        for (entry in done) {
+            fallbackQueue.markDone(entry.chapter_id, entry.job_id, entry.success)
+        }
+        val progress = progressChapters.associateWith { fallbackQueue.progress(it) }
+        val limit = nextLimit.coerceIn(0, MAX_BATCH_LIMIT)
+        val jobs = ArrayList<RustTranslationJob>(limit)
+        repeat(limit) { fallbackQueue.nextJob()?.let(jobs::add) }
+        return RustQueueTick(jobs = jobs, progress = progress)
+    }
+    // KMK <--
 
     fun decodeAndResize(
         bytes: ByteArray,
@@ -649,4 +800,9 @@ object RustCoreBridge {
 
     private val fallbackQueue = FallbackQueue()
     private val HEX_CHARS = "0123456789abcdef".toCharArray()
+
+    // KMK -->
+    /** Mirrors `clamp_batch_limit` in `rust-core/src/uniffi_api.rs`. */
+    private const val MAX_BATCH_LIMIT = 64
+    // KMK <--
 }

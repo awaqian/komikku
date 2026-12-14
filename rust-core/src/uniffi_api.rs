@@ -571,14 +571,15 @@ pub fn queue_progress_batch(chapter_ids: Vec<i64>) -> Vec<TranslationProgress> {
 }
 
 /// One worker round in a single crossing: report the jobs that just finished,
-/// hand out the next `next_limit` jobs, and snapshot the progress of
-/// `progress_chapters` afterwards.
+/// snapshot the progress the caller wants to display, and hand out the next
+/// `next_limit` jobs.
 ///
-/// The queue mutations happen in the same order as the call sequence it
-/// replaces (`queue_mark_done_batch` -> `queue_next_jobs` -> `queue_progress_batch`),
-/// so `queue_tick(1, ..)` is observationally identical to the old
-/// `next_job` -> process -> `mark_done` -> `progress` loop while costing one
-/// crossing instead of three.
+/// The mutation order mirrors the Kotlin worker loop it replaces — `mark_done`
+/// -> `progress` -> `next_job`, in that order — because handing a job out moves
+/// it from `pending` to `in_flight`. Snapshotting after the hand-out would
+/// report one page fewer as pending than the loop observes today, and
+/// `ChapterTranslationManager` gates "still translating" on `pending`, so the
+/// reader would flicker to finished while a page is still being processed.
 #[uniffi::export]
 pub fn queue_tick(
     next_limit: i32,
@@ -587,11 +588,11 @@ pub fn queue_tick(
 ) -> QueueBatchTick {
     // 1) report the previous round's results (same mutation order as the
     //    per-item `queue_mark_done`),
-    // 2) hand out the next jobs in one call,
-    // 3) snapshot the progress the caller wants to display.
+    // 2) snapshot the progress the caller displays *before* the hand-out,
+    // 3) hand out the next jobs.
     queue_mark_done_batch(done);
-    let jobs = queue_next_jobs(next_limit);
     let progress = queue_progress_batch(progress_chapters);
+    let jobs = queue_next_jobs(next_limit);
     QueueBatchTick { jobs, progress }
 }
 
@@ -1176,12 +1177,13 @@ mod tests {
         queue_cancel_chapter(second);
     }
 
-    /// The worker loop in `ChapterTranslationManager` replaces
-    /// `next_job` -> process -> `mark_done` -> `progress` with one `queue_tick`,
-    /// so the mutation order (mark the finished round, *then* hand out the next
-    /// jobs, *then* snapshot) has to be observable identically.
+    /// The worker loop in `ChapterTranslationManager` issues
+    /// `next_job` -> process -> `mark_done` -> `progress`, so the fused tick has
+    /// to be observationally identical at every point the loop reads: the
+    /// snapshot it returns is the one the loop would have read *before* its next
+    /// hand-out (handing a job out moves it `pending` -> `in_flight`).
     #[test]
-    fn queue_tick_applies_done_before_handout_and_snapshots_after() {
+    fn queue_tick_snapshots_progress_before_the_next_handout() {
         let _guard = queue_test_guard();
         let chapter_id = 930_001;
         let jobs = (0..4)
@@ -1192,8 +1194,13 @@ mod tests {
         let first_round = queue_tick(2, Vec::new(), vec![chapter_id]);
         assert_eq!(page_indices(&first_round.jobs), vec![0, 1]);
         assert_eq!(
-            (first_round.progress[0].completed, first_round.progress[0].pending, first_round.progress[0].in_flight),
-            (0, 2, 2)
+            (
+                first_round.progress[0].completed,
+                first_round.progress[0].pending,
+                first_round.progress[0].in_flight
+            ),
+            (0, 4, 0),
+            "the snapshot is taken before the two jobs are handed out"
         );
 
         let second_round = queue_tick(
@@ -1208,8 +1215,8 @@ mod tests {
         let snapshot = second_round.progress[0].clone();
         assert_eq!(
             (snapshot.total, snapshot.completed, snapshot.failed, snapshot.pending, snapshot.in_flight),
-            (4, 1, 1, 0, 2),
-            "done must be applied before the next hand-out"
+            (4, 1, 1, 2, 0),
+            "done is applied first, the snapshot still counts pages 2..3 as pending"
         );
 
         // A tick can also report progress for chapters it did not touch.
@@ -1226,8 +1233,13 @@ mod tests {
         );
         assert_eq!(third_round.progress[0], queue_progress(idle_chapter));
         assert_eq!(
-            (third_round.progress[1].completed, third_round.progress[1].in_flight),
-            (2, 1)
+            (
+                third_round.progress[1].completed,
+                third_round.progress[1].pending,
+                third_round.progress[1].in_flight
+            ),
+            (2, 0, 1),
+            "p3 stays in flight, and nothing is pending"
         );
 
         queue_mark_done(chapter_id, format!("{chapter_id}-p3"), true);
