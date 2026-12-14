@@ -308,11 +308,29 @@ pub fn place_overlays(request: &OverlayRequest) -> Vec<PlacedOverlay> {
             .max((inset.ceil() as i32).min(bottom_limit.saturating_sub(height_i)));
         let height_i = height_i.min((bottom_limit - y_i).max(0));
 
+        // KMK -->
+        // Clip to the source bubble too. Shared edges must round identically so
+        // a minimum width or a tall translation cannot cover a neighbour.
+        let left = (finite_or(bubble.rect.left, 0.) * vw).round() as i32;
+        let top = (finite_or(bubble.rect.top, 0.) * vh).round() as i32;
+        let right = (finite_or(bubble.rect.right, 0.) * vw).round() as i32;
+        let bottom = (finite_or(bubble.rect.bottom, 0.) * vh).round() as i32;
+        let clipped_x = x_i.max(left).max(inset.ceil() as i32).min(right_limit);
+        let clipped_y = y_i.max(top).max(inset.ceil() as i32).min(bottom_limit);
+        let w = (x_i + width_i).min(right).saturating_sub(clipped_x).max(0);
+        let h = (y_i + height_i)
+            .min(bottom)
+            .saturating_sub(clipped_y)
+            .max(0);
+        clamped |= w != width_i || h != height_i;
+        let (x_i, y_i, width_i, height_i) = (clipped_x, clipped_y, w, h);
+        // KMK <--
+
         // Text fit inside the box, minus the bubble's own padding.
         let h_pad = finite_or(bubble.horizontal_padding_dp, 0.0).max(0.0) * density;
         let v_pad = finite_or(bubble.vertical_padding_dp, 0.0).max(0.0) * density;
-        let content_w = (width_px - h_pad * 2.0).max(1.0);
-        let content_h = (height_px - v_pad * 2.0).max(0.0);
+        let content_w = (width_i as f32 / density - h_pad * 2.0 / density).max(0.0);
+        let content_h = (height_i as f32 / density - v_pad * 2.0 / density).max(0.0);
         let base_font = finite_or(bubble.font_size_sp, min_font_sp).max(min_font_sp) * font_scale;
         let (font_size_sp, _lines, fits) = fit_text(
             &bubble.text_for_fit(),
@@ -392,6 +410,23 @@ mod tests {
             inset_px: 12.0,
         }
     }
+
+    // KMK -->
+    proptest::proptest! {
+        #[test]
+        fn adjacent_boxes_stay_separate(cut in 0.05f32..0.95, vertical in proptest::bool::ANY) {
+            let (x,y) = if vertical { (1.,cut) } else { (cut,1.) };
+            let boxes = place_overlays(&request(vec![
+                bubble("a", rect(0.,0.,x,y), "A", 16.),
+                bubble("b", rect(if vertical {0.} else {cut}, if vertical {cut} else {0.},1.,1.), "B", 16.),
+            ]));
+            assert_eq!(boxes.len(),2);
+            let (a,b) = (&boxes[0],&boxes[1]);
+            assert!(a.width.min(a.height).min(b.width).min(b.height)>0);
+            assert!(a.x + a.width <= b.x || a.y + a.height <= b.y);
+        }
+    }
+    // KMK <--
 
     #[test]
     fn wide_bubble_at_the_right_edge_is_pulled_back_on_screen() {
