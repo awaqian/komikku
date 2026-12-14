@@ -342,14 +342,7 @@ impl LaidOutBubble {
 
 /// JSON entry point for the JNI bridge.
 pub fn place_overlays_json(raw: &str) -> String {
-    let request: OverlayRequest = if raw.trim().is_empty() {
-        OverlayRequest::default()
-    } else {
-        match serde_json::from_str(raw) {
-            Ok(req) => req,
-            Err(_) => OverlayRequest::default(),
-        }
-    };
+    let request: OverlayRequest = serde_json::from_str(raw).unwrap_or_default();
     let placed = place_overlays(&request);
     serde_json::to_string(&placed).unwrap_or_else(|_| "[]".to_string())
 }
@@ -513,7 +506,7 @@ mod prop_tests {
     fn placed_boxes_stay_inside_the_viewport() {
         check(
             "placed_boxes_stay_inside_the_viewport",
-            0x0A11_0E7,
+            0x00A1_10E7,
             random_request,
             |req| {
                 let vw = req.viewport_width_px;

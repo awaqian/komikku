@@ -151,7 +151,7 @@ pub fn merge_regions(
     }
 
     for (o_idx, block) in blocks.iter().enumerate() {
-        if !assigned[o_idx] && block.text.chars().count() >= MIN_SPAN_TEXT_LENGTH {
+        if !assigned[o_idx] && block.text.encode_utf16().count() >= MIN_SPAN_TEXT_LENGTH {
             regions.push(OcrRegion {
                 id: format!("span-{o_idx}"),
                 rect: block.rect,
@@ -187,14 +187,7 @@ pub fn sort_regions(regions: &mut [OcrRegion], rtl_reading_order: bool) {
 
 /// One-shot entry point used by the JNI bridge: parse JSON, merge, serialise JSON.
 pub fn merge_regions_json(raw: &str) -> String {
-    let request: OcrMergeRequest = if raw.trim().is_empty() {
-        OcrMergeRequest::default()
-    } else {
-        match serde_json::from_str(raw) {
-            Ok(req) => req,
-            Err(_) => OcrMergeRequest::default(),
-        }
-    };
+    let request: OcrMergeRequest = serde_json::from_str(raw).unwrap_or_default();
     let regions = merge_regions(&request.bubbles, &request.blocks, request.rtl_reading_order);
     serde_json::to_string(&regions).unwrap_or_else(|_| "[]".to_string())
 }
@@ -298,7 +291,7 @@ mod tests {
             }
         }
         for (o_idx, b) in blocks.iter().enumerate() {
-            if !assigned[o_idx] && b.text.chars().count() >= MIN_SPAN_TEXT_LENGTH {
+            if !assigned[o_idx] && b.text.encode_utf16().count() >= MIN_SPAN_TEXT_LENGTH {
                 regions.push(OcrRegion {
                     id: format!("span-{o_idx}"),
                     rect: b.rect,
@@ -488,7 +481,7 @@ mod prop_tests {
     fn every_block_is_consumed_at_most_once() {
         check(
             "every_block_is_consumed_at_most_once",
-            0x51A2_33,
+            0x0051_A233,
             random_case,
             |(bubbles, blocks, rtl)| {
                 let mut tagged = blocks.clone();
@@ -522,7 +515,7 @@ mod prop_tests {
                     if region.rect != block.rect {
                         return Err(format!("span {idx} rect changed"));
                     }
-                    if region.text.chars().count() < MIN_SPAN_TEXT_LENGTH {
+                    if region.text.encode_utf16().count() < MIN_SPAN_TEXT_LENGTH {
                         return Err(format!("span {idx} shorter than the minimum: {:?}", region.text));
                     }
                 }

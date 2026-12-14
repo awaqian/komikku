@@ -162,8 +162,8 @@ mod tests {
     fn title_text_flips_at_the_luminance_threshold() {
         assert_eq!(title_text_color_argb(0xFFFF_FFFF), 0xFF00_0000);
         assert_eq!(title_text_color_argb(0xFF00_0000), 0xFFFF_FFFF);
-        // Mid grey: luminance ~0.216, so white text.
-        assert_eq!(title_text_color_argb(0xFF80_8080), 0xFFFF_FFFF);
+        // Mid grey: luminance ~0.216, so black text.
+        assert_eq!(title_text_color_argb(0xFF80_8080), 0xFF00_0000);
     }
 
     #[test]

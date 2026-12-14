@@ -16,6 +16,8 @@ pub mod prefetch;
 pub mod overlay;
 pub mod palette;
 pub mod ocr_post;
+#[cfg(test)]
+mod reader_checks;
 // KMK <--
 
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
