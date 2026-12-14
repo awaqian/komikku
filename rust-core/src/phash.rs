@@ -43,7 +43,7 @@ pub fn luma_from_rgb(rgb: &[u8], width: u32, height: u32) -> Option<Vec<u8>> {
         return None;
     }
     let mut out = Vec::with_capacity(pixels);
-    for chunk in rgb.chunks_exact(3) {
+    for chunk in rgb.as_chunks::<3>().0 {
         let y = (77 * chunk[0] as u32 + 150 * chunk[1] as u32 + 29 * chunk[2] as u32 + 128) >> 8;
         out.push(y.min(255) as u8);
     }
