@@ -6,8 +6,9 @@
 //! Only built with `--features uniffi`:
 //!
 //! ```sh
+//! cargo build --features uniffi --example komikku_rust_core
 //! cargo run --features uniffi --bin uniffi-bindgen -- \
-//!     generate --library target/debug/libkomikku_rust_core.so \
+//!     generate --library target/debug/examples/libkomikku_rust_core.so \
 //!     --language kotlin --out-dir uniffi/kotlin
 //! ```
 

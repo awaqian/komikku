@@ -9,11 +9,15 @@ description = "High-speed native Rust core for Komikku: BLAKE3 hashing, image de
 name = "komikku_rust_core"
 crate-type = ["cdylib", "rlib"]
 
+# Build the archive bridge separately from Android's default JNI target.
+[[example]]
+name = "komikku_rust_core"
+path = "examples/komikku_archive.rs"
+crate-type = ["cdylib"]
+required-features = ["uniffi"]
+
 [features]
 default = []
-# Optional UniFFI scaffolding for the archive/cache surface. Off by default so the
-# Android build (JNI via cargo-ndk) is byte-for-byte the same as before; see
-# rust-core/UNIFFI.md for how to generate the Kotlin bindings.
 uniffi = ["dep:uniffi"]
 
 [dependencies]
