@@ -263,9 +263,11 @@ object RustCoreBridge {
 
     fun cancelChapter(chapterId: Long) {
         if (isNativeLoaded) {
-            if (runCatching { KomikkuRustNative.nativeQueueCancelChapter(chapterId) }.isSuccess) {
+            // KMK -->
+            if (runCatching { rustQueueCancelChapter(chapterId) }.isSuccess) {
                 return
             }
+            // KMK <--
         }
         fallbackQueue.cancelChapter(chapterId)
     }
