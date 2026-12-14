@@ -97,6 +97,91 @@ pub struct TranslationProgress {
 }
 
 // ---------------------------------------------------------------------------
+// Batch records (wave BATCH): one call carries a whole list/document
+// ---------------------------------------------------------------------------
+
+/// One cache-key lookup inside [`cache_keys_batch`]. Kotlin: `CacheKeyRequest`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CacheKeyRequest {
+    pub page_hash: String,
+    pub target_lang: String,
+    pub model_id: String,
+    pub prompt_version: i32,
+}
+
+/// One page of a [`prepare_page_keys_batch`] call. Kotlin: `PageKeyRequest`.
+///
+/// `page_index` is an opaque tag echoed back in [`PageKeyResult`]; it is never
+/// used to index anything, so a negative value is fine (the manager keys its
+/// per-page map with it).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct PageKeyRequest {
+    pub page_index: i32,
+    pub bytes: Vec<u8>,
+    pub target_lang: String,
+    pub model_id: String,
+    pub prompt_version: i32,
+}
+
+/// Result row of [`prepare_page_keys_batch`]. Kotlin: `PageKeyResult`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct PageKeyResult {
+    pub page_index: i32,
+    pub page_hash: String,
+    pub cache_key: String,
+}
+
+/// One page of a [`layout_bubbles_batch`] call. Kotlin: `PageLayoutRequest`.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct PageLayoutRequest {
+    pub page_index: i32,
+    pub bubbles: Vec<BubbleInput>,
+    pub viewport_width_dp: i32,
+    pub viewport_height_dp: i32,
+}
+
+/// Result row of [`layout_bubbles_batch`]. Kotlin: `PageLayoutResult`.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct PageLayoutResult {
+    pub page_index: i32,
+    pub bubbles: Vec<BubbleLayout>,
+}
+
+/// One page of a [`detect_bubbles_batch`] call. Kotlin: `PageDetectRequest`.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct PageDetectRequest {
+    pub page_index: i32,
+    pub bytes: Vec<u8>,
+    pub max_regions: i32,
+    pub rtl_reading_order: bool,
+}
+
+/// Result row of [`detect_bubbles_batch`]. Kotlin: `PageDetectResult`.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct PageDetectResult {
+    pub page_index: i32,
+    pub rects: Vec<RectF>,
+}
+
+/// One finished job reported to [`queue_mark_done_batch`] / [`queue_tick`].
+/// Kotlin: `JobOutcome`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct JobOutcome {
+    pub chapter_id: i64,
+    pub job_id: String,
+    pub success: bool,
+}
+
+/// Result of [`queue_tick`]: the jobs handed out for this round plus the
+/// progress snapshot of the chapters the caller asked about.
+/// Kotlin: `QueueBatchTick`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct QueueBatchTick {
+    pub jobs: Vec<TranslationJobSpec>,
+    pub progress: Vec<TranslationProgress>,
+}
+
+// ---------------------------------------------------------------------------
 // Conversions
 // ---------------------------------------------------------------------------
 
@@ -223,6 +308,18 @@ fn clamp_viewport_dp(viewport_width_dp: i32, viewport_height_dp: i32) -> (f32, f
     (width, height)
 }
 
+/// Shared `prompt_version` clamp + cache-key derivation, used by the singular
+/// export and every batch export so both paths cannot drift apart.
+fn cache_key_for(page_hash: &str, target_lang: &str, model_id: &str, prompt_version: i32) -> String {
+    crate::hash::translation_cache_key(page_hash, target_lang, model_id, prompt_version.max(0) as u32)
+}
+
+/// How many jobs one batch hand-out may carry. Bounded so a caller cannot ask
+/// the queue for an unbounded `Vec` allocation.
+fn clamp_batch_limit(limit: i32) -> usize {
+    limit.clamp(0, 64) as usize
+}
+
 // ---------------------------------------------------------------------------
 // Exported API
 // ---------------------------------------------------------------------------
@@ -247,12 +344,7 @@ pub fn translation_cache_key(
     model_id: String,
     prompt_version: i32,
 ) -> String {
-    crate::hash::translation_cache_key(
-        &page_hash,
-        &target_lang,
-        &model_id,
-        prompt_version.max(0) as u32,
-    )
+    cache_key_for(&page_hash, &target_lang, &model_id, prompt_version)
 }
 
 /// Decode + downscale + re-encode a page image. Returns an empty buffer when the
@@ -340,6 +432,167 @@ pub fn queue_cancel_chapter(chapter_id: i64) {
 #[uniffi::export]
 pub fn queue_progress(chapter_id: i64) -> TranslationProgress {
     TranslationProgress::from(TranslationQueue::global().progress(chapter_id))
+}
+
+// ---------------------------------------------------------------------------
+// Batch exports (wave BATCH)
+//
+// Every function below has the same per-item semantics as its singular
+// counterpart: a list is processed inside one boundary crossing and the results
+// come back in request order, so `batch([a, b]) == [per_item(a), per_item(b)]`.
+// The property tests at the bottom of this module assert exactly that.
+// ---------------------------------------------------------------------------
+
+/// BLAKE3 hex digests for a whole page list in one crossing.
+#[uniffi::export]
+pub fn page_hashes_batch(pages: Vec<Vec<u8>>) -> Vec<String> {
+    pages.iter().map(|page| crate::hash::hash_page_bytes(page)).collect()
+}
+
+/// Cache keys for a whole list of (hash, lang, model, version) tuples.
+#[uniffi::export]
+pub fn cache_keys_batch(requests: Vec<CacheKeyRequest>) -> Vec<String> {
+    requests
+        .iter()
+        .map(|request| {
+            cache_key_for(
+                &request.page_hash,
+                &request.target_lang,
+                &request.model_id,
+                request.prompt_version,
+            )
+        })
+        .collect()
+}
+
+/// Page hash **and** cache key for a whole page list — the production hot path
+/// of `ChapterTranslationManager.processPageJob`, which previously crossed the
+/// boundary twice per page (`page_bytes_hash` + `translation_cache_key`).
+#[uniffi::export]
+pub fn prepare_page_keys_batch(requests: Vec<PageKeyRequest>) -> Vec<PageKeyResult> {
+    requests
+        .into_iter()
+        .map(|request| {
+            let page_hash = crate::hash::hash_page_bytes(&request.bytes);
+            let cache_key = cache_key_for(
+                &page_hash,
+                &request.target_lang,
+                &request.model_id,
+                request.prompt_version,
+            );
+            PageKeyResult {
+                page_index: request.page_index,
+                page_hash,
+                cache_key,
+            }
+        })
+        .collect()
+}
+
+/// Bubble detection for a whole list of page images.
+#[uniffi::export]
+pub fn detect_bubbles_batch(requests: Vec<PageDetectRequest>) -> Vec<PageDetectResult> {
+    requests
+        .into_iter()
+        .map(|request| {
+            let rects = crate::image_ops::detect_bubble_candidates(
+                &request.bytes,
+                clamp_max_regions(request.max_regions),
+                request.rtl_reading_order,
+            )
+            .unwrap_or_default();
+            PageDetectResult {
+                page_index: request.page_index,
+                rects: rects.into_iter().map(RectF::from).collect(),
+            }
+        })
+        .collect()
+}
+
+/// Text layout for a whole list of pages, each with its own viewport.
+#[uniffi::export]
+pub fn layout_bubbles_batch(requests: Vec<PageLayoutRequest>) -> Vec<PageLayoutResult> {
+    requests
+        .into_iter()
+        .map(|request| {
+            let inputs: Vec<LayoutInputBubble> =
+                request.bubbles.into_iter().map(LayoutInputBubble::from).collect();
+            let (width, height) =
+                clamp_viewport_dp(request.viewport_width_dp, request.viewport_height_dp);
+            let bubbles = crate::layout::compute_bubble_layouts(&inputs, width, height)
+                .into_iter()
+                .map(BubbleLayout::from)
+                .collect();
+            PageLayoutResult {
+                page_index: request.page_index,
+                bubbles,
+            }
+        })
+        .collect()
+}
+
+/// Pops up to `limit` jobs in the same order as repeated [`queue_next_job`] calls.
+#[uniffi::export]
+pub fn queue_next_jobs(limit: i32) -> Vec<TranslationJobSpec> {
+    let queue = TranslationQueue::global();
+    (0..clamp_batch_limit(limit))
+        .filter_map(|_| queue.next_job())
+        .map(TranslationJobSpec::from)
+        .collect()
+}
+
+/// Reports a whole batch of finished jobs, returning one progress snapshot per
+/// distinct chapter in the batch (first-appearance order). Stale/untracked
+/// completions are ignored by the queue exactly like in [`queue_mark_done`].
+#[uniffi::export]
+pub fn queue_mark_done_batch(entries: Vec<JobOutcome>) -> Vec<TranslationProgress> {
+    let queue = TranslationQueue::global();
+    let mut touched: Vec<i64> = Vec::new();
+    for entry in &entries {
+        queue.mark_done(entry.chapter_id, &entry.job_id, entry.success);
+        if !touched.contains(&entry.chapter_id) {
+            touched.push(entry.chapter_id);
+        }
+    }
+    touched
+        .into_iter()
+        .map(|chapter_id| TranslationProgress::from(queue.progress(chapter_id)))
+        .collect()
+}
+
+/// Progress snapshots for a whole list of chapters, in request order.
+#[uniffi::export]
+pub fn queue_progress_batch(chapter_ids: Vec<i64>) -> Vec<TranslationProgress> {
+    let queue = TranslationQueue::global();
+    chapter_ids
+        .into_iter()
+        .map(|chapter_id| TranslationProgress::from(queue.progress(chapter_id)))
+        .collect()
+}
+
+/// One worker round in a single crossing: report the jobs that just finished,
+/// hand out the next `next_limit` jobs, and snapshot the progress of
+/// `progress_chapters` afterwards.
+///
+/// The queue mutations happen in the same order as the call sequence it
+/// replaces (`queue_mark_done_batch` -> `queue_next_jobs` -> `queue_progress_batch`),
+/// so `queue_tick(1, ..)` is observationally identical to the old
+/// `next_job` -> process -> `mark_done` -> `progress` loop while costing one
+/// crossing instead of three.
+#[uniffi::export]
+pub fn queue_tick(
+    next_limit: i32,
+    done: Vec<JobOutcome>,
+    progress_chapters: Vec<i64>,
+) -> QueueBatchTick {
+    // 1) report the previous round's results (same mutation order as the
+    //    per-item `queue_mark_done`),
+    // 2) hand out the next jobs in one call,
+    // 3) snapshot the progress the caller wants to display.
+    queue_mark_done_batch(done);
+    let jobs = queue_next_jobs(next_limit);
+    let progress = queue_progress_batch(progress_chapters);
+    QueueBatchTick { jobs, progress }
 }
 
 #[cfg(test)]
@@ -508,6 +761,7 @@ mod tests {
         fn queue_cycle_preserves_job_and_counts(chapter in 1i64..i64::MAX, page in 0..1024i32,
             success in proptest::bool::ANY, key in ".{1,20}") {
             use proptest::prop_assert_eq;
+            let _guard = queue_test_guard();
             let mut job = TranslationJobSpec { job_id: chapter.to_string(), chapter_id: chapter,
                 page_index: page, cache_key: key, priority: 0 };
             let added = queue_enqueue_chapter(chapter, vec![job.clone(), job.clone()]);
@@ -573,6 +827,520 @@ mod tests {
             TranslationProgress::from(legacy_queue.progress(9001)),
             TranslationProgress::from(typed_queue.progress(9001)),
         );
+    }
+
+    // -----------------------------------------------------------------------
+    // Wave BATCH: `batch(list) == [per_item(item) for item in list]`
+    // -----------------------------------------------------------------------
+
+    /// Serializes the tests that drain the process-wide queue. `next_job()` pops
+    /// the globally best job, so two queue tests running in parallel would steal
+    /// each other's hand-outs.
+    static QUEUE_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    fn queue_test_guard() -> std::sync::MutexGuard<'static, ()> {
+        QUEUE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn spec(chapter_id: i64, job_id: &str, page_index: i32, priority: i32) -> TranslationJobSpec {
+        TranslationJobSpec {
+            job_id: job_id.to_string(),
+            chapter_id,
+            page_index,
+            cache_key: format!("key-{page_index}"),
+            priority,
+        }
+    }
+
+    fn done(chapter_id: i64, job_id: &str, success: bool) -> JobOutcome {
+        JobOutcome {
+            chapter_id,
+            job_id: job_id.to_string(),
+            success,
+        }
+    }
+
+    fn page_indices(jobs: &[TranslationJobSpec]) -> Vec<i32> {
+        jobs.iter().map(|job| job.page_index).collect()
+    }
+
+    /// Synthetic page with one bright text bubble, encoded as PNG.
+    fn bubble_page_png() -> Vec<u8> {
+        use image::{DynamicImage, ImageBuffer, ImageFormat, Luma};
+        let mut img = ImageBuffer::from_pixel(300, 400, Luma([24u8]));
+        for y in 40..160 {
+            for x in 40..200 {
+                img.put_pixel(x, y, Luma([245u8]));
+            }
+        }
+        for y in 60..140 {
+            for x in [70u32, 75, 100, 105, 130, 135] {
+                if (y % 12) < 9 {
+                    img.put_pixel(x, y, Luma([15u8]));
+                    img.put_pixel(x + 1, y, Luma([15u8]));
+                }
+            }
+        }
+        let mut out = std::io::Cursor::new(Vec::new());
+        DynamicImage::ImageLuma8(img)
+            .write_to(&mut out, ImageFormat::Png)
+            .expect("encode synthetic page");
+        out.into_inner()
+    }
+
+    #[test]
+    fn empty_batches_stay_empty_and_the_job_limit_is_clamped() {
+        assert!(page_hashes_batch(Vec::new()).is_empty());
+        assert!(cache_keys_batch(Vec::new()).is_empty());
+        assert!(prepare_page_keys_batch(Vec::new()).is_empty());
+        assert!(layout_bubbles_batch(Vec::new()).is_empty());
+        assert!(detect_bubbles_batch(Vec::new()).is_empty());
+        assert_eq!(clamp_batch_limit(i32::MIN), 0);
+        assert_eq!(clamp_batch_limit(0), 0);
+        assert_eq!(clamp_batch_limit(-3), 0);
+        assert_eq!(clamp_batch_limit(7), 7);
+        assert_eq!(clamp_batch_limit(10_000), 64);
+
+        let _guard = queue_test_guard();
+        assert!(queue_next_jobs(0).is_empty());
+        assert!(queue_next_jobs(-9).is_empty());
+        assert!(queue_progress_batch(Vec::new()).is_empty());
+        assert!(queue_mark_done_batch(Vec::new()).is_empty());
+        let idle = queue_tick(2, Vec::new(), Vec::new());
+        assert!(idle.jobs.is_empty());
+        assert!(idle.progress.is_empty());
+    }
+
+    #[test]
+    fn prepare_page_keys_batch_matches_per_item_results() {
+        let pages: Vec<Vec<u8>> = vec![b"first page".to_vec(), Vec::new(), vec![0xABu8; 4096]];
+        let requests: Vec<PageKeyRequest> = pages
+            .iter()
+            .enumerate()
+            .map(|(i, bytes)| PageKeyRequest {
+                page_index: i as i32,
+                bytes: bytes.clone(),
+                target_lang: "ID".to_string(),
+                model_id: "gemini".to_string(),
+                prompt_version: i as i32 - 1,
+            })
+            .collect();
+
+        let batched = prepare_page_keys_batch(requests.clone());
+        assert_eq!(batched.len(), requests.len());
+        for (request, row) in requests.iter().zip(batched.iter()) {
+            assert_eq!(row.page_index, request.page_index, "request order must survive");
+            assert_eq!(row.page_hash, page_bytes_hash(request.bytes.clone()));
+            assert_eq!(row.page_hash, crate::hash::hash_page_bytes(&request.bytes));
+            assert_eq!(
+                row.cache_key,
+                translation_cache_key(
+                    row.page_hash.clone(),
+                    request.target_lang.clone(),
+                    request.model_id.clone(),
+                    request.prompt_version,
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn hashes_and_cache_keys_batch_match_per_item_results() {
+        let pages: Vec<Vec<u8>> = vec![vec![0u8; 7], b"second".to_vec(), vec![0x7Fu8; 512]];
+        assert_eq!(
+            page_hashes_batch(pages.clone()),
+            pages
+                .iter()
+                .map(|page| page_bytes_hash(page.clone()))
+                .collect::<Vec<_>>()
+        );
+
+        let requests: Vec<CacheKeyRequest> = pages
+            .iter()
+            .enumerate()
+            .map(|(i, _)| CacheKeyRequest {
+                page_hash: crate::hash::hash_page_bytes(&pages[i]),
+                target_lang: "JA".to_string(),
+                model_id: String::new(),
+                prompt_version: -1,
+            })
+            .collect();
+        assert_eq!(
+            cache_keys_batch(requests.clone()),
+            requests
+                .iter()
+                .map(|request| translation_cache_key(
+                    request.page_hash.clone(),
+                    request.target_lang.clone(),
+                    request.model_id.clone(),
+                    request.prompt_version,
+                ))
+                .collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn layout_bubbles_batch_matches_per_item_results_and_keeps_order() {
+        let bubble = |id: &str, left: f32| BubbleInput {
+            id: id.to_string(),
+            rect: RectF {
+                left,
+                top: 0.05,
+                right: left + 0.35,
+                bottom: 0.30,
+            },
+            text: format!("{id} bubble text with wrapping pressure"),
+            font_scale: 1.0,
+        };
+        let requests = vec![
+            PageLayoutRequest {
+                page_index: 4,
+                bubbles: vec![bubble("a", 0.05)],
+                viewport_width_dp: 0,
+                viewport_height_dp: -100,
+            },
+            PageLayoutRequest {
+                page_index: 9,
+                bubbles: Vec::new(),
+                viewport_width_dp: 720,
+                viewport_height_dp: 1280,
+            },
+            PageLayoutRequest {
+                page_index: -1,
+                bubbles: vec![bubble("c", 0.1), bubble("d", 0.15)],
+                viewport_width_dp: 10_000,
+                viewport_height_dp: 10_000,
+            },
+        ];
+
+        let batched = layout_bubbles_batch(requests.clone());
+        assert_eq!(batched.len(), requests.len());
+        for (request, row) in requests.iter().zip(batched.iter()) {
+            assert_eq!(row.page_index, request.page_index);
+            assert_eq!(
+                row.bubbles,
+                layout_bubbles(
+                    request.bubbles.clone(),
+                    request.viewport_width_dp,
+                    request.viewport_height_dp,
+                )
+            );
+        }
+    }
+
+    #[test]
+    fn detect_bubbles_batch_matches_per_item_results() {
+        let png = bubble_page_png();
+        assert!(
+            !detect_bubble_candidates(png.clone(), 16, true).is_empty(),
+            "synthetic page must yield at least one candidate, otherwise the equality below is vacuous"
+        );
+
+        let requests = vec![
+            PageDetectRequest {
+                page_index: 0,
+                bytes: png.clone(),
+                max_regions: 16,
+                rtl_reading_order: true,
+            },
+            PageDetectRequest {
+                page_index: 1,
+                bytes: vec![0, 1, 2, 3],
+                max_regions: 24,
+                rtl_reading_order: false,
+            },
+            PageDetectRequest {
+                page_index: 2,
+                bytes: png.clone(),
+                max_regions: 500,
+                rtl_reading_order: false,
+            },
+        ];
+
+        let batched = detect_bubbles_batch(requests.clone());
+        assert_eq!(batched.len(), requests.len());
+        for (request, row) in requests.iter().zip(batched.iter()) {
+            assert_eq!(row.page_index, request.page_index);
+            assert_eq!(
+                row.rects,
+                detect_bubble_candidates(request.bytes.clone(), request.max_regions, request.rtl_reading_order)
+            );
+        }
+        assert!(!batched[0].rects.is_empty());
+        assert!(batched[1].rects.is_empty(), "garbage input stays an empty list");
+    }
+
+    #[test]
+    fn queue_next_jobs_batch_pops_exactly_like_repeated_single_pops() {
+        let _guard = queue_test_guard();
+        let batched_chapter = 910_001;
+        let single_chapter = 910_002;
+        let jobs = |chapter_id: i64, priority: i32| {
+            vec![
+                spec(chapter_id, &format!("{chapter_id}-p0"), 0, priority),
+                spec(chapter_id, &format!("{chapter_id}-p1"), 1, priority),
+                spec(chapter_id, &format!("{chapter_id}-p2"), 2, priority),
+            ]
+        };
+        // The twin chapter is strictly lower priority, so the two hand-out
+        // sequences can be compared on the one global queue.
+        assert_eq!(queue_enqueue_chapter(batched_chapter, jobs(batched_chapter, 100)), 3);
+        assert_eq!(queue_enqueue_chapter(single_chapter, jobs(single_chapter, 10)), 3);
+
+        let batched = queue_next_jobs(3);
+        let singles: Vec<TranslationJobSpec> = (0..3).filter_map(|_| queue_next_job()).collect();
+        assert_eq!(page_indices(&batched), vec![0, 1, 2]);
+        assert_eq!(page_indices(&singles), vec![0, 1, 2]);
+        assert_eq!(page_indices(&batched), page_indices(&singles));
+        assert!(batched.iter().all(|job| job.chapter_id == batched_chapter));
+        assert!(singles.iter().all(|job| job.chapter_id == single_chapter));
+
+        // Draining more than the queue holds returns only what existed.
+        assert!(queue_next_jobs(8).is_empty());
+        for job in batched.iter().chain(singles.iter()) {
+            queue_mark_done(job.chapter_id, job.job_id.clone(), true);
+        }
+        queue_cancel_chapter(batched_chapter);
+        queue_cancel_chapter(single_chapter);
+    }
+
+    #[test]
+    fn queue_mark_done_batch_matches_per_item_results_and_reports_each_chapter() {
+        let _guard = queue_test_guard();
+        let first = 920_001;
+        let second = 920_002;
+        for chapter_id in [first, second] {
+            assert_eq!(
+                queue_enqueue_chapter(
+                    chapter_id,
+                    vec![
+                        spec(chapter_id, &format!("{chapter_id}-a"), 0, 100),
+                        spec(chapter_id, &format!("{chapter_id}-b"), 1, 90),
+                        spec(chapter_id, &format!("{chapter_id}-c"), 2, 80),
+                        spec(chapter_id, &format!("{chapter_id}-d"), 3, 70),
+                    ],
+                ),
+                4
+            );
+            while queue_progress(chapter_id).in_flight < 4 {
+                assert!(queue_next_job().is_some());
+            }
+        }
+
+        let entries = vec![
+            done(first, &format!("{first}-a"), true),
+            done(first, &format!("{first}-b"), false),
+            // Duplicate chapter: must not produce a second snapshot row.
+            done(first, &format!("{first}-c"), true),
+            // Stale completion: ignored by the queue, snapshot still returned.
+            done(first, "not-in-flight", true),
+            done(second, &format!("{second}-a"), false),
+        ];
+        let snapshots = queue_mark_done_batch(entries.clone());
+        assert_eq!(snapshots.iter().map(|s| s.chapter_id).collect::<Vec<_>>(), vec![first, second]);
+
+        let expected: Vec<TranslationProgress> = entries
+            .iter()
+            .fold(Vec::<i64>::new(), |mut touched, entry| {
+                if !touched.contains(&entry.chapter_id) {
+                    touched.push(entry.chapter_id);
+                }
+                touched
+            })
+            .into_iter()
+            .map(queue_progress)
+            .collect();
+        assert_eq!(snapshots, expected);
+        // Every row is the live snapshot of its own chapter, in first-appearance
+        // order (`first` twice in `entries`, so exactly two rows).
+        for snapshot in snapshots.iter() {
+            assert_eq!(queue_progress(snapshot.chapter_id), *snapshot);
+        }
+        assert_eq!(queue_progress_batch(vec![first, second]), snapshots);
+        let first_progress = queue_progress(first);
+        assert_eq!(
+            (first_progress.total, first_progress.completed, first_progress.failed, first_progress.pending, first_progress.in_flight),
+            (4, 2, 1, 0, 1)
+        );
+        assert_eq!(
+            queue_progress_batch(vec![first, second]),
+            vec![first_progress, queue_progress(second)]
+        );
+
+        queue_cancel_chapter(first);
+        queue_cancel_chapter(second);
+    }
+
+    /// The worker loop in `ChapterTranslationManager` replaces
+    /// `next_job` -> process -> `mark_done` -> `progress` with one `queue_tick`,
+    /// so the mutation order (mark the finished round, *then* hand out the next
+    /// jobs, *then* snapshot) has to be observable identically.
+    #[test]
+    fn queue_tick_applies_done_before_handout_and_snapshots_after() {
+        let _guard = queue_test_guard();
+        let chapter_id = 930_001;
+        let jobs = (0..4)
+            .map(|page| spec(chapter_id, &format!("{chapter_id}-p{page}"), page, 100))
+            .collect::<Vec<_>>();
+        assert_eq!(queue_enqueue_chapter(chapter_id, jobs), 4);
+
+        let first_round = queue_tick(2, Vec::new(), vec![chapter_id]);
+        assert_eq!(page_indices(&first_round.jobs), vec![0, 1]);
+        assert_eq!(
+            (first_round.progress[0].completed, first_round.progress[0].pending, first_round.progress[0].in_flight),
+            (0, 2, 2)
+        );
+
+        let second_round = queue_tick(
+            2,
+            vec![
+                done(chapter_id, &format!("{chapter_id}-p0"), true),
+                done(chapter_id, &format!("{chapter_id}-p1"), false),
+            ],
+            vec![chapter_id],
+        );
+        assert_eq!(page_indices(&second_round.jobs), vec![2, 3]);
+        let snapshot = second_round.progress[0].clone();
+        assert_eq!(
+            (snapshot.total, snapshot.completed, snapshot.failed, snapshot.pending, snapshot.in_flight),
+            (4, 1, 1, 0, 2),
+            "done must be applied before the next hand-out"
+        );
+
+        // A tick can also report progress for chapters it did not touch.
+        let idle_chapter = 930_002;
+        let third_round = queue_tick(
+            1,
+            vec![done(chapter_id, &format!("{chapter_id}-p2"), true)],
+            vec![idle_chapter, chapter_id],
+        );
+        assert!(third_round.jobs.is_empty(), "queue is drained: p3 is still in flight");
+        assert_eq!(
+            third_round.progress.iter().map(|s| s.chapter_id).collect::<Vec<_>>(),
+            vec![idle_chapter, chapter_id]
+        );
+        assert_eq!(third_round.progress[0], queue_progress(idle_chapter));
+        assert_eq!(
+            (third_round.progress[1].completed, third_round.progress[1].in_flight),
+            (2, 1)
+        );
+
+        queue_mark_done(chapter_id, format!("{chapter_id}-p3"), true);
+        queue_cancel_chapter(chapter_id);
+    }
+
+    proptest::proptest! {
+        /// Random page lists: the fused hash+key batch must equal the singular
+        /// exports applied one page at a time.
+        #[test]
+        fn batch_page_keys_equal_per_item_results(
+            pages in proptest::collection::vec(proptest::collection::vec(0u8..=255, 0..96), 0..8),
+            lang in ".{0,12}",
+            model in ".{0,12}",
+            version in i32::MIN..=i32::MAX,
+        ) {
+            use proptest::prop_assert_eq;
+
+            let requests: Vec<PageKeyRequest> = pages.iter().enumerate().map(|(i, bytes)| PageKeyRequest {
+                page_index: i as i32,
+                bytes: bytes.clone(),
+                target_lang: lang.clone(),
+                model_id: model.clone(),
+                prompt_version: version,
+            }).collect();
+            let batched = prepare_page_keys_batch(requests.clone());
+            let per_item: Vec<PageKeyResult> = requests.iter().map(|request| {
+                let page_hash = page_bytes_hash(request.bytes.clone());
+                PageKeyResult {
+                    page_index: request.page_index,
+                    cache_key: translation_cache_key(page_hash.clone(), request.target_lang.clone(),
+                        request.model_id.clone(), request.prompt_version),
+                    page_hash,
+                }
+            }).collect();
+            prop_assert_eq!(batched, per_item);
+
+            prop_assert_eq!(page_hashes_batch(pages.clone()),
+                pages.iter().cloned().map(page_bytes_hash).collect::<Vec<_>>());
+        }
+
+        /// Random bubble lists + viewports: batch layout == per-page layout.
+        #[test]
+        fn batch_layout_equal_per_item_results(
+            texts in proptest::collection::vec(".{0,80}", 1..4),
+            width in i32::MIN..=i32::MAX,
+            height in i32::MIN..=i32::MAX,
+            scale in 0.0f32..3.0,
+        ) {
+            use proptest::prop_assert_eq;
+            let bubbles: Vec<BubbleInput> = texts.iter().enumerate().map(|(i, text)| BubbleInput {
+                id: format!("b{i}"),
+                rect: RectF { left: 0.02, top: 0.03, right: 0.6, bottom: 0.4 },
+                text: text.clone(),
+                font_scale: scale,
+            }).collect();
+            let request = PageLayoutRequest {
+                page_index: 0,
+                bubbles: bubbles.clone(),
+                viewport_width_dp: width,
+                viewport_height_dp: height,
+            };
+            let batched = layout_bubbles_batch(vec![request]);
+            prop_assert_eq!(batched.len(), 1);
+            prop_assert_eq!(batched[0].bubbles.clone(), layout_bubbles(bubbles, width, height));
+        }
+
+        /// Random queue work: batched hand-outs/completions == repeated singles.
+        #[test]
+        fn batch_queue_equal_per_item_results(
+            count in 1usize..6,
+            limit in 0i32..8,
+            success_bits in proptest::collection::vec(proptest::bool::ANY, 6),
+        ) {
+            use proptest::{prop_assert, prop_assert_eq};
+            let _guard = queue_test_guard();
+            let batched_chapter = 940_001;
+            let single_chapter = 940_002;
+            let specs = |chapter_id: i64, priority: i32| (0..count).map(|page|
+                spec(chapter_id, &format!("{chapter_id}-p{page}"), page as i32, priority))
+                .collect::<Vec<_>>();
+            let expected = specs(batched_chapter, 100);
+            prop_assert_eq!(queue_enqueue_chapter(batched_chapter, expected.clone()), count as i32);
+            prop_assert_eq!(queue_enqueue_chapter(single_chapter, specs(single_chapter, 10)), count as i32);
+
+            // Clamp the hand-out to the chapter's own length: `queue_next_jobs`
+            // pops from the global queue, so a larger limit would spill into the
+            // lower-priority twin chapter and the two sides would pop different
+            // jobs (the spill is covered by the dedicated unit test above).
+            let limit = limit.min(count as i32);
+
+            let batched = queue_next_jobs(limit);
+            let singles: Vec<TranslationJobSpec> = (0..limit).filter_map(|_| queue_next_job()).collect();
+            prop_assert_eq!(page_indices(&batched), page_indices(&singles));
+
+            // Both sides report the *same* per-job outcome, so the only variable
+            // left is batched-vs-repeated submission.
+            let outcomes = |jobs: &[TranslationJobSpec]| -> Vec<JobOutcome> {
+                jobs.iter().enumerate().map(|(i, job)|
+                    done(job.chapter_id, &job.job_id, success_bits[i % 6])).collect()
+            };
+            let snapshots = queue_mark_done_batch(outcomes(&batched));
+            prop_assert!(snapshots.len() <= 1);
+            for entry in outcomes(&singles) {
+                queue_mark_done(entry.chapter_id, entry.job_id, entry.success);
+            }
+
+            let batched_progress = queue_progress(batched_chapter);
+            let singles_progress = queue_progress(single_chapter);
+            prop_assert_eq!(
+                (batched_progress.total, batched_progress.completed, batched_progress.failed,
+                    batched_progress.pending, batched_progress.in_flight),
+                (singles_progress.total, singles_progress.completed, singles_progress.failed,
+                    singles_progress.pending, singles_progress.in_flight),
+            );
+            queue_cancel_chapter(batched_chapter);
+            queue_cancel_chapter(single_chapter);
+        }
     }
 }
 
