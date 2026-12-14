@@ -9,6 +9,11 @@ fn cbz_entries(bytes: Vec<u8>) -> Option<Vec<String>> {
 }
 
 #[uniffi::export]
+fn cbz_valid(bytes: Vec<u8>) -> bool {
+    cbz::cbz_valid(&bytes)
+}
+
+#[uniffi::export]
 fn cbz_page(bytes: Vec<u8>, name: String) -> Option<Vec<u8>> {
     cbz::cbz_page(&bytes, &name)
 }

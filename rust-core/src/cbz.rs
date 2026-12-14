@@ -55,6 +55,26 @@ pub fn cbz_page(bytes: &[u8], name: &str) -> Option<Vec<u8>> {
     (page.len() as u64 == size).then_some(page)
 }
 
+/// Stream every indexed payload through the CRC reader, capped at 128 MiB total.
+pub fn cbz_valid(bytes: &[u8]) -> bool {
+    use std::io::{copy, sink, Read};
+    let Some(mut archive) = open(bytes) else {
+        return false;
+    };
+    let mut budget = 128_u64 << 20;
+    for index in 0..archive.len() {
+        let Ok(file) = archive.by_index(index) else {
+            return false;
+        };
+        let size = file.size();
+        if size > budget || copy(&mut file.take(size + 1), &mut sink()).ok() != Some(size) {
+            return false;
+        }
+        budget -= size;
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
@@ -83,6 +103,21 @@ mod tests {
             let bytes = fixture("p.jpg", &body, deflate);
             prop_assert_eq!(super::cbz_page(&bytes, "p.jpg"), Some(body));
             prop_assert!(super::cbz_page(&bytes, "missing").is_none());
+        }
+        #[test]
+        fn validate_all(body in prop::collection::vec(any::<u8>(), 1..128)) {
+            let mut w = ZipWriter::new(Cursor::new(Vec::new()));
+            for name in ["2.jpg", "1.jpg"] {
+                w.start_file(name, SimpleFileOptions::default().compression_method(CompressionMethod::Stored)).unwrap();
+                w.write_all(&body).unwrap();
+            }
+            let mut bytes = w.finish().unwrap().into_inner();
+            prop_assert_eq!(super::cbz_entries(&bytes).unwrap(), ["2.jpg", "1.jpg"]);
+            prop_assert!(super::cbz_valid(&bytes));
+            let offset = super::open(&bytes).unwrap().by_index_raw(1).unwrap().data_start();
+            bytes[offset as usize] ^= 1;
+            prop_assert_eq!(super::cbz_page(&bytes, "2.jpg"), Some(body));
+            prop_assert!(!super::cbz_valid(&bytes));
         }
         #[test]
         fn bad_crc(body in prop::collection::vec(any::<u8>(), 1..128)) {
