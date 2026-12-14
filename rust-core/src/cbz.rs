@@ -1,3 +1,46 @@
+//! In-memory ZIP subset. No filesystem paths or Android handles cross the boundary.
+use std::io::Cursor;
+use zip::ZipArchive;
+
+/// Central-directory order, excluding directories. Payload integrity is checked separately.
+pub fn cbz_entries(bytes: &[u8]) -> Option<Vec<String>> {
+    let mut archive = open(bytes)?;
+    let mut names = Vec::new();
+    for i in 0..archive.len() {
+        let file = archive.by_index_raw(i).ok()?;
+        if !file.is_dir() {
+            names.push(file.name().to_owned());
+        }
+    }
+    Some(names)
+}
+
+fn open(bytes: &[u8]) -> Option<ZipArchive<Cursor<&[u8]>>> {
+    if bytes.len() > 64 << 20 {
+        return None;
+    }
+    let mut archive = ZipArchive::new(Cursor::new(bytes)).ok()?;
+    if archive.len() > 4096 {
+        return None;
+    }
+    for i in 0..archive.len() {
+        let file = archive.by_index_raw(i).ok()?;
+        let name = file.name();
+        let path = name.strip_suffix('/').unwrap_or(name);
+        if name.len() > 1024
+            || name.contains(['\\', ':', '\0'])
+            || path.split('/').any(|s| matches!(s, "" | "." | ".."))
+            || file.is_symlink()
+            || file.encrypted()
+            || file.size() > 32 << 20
+            || file.data_start().checked_add(file.compressed_size())? > bytes.len() as u64
+        {
+            return None;
+        }
+    }
+    Some(archive)
+}
+
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
@@ -6,8 +49,16 @@ mod tests {
 
     pub fn fixture(name: &str, body: &[u8], deflate: bool) -> Vec<u8> {
         let mut w = ZipWriter::new(Cursor::new(Vec::new()));
-        let method = if deflate { CompressionMethod::Deflated } else { CompressionMethod::Stored };
-        w.start_file(name, SimpleFileOptions::default().compression_method(method)).unwrap();
+        let method = if deflate {
+            CompressionMethod::Deflated
+        } else {
+            CompressionMethod::Stored
+        };
+        w.start_file(
+            name,
+            SimpleFileOptions::default().compression_method(method),
+        )
+        .unwrap();
         w.write_all(body).unwrap();
         w.finish().unwrap().into_inner()
     }
