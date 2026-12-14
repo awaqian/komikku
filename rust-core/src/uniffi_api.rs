@@ -478,6 +478,54 @@ mod tests {
 
     proptest::proptest! {
         #[test]
+        fn bridge_matches_core(bytes in proptest::collection::vec(0u8..=255, 0..128),
+            text in ".{0,40}", n in i32::MIN..=i32::MAX, rtl in proptest::bool::ANY) {
+            use proptest::prop_assert_eq;
+            prop_assert_eq!(core_version(), env!("CARGO_PKG_VERSION"));
+            let hash = page_bytes_hash(bytes.clone());
+            prop_assert_eq!(&hash, &crate::hash_page_bytes(&bytes));
+            prop_assert_eq!(translation_cache_key(hash.clone(), "JA".into(), text.clone(), n),
+                crate::translation_cache_key(&hash, "JA", &text, n.max(0) as u32));
+            let w = n.clamp(1, 16384) as u32;
+            prop_assert_eq!(decode_and_resize(bytes.clone(), n, 32, n),
+                crate::decode_and_resize(&bytes, w, 32, n.clamp(40,98) as u8).unwrap_or_default());
+            let limit = n.clamp(0,64) as usize;
+            prop_assert_eq!(clamp_max_regions(n), limit);
+            let expected = crate::detect_bubble_candidates(&bytes, limit, rtl).unwrap_or_default();
+            prop_assert_eq!(detect_bubble_candidates(bytes, n, rtl),
+                expected.into_iter().map(RectF::from).collect::<Vec<_>>());
+            let input = LayoutInputBubble {
+                id: hash, text, font_scale: 1.0,
+                rect: NormalizedRect { left: 0.1, top: 0.2, right: 0.8, bottom: 0.9 },
+            };
+            let expected = crate::compute_bubble_layouts(std::slice::from_ref(&input), n.clamp(240,4096) as f32, 640.0);
+            prop_assert_eq!(layout_bubbles(vec![input.into()], n, 640),
+                expected.into_iter().map(BubbleLayout::from).collect::<Vec<_>>());
+        }
+
+        // Only this property drains the process-wide queue.
+        #[test]
+        fn queue_cycle_preserves_job_and_counts(chapter in 1i64..i64::MAX, page in 0..1024i32,
+            success in proptest::bool::ANY, key in ".{1,20}") {
+            use proptest::prop_assert_eq;
+            let mut job = TranslationJobSpec { job_id: chapter.to_string(), chapter_id: chapter,
+                page_index: page, cache_key: key, priority: 0 };
+            let added = queue_enqueue_chapter(chapter, vec![job.clone(), job.clone()]);
+            queue_reprioritize(chapter, page);
+            let next = queue_next_job();
+            let active = queue_progress(chapter);
+            queue_mark_done(chapter, job.job_id.clone(), success);
+            let done = queue_progress(chapter);
+            queue_cancel_chapter(chapter);
+            job.priority = 10_000;
+            prop_assert_eq!(added, 1);
+            prop_assert_eq!(next, Some(job));
+            prop_assert_eq!((active.total, active.in_flight), (1,1));
+            prop_assert_eq!((done.completed, done.failed, done.pending, done.in_flight),
+                (i32::from(success), i32::from(!success), 0, 0));
+            prop_assert_eq!(queue_progress(chapter).total, 0);
+        }
+        #[test]
         fn clamp_decode_params_always_stays_inside_native_contract(
             width in i32::MIN..=i32::MAX,
             height in i32::MIN..=i32::MAX,
