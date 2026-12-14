@@ -159,10 +159,12 @@ object RustCoreBridge {
     ): ByteArray {
         if (bytes.isEmpty()) return bytes
         if (isNativeLoaded) {
+            // KMK -->
             val res = runCatching {
-                KomikkuRustNative.nativeDecodeResize(bytes, maxWidth, maxHeight, jpegQuality)
+                rustDecodeAndResize(bytes, maxWidth, maxHeight, jpegQuality)
             }.getOrNull()
             if (res != null && res.isNotEmpty()) return res
+            // KMK <--
         }
         return fallbackDecodeResize(bytes, maxWidth, maxHeight, jpegQuality)
     }
