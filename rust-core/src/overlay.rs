@@ -207,8 +207,8 @@ pub fn fit_text(
 ) -> (f32, Vec<String>, bool) {
     let width_px = finite_or(width_px, 0.0).max(0.0);
     let height_px = finite_or(height_px, 0.0).max(0.0);
-    let min_font = finite_or(min_font_sp, MIN_FONT_SP).clamp(0.5,512.0);
-    let base = finite_or(base_font_sp, min_font).clamp(min_font,512.0);
+    let min_font = finite_or(min_font_sp, MIN_FONT_SP).clamp(0.5, 512.0);
+    let base = finite_or(base_font_sp, min_font).clamp(min_font, 512.0);
 
     let mut font = base;
     while font >= min_font {
@@ -314,7 +314,13 @@ pub fn place_overlays(request: &OverlayRequest) -> Vec<PlacedOverlay> {
         let content_w = (width_px - h_pad * 2.0).max(1.0);
         let content_h = (height_px - v_pad * 2.0).max(0.0);
         let base_font = finite_or(bubble.font_size_sp, min_font_sp).max(min_font_sp) * font_scale;
-        let (font_size_sp, _lines, fits) = fit_text(&bubble.text_for_fit(), content_w, content_h, base_font, min_font_sp);
+        let (font_size_sp, _lines, fits) = fit_text(
+            &bubble.text_for_fit(),
+            content_w,
+            content_h,
+            base_font,
+            min_font_sp,
+        );
 
         placed.push(PlacedOverlay {
             id: bubble.id.clone(),
@@ -476,7 +482,9 @@ mod prop_tests {
     }
 
     fn random_request(r: &mut Rng) -> OverlayRequest {
-        let words = ["halo", "dunia", "ini", "sebuah", "kalimat", "panjang", "sekali", "x"];
+        let words = [
+            "halo", "dunia", "ini", "sebuah", "kalimat", "panjang", "sekali", "x",
+        ];
         let n = r.below(6);
         let bubbles = (0..n)
             .map(|i| {
@@ -514,7 +522,9 @@ mod prop_tests {
                 let inset = req.inset_px.min((vw.min(vh) - 1.0).max(0.0) / 2.0);
                 for p in place_overlays(req) {
                     if p.x as f32 + p.width as f32 > vw - inset + 1.0 {
-                        return Err(format!("right edge out of bounds: {p:?} (vw={vw}, inset={inset})"));
+                        return Err(format!(
+                            "right edge out of bounds: {p:?} (vw={vw}, inset={inset})"
+                        ));
                     }
                     if p.y as f32 + p.height as f32 > vh - inset + 1.0 {
                         return Err(format!("bottom edge out of bounds: {p:?} (vh={vh})"));
@@ -549,7 +559,10 @@ mod prop_tests {
                 )
             },
             |&(width, height, base, words)| {
-                let text = (0..words).map(|i| format!("kata{i}")).collect::<Vec<_>>().join(" ");
+                let text = (0..words)
+                    .map(|i| format!("kata{i}"))
+                    .collect::<Vec<_>>()
+                    .join(" ");
                 let (font, lines, fits) = fit_text(&text, width, height, base, MIN_FONT_SP);
                 if font < MIN_FONT_SP - 1e-3 || font > base + 1e-3 {
                     return Err(format!("font {font} outside [{MIN_FONT_SP}, {base}]"));
@@ -625,16 +638,14 @@ mod prop_tests {
             random_request,
             |req| {
                 let font_scale = req.font_scale.clamp(0.5, 3.0);
-                let by_id: std::collections::HashMap<&str, &LaidOutBubble> = req
-                    .bubbles
-                    .iter()
-                    .map(|b| (b.id.as_str(), b))
-                    .collect();
+                let by_id: std::collections::HashMap<&str, &LaidOutBubble> =
+                    req.bubbles.iter().map(|b| (b.id.as_str(), b)).collect();
                 for p in place_overlays(req) {
                     if !(0.0..=1.0).contains(&p.text_scale) {
                         return Err(format!("text_scale out of range: {p:?}"));
                     }
-                    let requested = (by_id[p.id.as_str()].font_size_sp * font_scale).max(req.min_font_sp);
+                    let requested =
+                        (by_id[p.id.as_str()].font_size_sp * font_scale).max(req.min_font_sp);
                     if p.font_size_sp > requested + 1e-3 {
                         return Err(format!(
                             "font {} exceeds requested {requested}: {p:?}",

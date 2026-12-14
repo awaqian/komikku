@@ -141,7 +141,10 @@ mod tests {
     #[test]
     fn empty_and_transparent_inputs_yield_nothing() {
         assert_eq!(dominant_color_argb(&[]), None);
-        assert_eq!(dominant_color_argb(&[0x00FF_0000, 0x10_00FF00, 0x7C_0000FF]), None);
+        assert_eq!(
+            dominant_color_argb(&[0x00FF_0000, 0x10_00FF00, 0x7C_0000FF]),
+            None
+        );
     }
 
     #[test]
@@ -187,7 +190,12 @@ mod prop_tests {
         let n = r.below(300);
         // A small palette so that buckets actually collide, plus a few fully transparent pixels.
         let palette: Vec<u32> = (0..4)
-            .map(|_| 0xFF00_0000 | ((r.below(256) as u32) << 16) | ((r.below(256) as u32) << 8) | r.below(256) as u32)
+            .map(|_| {
+                0xFF00_0000
+                    | ((r.below(256) as u32) << 16)
+                    | ((r.below(256) as u32) << 8)
+                    | r.below(256) as u32
+            })
             .collect();
         (0..n)
             .map(|_| {
@@ -218,7 +226,9 @@ mod prop_tests {
                 }
                 let actual = dominant_color_argb(&shuffled);
                 if expected != actual {
-                    return Err(format!("order changed the colour: {expected:?} vs {actual:?}"));
+                    return Err(format!(
+                        "order changed the colour: {expected:?} vs {actual:?}"
+                    ));
                 }
                 Ok(())
             },
@@ -235,10 +245,13 @@ mod prop_tests {
             |pixels| {
                 let expected = dominant_color_argb(pixels);
                 let mut padded = pixels.clone();
-                padded.extend((0..50).map(|i| ((i % MIN_ALPHA as usize) as u32) << 24 | 0x00AB_CDEF));
+                padded
+                    .extend((0..50).map(|i| ((i % MIN_ALPHA as usize) as u32) << 24 | 0x00AB_CDEF));
                 let actual = dominant_color_argb(&padded);
                 if expected != actual {
-                    return Err(format!("transparent pixels changed the colour: {expected:?} vs {actual:?}"));
+                    return Err(format!(
+                        "transparent pixels changed the colour: {expected:?} vs {actual:?}"
+                    ));
                 }
                 Ok(())
             },
@@ -271,7 +284,9 @@ mod prop_tests {
                         && (((p & 0xFF) as i32) - b).abs() <= BUCKET_HALF_SPAN
                 });
                 if !close {
-                    return Err(format!("colour {dominant:#010x} does not occur in the input"));
+                    return Err(format!(
+                        "colour {dominant:#010x} does not occur in the input"
+                    ));
                 }
                 Ok(())
             },
@@ -292,7 +307,9 @@ mod prop_tests {
             },
             |pixels| {
                 if dominant_color_argb(pixels).is_some() {
-                    return Err(format!("transparent-only input produced a colour: {pixels:?}"));
+                    return Err(format!(
+                        "transparent-only input produced a colour: {pixels:?}"
+                    ));
                 }
                 Ok(())
             },

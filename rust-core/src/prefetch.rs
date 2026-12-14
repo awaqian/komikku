@@ -49,7 +49,11 @@ impl PrefetchPlan {
 
 /// Source x for a crop of width / 2. Odd spreads skip the centre pixel like ImageUtil.
 pub fn reader_half_start(width: u32, rtl: bool, inserted: bool, invert: bool) -> u32 {
-    if rtl ^ inserted ^ invert { width - width / 2 } else { 0 }
+    if rtl ^ inserted ^ invert {
+        width - width / 2
+    } else {
+        0
+    }
 }
 
 /// Build the prefetch plan for a reader sitting on `current_index`.
@@ -57,7 +61,12 @@ pub fn reader_half_start(width: u32, rtl: bool, inserted: bool, invert: bool) ->
 /// `forward` and `backward` are the requested window sizes in each direction; both are clamped to
 /// [`MAX_WINDOW`]. A `page_count` of zero yields an empty plan, as does a `current_index` outside
 /// the chapter (the caller is then looking at something that is not a page of this chapter).
-pub fn plan_prefetch(current_index: u32, page_count: u32, forward: u32, backward: u32) -> PrefetchPlan {
+pub fn plan_prefetch(
+    current_index: u32,
+    page_count: u32,
+    forward: u32,
+    backward: u32,
+) -> PrefetchPlan {
     if page_count == 0 || current_index >= page_count {
         return PrefetchPlan {
             indices: Vec::new(),
@@ -153,7 +162,8 @@ pub fn plan_prefetch_json(raw: &str) -> String {
             forward_len: 0,
         },
     };
-    serde_json::to_string(&plan).unwrap_or_else(|_| "{\"indices\":[],\"forward_len\":0}".to_string())
+    serde_json::to_string(&plan)
+        .unwrap_or_else(|_| "{\"indices\":[],\"forward_len\":0}".to_string())
 }
 
 #[cfg(test)]
@@ -188,7 +198,10 @@ mod tests {
         let ok = plan_prefetch_json(r#"{"current":2,"page_count":6,"forward":2,"backward":1}"#);
         assert_eq!(ok, r#"{"indices":[3,4,1],"forward_len":2}"#);
         assert_eq!(plan_prefetch_json(""), r#"{"indices":[],"forward_len":0}"#);
-        assert_eq!(plan_prefetch_json("{bad"), r#"{"indices":[],"forward_len":0}"#);
+        assert_eq!(
+            plan_prefetch_json("{bad"),
+            r#"{"indices":[],"forward_len":0}"#
+        );
         assert_eq!(
             plan_prefetch_json(r#"{"current":-4,"page_count":6,"forward":2,"backward":1}"#),
             r#"{"indices":[],"forward_len":0}"#
@@ -259,10 +272,14 @@ mod prop_tests {
                     return Err(format!("backward half not descending: {bwd:?}"));
                 }
                 if fwd.iter().any(|&i| i <= current) {
-                    return Err(format!("forward half contains {fwd:?} for current {current}"));
+                    return Err(format!(
+                        "forward half contains {fwd:?} for current {current}"
+                    ));
                 }
                 if bwd.iter().any(|&i| i >= current) {
-                    return Err(format!("backward half contains {bwd:?} for current {current}"));
+                    return Err(format!(
+                        "backward half contains {bwd:?} for current {current}"
+                    ));
                 }
                 Ok(())
             },
@@ -313,7 +330,9 @@ mod prop_tests {
             |&(current, count, forward, backward)| {
                 let plan = plan_prefetch(current, count, forward, backward);
                 for p in 0..count {
-                    let expected = if current >= count { false } else if p > current {
+                    let expected = if current >= count {
+                        false
+                    } else if p > current {
                         p - current <= forward
                     } else if p < current {
                         current - p <= backward

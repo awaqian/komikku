@@ -226,9 +226,15 @@ mod tests {
                 match ra.cmp(&rb) {
                     Ordering::Equal => {
                         if rtl {
-                            b.rect.right.partial_cmp(&a.rect.right).unwrap_or(Ordering::Equal)
+                            b.rect
+                                .right
+                                .partial_cmp(&a.rect.right)
+                                .unwrap_or(Ordering::Equal)
                         } else {
-                            a.rect.left.partial_cmp(&b.rect.left).unwrap_or(Ordering::Equal)
+                            a.rect
+                                .left
+                                .partial_cmp(&b.rect.left)
+                                .unwrap_or(Ordering::Equal)
                         }
                     }
                     other => other,
@@ -380,7 +386,10 @@ mod tests {
     #[test]
     fn sorting_twice_changes_nothing() {
         let bubbles = vec![rect(0.1, 0.1, 0.4, 0.3), rect(0.5, 0.5, 0.8, 0.7)];
-        let blocks = vec![block(0.2, 0.15, 0.3, 0.25, "Halo"), block(0.55, 0.55, 0.7, 0.65, "Dunia")];
+        let blocks = vec![
+            block(0.2, 0.15, 0.3, 0.25, "Halo"),
+            block(0.55, 0.55, 0.7, 0.65, "Dunia"),
+        ];
         for rtl in [true, false] {
             let once = merge_regions(&bubbles, &blocks, rtl);
             let mut twice = once.clone();
@@ -485,13 +494,20 @@ mod prop_tests {
             random_case,
             |(bubbles, blocks, rtl)| {
                 let mut tagged = blocks.clone();
-                for (i, block) in tagged.iter_mut().enumerate() { block.text = format!("id{i}"); }
+                for (i, block) in tagged.iter_mut().enumerate() {
+                    block.text = format!("id{i}");
+                }
                 let regions = merge_regions(bubbles, &tagged, *rtl);
-                let mut ids: Vec<_> = regions.iter().flat_map(|r| r.text.split_whitespace()).collect();
+                let mut ids: Vec<_> = regions
+                    .iter()
+                    .flat_map(|r| r.text.split_whitespace())
+                    .collect();
                 ids.sort_unstable();
                 let mut expected: Vec<_> = tagged.iter().map(|b| b.text.as_str()).collect();
                 expected.sort_unstable();
-                if ids != expected { return Err(format!("lost or duplicated blocks {ids:?}")); }
+                if ids != expected {
+                    return Err(format!("lost or duplicated blocks {ids:?}"));
+                }
                 Ok(())
             },
         );
@@ -510,13 +526,19 @@ mod prop_tests {
                     let idx: usize = region.id["span-".len()..].parse().unwrap();
                     let block = &blocks[idx];
                     if region.text != block.text {
-                        return Err(format!("span {idx} text {:?} != block {:?}", region.text, block.text));
+                        return Err(format!(
+                            "span {idx} text {:?} != block {:?}",
+                            region.text, block.text
+                        ));
                     }
                     if region.rect != block.rect {
                         return Err(format!("span {idx} rect changed"));
                     }
                     if region.text.encode_utf16().count() < MIN_SPAN_TEXT_LENGTH {
-                        return Err(format!("span {idx} shorter than the minimum: {:?}", region.text));
+                        return Err(format!(
+                            "span {idx} shorter than the minimum: {:?}",
+                            region.text
+                        ));
                     }
                 }
                 Ok(())
@@ -546,7 +568,9 @@ mod prop_tests {
                 a.sort();
                 b.sort();
                 if a != b {
-                    return Err(format!("input order changed the region set: {a:?} vs {b:?}"));
+                    return Err(format!(
+                        "input order changed the region set: {a:?} vs {b:?}"
+                    ));
                 }
                 Ok(())
             },
