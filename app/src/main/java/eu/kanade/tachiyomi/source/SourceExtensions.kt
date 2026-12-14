@@ -1,0 +1,129 @@
+package eu.kanade.tachiyomi.source
+
+import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.extension.ExtensionManager
+import eu.kanade.tachiyomi.source.model.FilterList
+import eu.kanade.tachiyomi.source.online.HttpSource
+import exh.log.xLogE
+import exh.source.EH_PACKAGE
+import exh.source.LOCAL_SOURCE_PACKAGE
+import exh.source.isEhBasedSource
+import tachiyomi.domain.source.model.StubSource
+import tachiyomi.presentation.core.icons.FlagEmoji
+import tachiyomi.source.local.isLocal
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+
+fun Source.getNameForMangaInfo(
+    // SY -->
+    mergeSources: List<Source>? = null,
+    // SY <--
+): String {
+    val preferences = Injekt.get<SourcePreferences>()
+    val enabledLanguages = preferences.enabledLanguages.get()
+        .filterNot { it in listOf("all", "other") }
+    val hasOneActiveLanguages = enabledLanguages.size == 1
+    val isInEnabledLanguages = lang in enabledLanguages
+    return when {
+        // SY -->
+        !mergeSources.isNullOrEmpty() -> getMergedSourcesString(
+            mergeSources,
+            enabledLanguages,
+            hasOneActiveLanguages,
+        )
+        // SY <--
+        // KMK -->
+        isLocalOrStub() -> toString()
+        // KMK <--
+        // For edge cases where user disables a source they got manga of in their library.
+        hasOneActiveLanguages && !isInEnabledLanguages ->
+            // KMK -->
+            "$name (${FlagEmoji.getEmojiLangFlag(lang)})"
+        // KMK <--
+        // Hide the language tag when only one language is used.
+        hasOneActiveLanguages && isInEnabledLanguages -> name
+        else ->
+            // KMK -->
+            "$name (${FlagEmoji.getEmojiLangFlag(lang)})"
+        // KMK <--
+    }
+}
+
+// SY -->
+private fun getMergedSourcesString(
+    mergeSources: List<Source>,
+    enabledLangs: List<String>,
+    onlyName: Boolean,
+): String {
+    return if (onlyName) {
+        mergeSources.joinToString { source ->
+            when {
+                // KMK -->
+                source.isLocalOrStub() -> source.toString()
+                // KMK <--
+                source.lang !in enabledLangs ->
+                    // KMK -->
+                    "${source.name} (${FlagEmoji.getEmojiLangFlag(source.lang)})"
+                // KMK <--
+                else ->
+                    source.name
+            }
+        }
+    } else {
+        mergeSources.joinToString { source ->
+            // KMK -->
+            if (source.isLocalOrStub()) {
+                source.toString()
+            } else {
+                "${source.name} (${FlagEmoji.getEmojiLangFlag(source.lang)})"
+            }
+            // KMK <--
+        }
+    }
+}
+// SY <--
+
+fun Source.isLocalOrStub(): Boolean = isLocal() || this is StubSource
+
+// KMK -->
+fun Source.isIncognitoModeEnabled(incognitoExtensions: Set<String>? = null): Boolean {
+    val extensionPackage = when {
+        isLocal() -> LOCAL_SOURCE_PACKAGE
+        isEhBasedSource() -> EH_PACKAGE
+        else -> Injekt.get<ExtensionManager>().getExtensionPackage(id)
+    }
+    return extensionPackage in (incognitoExtensions ?: Injekt.get<SourcePreferences>().incognitoExtensions.get())
+}
+// KMK <--
+
+// KMK -->
+/**
+ * The source's filters, or none when the extension fails to build them, which would otherwise crash browsing the
+ * source. Throwable, not Exception, so an Error (TODO(), a class missing from the app) is caught too.
+ */
+fun Source.getFilterListOrEmpty(): FilterList = try {
+    getFilterList()
+} catch (e: Throwable) {
+    xLogE("Failed to get the filters of $name ($lang, $id)", e)
+    FilterList()
+}
+
+/**
+ * The source's [HttpSource.baseUrl], or null when the extension fails to give it, which would otherwise crash the
+ * screen reading it. Throwable, not Exception, so an Error (TODO(), a class missing from the app) is caught too.
+ */
+fun HttpSource.baseUrlOrNull(): String? = try {
+    baseUrl
+} catch (e: Throwable) {
+    xLogE("Failed to get the URL of $name ($lang, $id)", e)
+    null
+}
+
+/** The source's [HttpSource.getHomeUrl], or null when the extension fails to give it, like [baseUrlOrNull]. */
+fun HttpSource.getHomeUrlOrNull(): String? = try {
+    getHomeUrl()
+} catch (e: Throwable) {
+    xLogE("Failed to get the home page URL of $name ($lang, $id)", e)
+    null
+}
+// KMK <--

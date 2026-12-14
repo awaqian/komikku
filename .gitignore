@@ -1,0 +1,27 @@
+# Build files
+.gradle
+#.vscode
+.kotlin
+build
+rust-core/target/
+
+# IDE files
+*.iml
+.idea/*
+!.idea/icon.png
+/captures
+.history
+
+# Configuration files
+local.properties
+
+# macOS specific files
+.DS_Store
+
+/app/client_secrets.json
+/app/google-services.json
+*.jks
+app/standard/preview/*
+
+# Local dependency-audit scratch space (caches + throwaway tooling)
+.deps-tools/

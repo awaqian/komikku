@@ -1,0 +1,4 @@
+CREATE INDEX IF NOT EXISTS idx_chapters_manga_date_upload ON chapters(manga_id, date_upload);
+CREATE INDEX IF NOT EXISTS idx_chapters_manga_source_order ON chapters(manga_id, source_order);
+CREATE INDEX IF NOT EXISTS idx_mangas_favorite_source ON mangas(favorite, source);
+CREATE INDEX IF NOT EXISTS idx_history_chapter_last_read ON history(chapter_id, last_read);
