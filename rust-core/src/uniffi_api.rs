@@ -102,10 +102,10 @@ pub fn ffi_seal_backup(
     BackupResult::from(crate::backup::seal_backup(&password, &raw, params))
 }
 
-/// Opens a sealed backup, or a legacy plain one when `password` is unused.
+/// Requires an authenticated envelope. Use ffi_decompress_backup for legacy files.
 #[uniffi::export]
 pub fn ffi_open_backup(password: String, blob: Vec<u8>) -> BackupResult {
-    BackupResult::from(crate::backup::open_backup(&password, &blob))
+    BackupResult::from(crate::backup::open_sealed(&password, &blob))
 }
 
 /// 64-bit difference hash of a single-channel image, or null on bad input.
@@ -145,6 +145,41 @@ pub fn ffi_duplicate_groups(hashes: Vec<u64>, max_distance: u32) -> Vec<Vec<u32>
 mod tests {
     use super::*;
 
+    use proptest::prelude::*;
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(64))]
+        #[test]
+        fn bridge_round_trips(raw in prop::collection::vec(any::<u8>(), 0..2048), index in any::<usize>()) {
+            let gzip = ffi_compress_backup(raw.clone()).bytes;
+            prop_assert_eq!(ffi_classify_backup(gzip.clone()), 2);
+            let decoded = ffi_decompress_backup(gzip);
+            prop_assert!(decoded.ok);
+            prop_assert_eq!(&decoded.bytes, &raw);
+            prop_assert!(ffi_verify_backup_digest(decoded.bytes, ffi_backup_digest_hex(raw.clone())));
+            let seal = || ffi_seal_backup("pw".into(), raw.clone(), 8, 1, 1).bytes;
+            let mut blob = seal();
+            prop_assert_ne!(&blob, &seal());
+            prop_assert_eq!(crate::backup::sealed_params(&blob).unwrap().m_cost_kib, 8);
+            prop_assert_eq!(crate::backup::open_backup("pw", &blob).unwrap(), raw.clone());
+            let opened = ffi_open_backup("pw".into(), blob.clone());
+            prop_assert!(opened.ok);
+            prop_assert_eq!(&opened.bytes, &raw);
+            let pos = index % blob.len();
+            blob[pos] ^= 1;
+            prop_assert!(!ffi_open_backup("pw".into(), blob).ok);
+        }
+
+        #[test]
+        fn image_bridge(rgb in prop::collection::vec(any::<u8>(), 216), a in any::<u64>(), b in any::<u64>()) {
+            let plane = ffi_luma_from_rgb(rgb.clone(), 9, 8);
+            prop_assert_eq!(plane.len(), 72);
+            prop_assert_eq!(ffi_dhash_rgb(rgb, 9, 8), ffi_dhash_luma(plane, 9, 8));
+            prop_assert_eq!(ffi_hash_distance(a,b), (a^b).count_ones());
+            prop_assert_eq!(ffi_duplicate_groups(vec![a,b], (a^b).count_ones()), vec![vec![0,1]]);
+        }
+    }
+
     #[test]
     fn invalid_is_distinct_from_descending_gradient() {
         let row = [90, 80, 70, 60, 50, 40, 30, 20, 10];
@@ -154,6 +189,16 @@ mod tests {
         );
         let rgb = row.repeat(8).into_iter().flat_map(|v| [v; 3]).collect();
         assert_ne!(ffi_dhash_rgb(rgb, 9, 8), ffi_dhash_rgb(vec![], 9, 8));
+    }
+
+    #[test]
+    fn password_restore_requires_authentication() {
+        let mut blob = ffi_seal_backup("pw".into(), vec![42], 8, 1, 1).bytes;
+        assert_eq!(ffi_open_backup("pw".into(), blob.clone()).bytes, [42]);
+        blob[0] ^= 1;
+        let rejected = ffi_open_backup("pw".into(), blob);
+        assert!(!rejected.ok && rejected.bytes.is_empty());
+        assert_eq!(rejected.code, BackupError::BadHeader.code());
     }
 
     #[test]
