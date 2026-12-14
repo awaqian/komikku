@@ -33,3 +33,14 @@ proptest! {
         prop_assert_eq!(dominant_pair_argb(&pixels),result);
     }
 }
+proptest! {
+    #[test]
+    fn halves(width in 2u32..=u32::MAX, rtl in any::<bool>(), invert in any::<bool>()) {
+        let first = crate::prefetch::reader_half_start(width,rtl,false,invert);
+        let second = crate::prefetch::reader_half_start(width,rtl,true,invert);
+        prop_assert_eq!(first==0,rtl==invert);
+        prop_assert_eq!(first.min(second),0);
+        prop_assert!(first.min(second)+width/2<=first.max(second));
+        prop_assert_eq!(first.max(second)+width/2,width);
+    }
+}

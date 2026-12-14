@@ -47,6 +47,11 @@ impl PrefetchPlan {
     }
 }
 
+/// Source x for a crop of width / 2. Odd spreads skip the centre pixel like ImageUtil.
+pub fn reader_half_start(width: u32, rtl: bool, inserted: bool, invert: bool) -> u32 {
+    if rtl ^ inserted ^ invert { width - width / 2 } else { 0 }
+}
+
 /// Build the prefetch plan for a reader sitting on `current_index`.
 ///
 /// `forward` and `backward` are the requested window sizes in each direction; both are clamped to
