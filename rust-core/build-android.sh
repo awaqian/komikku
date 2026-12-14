@@ -23,8 +23,10 @@ cargo ndk \
   -t arm64-v8a \
   --platform 26 \
   -o "${OUT_DIR}" \
-  build --release
+  build --release --locked --lib
 
-"${SCRIPT_DIR}/generate-bindings.sh" "${OUT_DIR}/arm64-v8a/libkomikku_rust_core.so"
+# Release strips the symbol table required by bindgen.
+cargo build --locked --lib
+"${SCRIPT_DIR}/generate-bindings.sh"
 
 echo "Built libkomikku_rust_core.so and generated Kotlin UniFFI bindings"

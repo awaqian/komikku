@@ -188,7 +188,7 @@ dependencies {
     implementation(projects.presentationCore)
     implementation(projects.presentationWidget)
     // KMK -->
-    implementation(libs.jna)
+    implementation("net.java.dev.jna:jna:${libs.versions.jna.get()}@aar")
     // KMK <--
 
     // Compose

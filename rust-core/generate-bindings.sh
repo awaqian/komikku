@@ -20,5 +20,4 @@ cargo run \
   --library "${LIBRARY_PATH}" \
   --language kotlin \
   --out-dir "${KOTLIN_OUT_DIR}" \
-  --config "${SCRIPT_DIR}/uniffi.toml" \
   --no-format
