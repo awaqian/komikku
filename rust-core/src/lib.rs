@@ -24,3 +24,7 @@ pub use resample::{resample_luma, resample_rgb};
 
 // Generates the `uniffi_*` FFI scaffolding consumed by `uniffi-bindgen`.
 uniffi::setup_scaffolding!();
+// KMK -->
+pub mod cbz;
+pub mod image_cache;
+// KMK <--

@@ -3,22 +3,45 @@ name = "komikku_rust_core"
 version = "0.2.0"
 edition = "2021"
 license = "Apache-2.0"
-description = "High-speed native Rust core for Komikku: BLAKE3 hashing, image decode/resize, bubble candidate detection, text layout, and translation queue."
+description = "High-speed native Rust core for Komikku: BLAKE3 hashing, image decode/resize, bubble candidate detection, text layout, archive indexing and cache policy."
 
 [lib]
 name = "komikku_rust_core"
 crate-type = ["cdylib", "rlib"]
 
+# Build the archive bridge separately from Android's default JNI target.
+[[example]]
+name = "komikku_rust_core"
+path = "examples/komikku_archive.rs"
+crate-type = ["cdylib"]
+required-features = ["uniffi"]
+
+[features]
+default = []
+uniffi = ["dep:uniffi"]
+
 [dependencies]
 blake3 = "1.5"
+zip = { version = "4.6.1", default-features = false, features = ["deflate-flate2"] }
+flate2 = "1.1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 # UniFFI replaces the hand-written JNI shim: `#[uniffi::export]` in
 # `src/uniffi_api.rs` generates both the C ABI scaffolding and the Kotlin
 # bindings that `app/` compiles against.
 uniffi = "0.33"
 jpeg-encoder = "0.7"
+md-5 = "0.10"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+uniffi = { version = "0.33", optional = true, features = ["cli"] }
+
+[dev-dependencies]
+proptest = "1.12"
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["uniffi"]
 
 [dev-dependencies]
 proptest = "1"
