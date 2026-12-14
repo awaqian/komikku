@@ -196,10 +196,10 @@ pub fn aggregate_reading_stats(days: Vec<ReadDay>, today_epoch_day: i64) -> Read
 
     let mut longest_streak_days = 0i64;
     let mut current_streak_days = 0i64;
-    let mut previous = None;
+    let mut previous: Option<i64> = None;
     let mut streak = 0i64;
     for epoch_day in &active {
-        streak = if previous.is_some_and(|day| *epoch_day == day + 1) {
+        streak = if previous.is_some_and(|day| day.checked_add(1) == Some(*epoch_day)) {
             streak.saturating_add(1)
         } else {
             1
@@ -307,6 +307,7 @@ mod tests {
             let total: i64 = rows.iter().map(|(total, _)| total).sum();
             let read: i64 = rows.iter().map(|(_, read)| read).sum();
             let stats = aggregate_library_chapters(rows.into_iter().map(|(total, read)| LibraryChapterCount { total, read }).collect());
+            prop_assert_eq!(stats.unread + stats.read, stats.total);
             prop_assert_eq!(stats.total, total);
             prop_assert_eq!(stats.read, read);
             prop_assert_eq!(stats.unread, total - read);
