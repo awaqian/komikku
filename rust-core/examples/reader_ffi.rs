@@ -31,3 +31,11 @@ proptest::proptest! {
         assert_eq!(reader_half(w,true,false,false)+w/2,w);
     }
 }
+
+#[uniffi::export]
+fn reader_ocr(raw:&str)->String { ocr_post::merge_regions_json(raw) }
+#[cfg(test)]
+proptest::proptest! {
+    #[test]
+    fn empty_ocr(n in 0usize..100) { assert_eq!(reader_ocr(&" ".repeat(n)),"[]"); }
+}
