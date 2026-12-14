@@ -13,5 +13,7 @@ fn main() {
     bench("json Rust exported parser", 100_000, || { black_box(parse_manga_details(black_box(json.to_vec())).unwrap()); });
     bench("json serde-only lower bound", 100_000, || { black_box(serde_json::from_slice::<MangaDetails>(black_box(json)).unwrap()); });
     bench("ComicInfo normalization", 100_000, || { black_box(normalize_comic(Some("Action, Drama".into()), Some("Action".into()), None, Some("Ongoing".into()))); });
+    let repeated = format!("{}<meta property=og:url content='{}'>", "<script></script>".repeat(1000), "&".repeat(8192));
+    bench("HTML repeated", 100, || { black_box(extract_og_url(black_box(repeated.clone())).unwrap()); });
     bench("HTML meta extraction", 100_000, || { black_box(extract_og_url(black_box(html.clone())).unwrap()); });
 }

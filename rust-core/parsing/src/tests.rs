@@ -88,6 +88,14 @@ fn extracts_real_meta_not_script_or_comment() {
     );
 }
 proptest! { #[test] fn arbitrary_html_does_not_panic(html in ".{0,2048}"){prop_assert!(extract_og_url(html).is_ok());} }
+proptest! {
+    #[test]
+    fn raw_text_boundaries(suffix in "[a-z]{1,10}", count in 0..256usize) {
+        let html = format!("<script></script{suffix}><meta property=og:url content=bad></SCRIPT></meta property=og:url content=bad><meta property=og:url content='{}&amp;'>", "&".repeat(count));
+        prop_assert_eq!(extract_og_url(html), Ok(Some("&".repeat(count + 1))));
+    }
+}
+
 #[test]
 fn rejects_large_html() {
     assert_eq!(
