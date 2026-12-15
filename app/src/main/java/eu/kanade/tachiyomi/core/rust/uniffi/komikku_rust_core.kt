@@ -792,6 +792,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_dominant_colors_batch(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_download_plan_mass_batch(
+    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_eviction_counts_batch(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_ffi_backup_digest_batch(
@@ -959,6 +961,8 @@ internal object UniffiLib {
     external fun uniffi_komikku_rust_core_fn_func_detect_bubbles_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_dominant_colors_batch(`pages`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_download_plan_mass_batch(`input`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_eviction_counts_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1259,6 +1263,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_dominant_colors_batch() and 0xFFFF) != 10279) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_download_plan_mass_batch() and 0xFFFF) != 676) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_eviction_counts_batch() and 0xFFFF) != 19558) {
@@ -3126,6 +3133,301 @@ public object FfiConverterTypeDomainScheduleOutput: FfiConverterRustBuffer<Domai
             FfiConverterBoolean.write(value.`inWindow`, buf)
             FfiConverterOptionalLong.write(value.`day`, buf)
             FfiConverterInt.write(value.`interval`, buf)
+    }
+}
+
+
+
+data class DownloadCount (
+    var `id`: kotlin.Long
+    , 
+    var `count`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDownloadCount: FfiConverterRustBuffer<DownloadCount> {
+    override fun read(buf: ByteBuffer): DownloadCount {
+        return DownloadCount(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DownloadCount) = (
+            FfiConverterLong.allocationSize(value.`id`) +
+            FfiConverterLong.allocationSize(value.`count`)
+    )
+
+    override fun write(value: DownloadCount, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`id`, buf)
+            FfiConverterLong.write(value.`count`, buf)
+    }
+}
+
+
+
+data class DownloadMassCandidate (
+    var `chapterId`: kotlin.Long
+    , 
+    var `mangaId`: kotlin.Long
+    , 
+    var `sourceId`: kotlin.Long
+    , 
+    var `sourceOrder`: kotlin.Long
+    , 
+    var `priority`: kotlin.Long
+    , 
+    var `downloaded`: kotlin.Boolean
+    , 
+    var `unmetered`: kotlin.Boolean
+    , 
+    var `estBytes`: kotlin.Long
+    , 
+    var `estPages`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDownloadMassCandidate: FfiConverterRustBuffer<DownloadMassCandidate> {
+    override fun read(buf: ByteBuffer): DownloadMassCandidate {
+        return DownloadMassCandidate(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DownloadMassCandidate) = (
+            FfiConverterLong.allocationSize(value.`chapterId`) +
+            FfiConverterLong.allocationSize(value.`mangaId`) +
+            FfiConverterLong.allocationSize(value.`sourceId`) +
+            FfiConverterLong.allocationSize(value.`sourceOrder`) +
+            FfiConverterLong.allocationSize(value.`priority`) +
+            FfiConverterBoolean.allocationSize(value.`downloaded`) +
+            FfiConverterBoolean.allocationSize(value.`unmetered`) +
+            FfiConverterLong.allocationSize(value.`estBytes`) +
+            FfiConverterLong.allocationSize(value.`estPages`)
+    )
+
+    override fun write(value: DownloadMassCandidate, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`chapterId`, buf)
+            FfiConverterLong.write(value.`mangaId`, buf)
+            FfiConverterLong.write(value.`sourceId`, buf)
+            FfiConverterLong.write(value.`sourceOrder`, buf)
+            FfiConverterLong.write(value.`priority`, buf)
+            FfiConverterBoolean.write(value.`downloaded`, buf)
+            FfiConverterBoolean.write(value.`unmetered`, buf)
+            FfiConverterLong.write(value.`estBytes`, buf)
+            FfiConverterLong.write(value.`estPages`, buf)
+    }
+}
+
+
+
+data class DownloadMassInput (
+    var `candidates`: List<DownloadMassCandidate>
+    , 
+    var `queued`: List<DownloadMassQueued>
+    , 
+    var `warnQueuedThreshold`: kotlin.Long
+    , 
+    var `warnPerSourceThreshold`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDownloadMassInput: FfiConverterRustBuffer<DownloadMassInput> {
+    override fun read(buf: ByteBuffer): DownloadMassInput {
+        return DownloadMassInput(
+            FfiConverterSequenceTypeDownloadMassCandidate.read(buf),
+            FfiConverterSequenceTypeDownloadMassQueued.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DownloadMassInput) = (
+            FfiConverterSequenceTypeDownloadMassCandidate.allocationSize(value.`candidates`) +
+            FfiConverterSequenceTypeDownloadMassQueued.allocationSize(value.`queued`) +
+            FfiConverterLong.allocationSize(value.`warnQueuedThreshold`) +
+            FfiConverterLong.allocationSize(value.`warnPerSourceThreshold`)
+    )
+
+    override fun write(value: DownloadMassInput, buf: ByteBuffer) {
+            FfiConverterSequenceTypeDownloadMassCandidate.write(value.`candidates`, buf)
+            FfiConverterSequenceTypeDownloadMassQueued.write(value.`queued`, buf)
+            FfiConverterLong.write(value.`warnQueuedThreshold`, buf)
+            FfiConverterLong.write(value.`warnPerSourceThreshold`, buf)
+    }
+}
+
+
+
+data class DownloadMassPlan (
+    var `ids`: List<kotlin.Long>
+    , 
+    var `perManga`: List<DownloadCount>
+    , 
+    var `perSource`: List<DownloadCount>
+    , 
+    var `totalEstBytes`: kotlin.Long
+    , 
+    var `totalEstPages`: kotlin.Long
+    , 
+    var `unknownEstimates`: kotlin.Long
+    , 
+    var `dedupDropped`: kotlin.Long
+    , 
+    var `downloadedDropped`: kotlin.Long
+    , 
+    var `queuedDropped`: kotlin.Long
+    , 
+    var `queuedNonUnmetered`: kotlin.Long
+    , 
+    var `maxPerSource`: kotlin.Long
+    , 
+    var `warnQueued`: kotlin.Boolean
+    , 
+    var `warnPerSource`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDownloadMassPlan: FfiConverterRustBuffer<DownloadMassPlan> {
+    override fun read(buf: ByteBuffer): DownloadMassPlan {
+        return DownloadMassPlan(
+            FfiConverterSequenceLong.read(buf),
+            FfiConverterSequenceTypeDownloadCount.read(buf),
+            FfiConverterSequenceTypeDownloadCount.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DownloadMassPlan) = (
+            FfiConverterSequenceLong.allocationSize(value.`ids`) +
+            FfiConverterSequenceTypeDownloadCount.allocationSize(value.`perManga`) +
+            FfiConverterSequenceTypeDownloadCount.allocationSize(value.`perSource`) +
+            FfiConverterLong.allocationSize(value.`totalEstBytes`) +
+            FfiConverterLong.allocationSize(value.`totalEstPages`) +
+            FfiConverterLong.allocationSize(value.`unknownEstimates`) +
+            FfiConverterLong.allocationSize(value.`dedupDropped`) +
+            FfiConverterLong.allocationSize(value.`downloadedDropped`) +
+            FfiConverterLong.allocationSize(value.`queuedDropped`) +
+            FfiConverterLong.allocationSize(value.`queuedNonUnmetered`) +
+            FfiConverterLong.allocationSize(value.`maxPerSource`) +
+            FfiConverterBoolean.allocationSize(value.`warnQueued`) +
+            FfiConverterBoolean.allocationSize(value.`warnPerSource`)
+    )
+
+    override fun write(value: DownloadMassPlan, buf: ByteBuffer) {
+            FfiConverterSequenceLong.write(value.`ids`, buf)
+            FfiConverterSequenceTypeDownloadCount.write(value.`perManga`, buf)
+            FfiConverterSequenceTypeDownloadCount.write(value.`perSource`, buf)
+            FfiConverterLong.write(value.`totalEstBytes`, buf)
+            FfiConverterLong.write(value.`totalEstPages`, buf)
+            FfiConverterLong.write(value.`unknownEstimates`, buf)
+            FfiConverterLong.write(value.`dedupDropped`, buf)
+            FfiConverterLong.write(value.`downloadedDropped`, buf)
+            FfiConverterLong.write(value.`queuedDropped`, buf)
+            FfiConverterLong.write(value.`queuedNonUnmetered`, buf)
+            FfiConverterLong.write(value.`maxPerSource`, buf)
+            FfiConverterBoolean.write(value.`warnQueued`, buf)
+            FfiConverterBoolean.write(value.`warnPerSource`, buf)
+    }
+}
+
+
+
+data class DownloadMassQueued (
+    var `chapterId`: kotlin.Long
+    , 
+    var `sourceId`: kotlin.Long
+    , 
+    var `unmetered`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDownloadMassQueued: FfiConverterRustBuffer<DownloadMassQueued> {
+    override fun read(buf: ByteBuffer): DownloadMassQueued {
+        return DownloadMassQueued(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DownloadMassQueued) = (
+            FfiConverterLong.allocationSize(value.`chapterId`) +
+            FfiConverterLong.allocationSize(value.`sourceId`) +
+            FfiConverterBoolean.allocationSize(value.`unmetered`)
+    )
+
+    override fun write(value: DownloadMassQueued, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`chapterId`, buf)
+            FfiConverterLong.write(value.`sourceId`, buf)
+            FfiConverterBoolean.write(value.`unmetered`, buf)
     }
 }
 
@@ -6000,6 +6302,90 @@ public object FfiConverterSequenceTypeDomainScheduleOutput: FfiConverterRustBuff
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeDownloadCount: FfiConverterRustBuffer<List<DownloadCount>> {
+    override fun read(buf: ByteBuffer): List<DownloadCount> {
+        val len = buf.getInt()
+        return List<DownloadCount>(len) {
+            FfiConverterTypeDownloadCount.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DownloadCount>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDownloadCount.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<DownloadCount>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDownloadCount.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeDownloadMassCandidate: FfiConverterRustBuffer<List<DownloadMassCandidate>> {
+    override fun read(buf: ByteBuffer): List<DownloadMassCandidate> {
+        val len = buf.getInt()
+        return List<DownloadMassCandidate>(len) {
+            FfiConverterTypeDownloadMassCandidate.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DownloadMassCandidate>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDownloadMassCandidate.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<DownloadMassCandidate>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDownloadMassCandidate.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeDownloadMassQueued: FfiConverterRustBuffer<List<DownloadMassQueued>> {
+    override fun read(buf: ByteBuffer): List<DownloadMassQueued> {
+        val len = buf.getInt()
+        return List<DownloadMassQueued>(len) {
+            FfiConverterTypeDownloadMassQueued.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DownloadMassQueued>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDownloadMassQueued.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<DownloadMassQueued>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDownloadMassQueued.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeJobOutcome: FfiConverterRustBuffer<List<JobOutcome>> {
     override fun read(buf: ByteBuffer): List<JobOutcome> {
         val len = buf.getInt()
@@ -7600,6 +7986,21 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
     
         
         FfiConverterSequenceSequenceUInt.lower(`pages`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Mass-download plan for every manga at once: queue order by priority,
+         * global dedup, size/page estimates and warning metrics in one crossing.
+         */ fun `downloadPlanMassBatch`(`input`: DownloadMassInput): DownloadMassPlan {
+            return FfiConverterTypeDownloadMassPlan.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_download_plan_mass_batch(
+    
+        
+        FfiConverterTypeDownloadMassInput.lower(`input`),_status)
 }
     )
     }
