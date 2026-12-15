@@ -36,7 +36,10 @@ fn main() {
     for _ in 0..20 {
         q.reprioritize(chapters / 2, pages / 2);
     }
-    println!("reprioritize x20: {:.2} ms", t.elapsed().as_secs_f64() * 1000.0);
+    println!(
+        "reprioritize x20: {:.2} ms",
+        t.elapsed().as_secs_f64() * 1000.0
+    );
 
     // 3. Drain the whole queue.
     let t = Instant::now();
@@ -45,7 +48,10 @@ fn main() {
         q.mark_done(j.chapter_id, &j.job_id, true);
         drained += 1;
     }
-    println!("drain {drained} jobs: {:.2} ms", t.elapsed().as_secs_f64() * 1000.0);
+    println!(
+        "drain {drained} jobs: {:.2} ms",
+        t.elapsed().as_secs_f64() * 1000.0
+    );
 
     // 4. Progress reads while jobs are in flight.
     let q2 = TranslationQueue::new();

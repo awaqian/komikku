@@ -1,6 +1,8 @@
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
-use image::{DynamicImage, ExtendedColorType, GenericImageView, GrayImage, ImageFormat, ImageReader, Limits};
+use image::{
+    DynamicImage, ExtendedColorType, GenericImageView, GrayImage, ImageFormat, ImageReader, Limits,
+};
 use serde::{Deserialize, Serialize};
 use std::io::Cursor;
 
@@ -563,7 +565,10 @@ mod tests {
 
     #[test]
     fn achromatic_luma_accepts_gray_and_rejects_any_chromatic_pixel() {
-        assert_eq!(achromatic_luma(&[0, 0, 0, 255, 255, 255]), Some(vec![0, 255]));
+        assert_eq!(
+            achromatic_luma(&[0, 0, 0, 255, 255, 255]),
+            Some(vec![0, 255])
+        );
         assert_eq!(achromatic_luma(&[]), Some(vec![]));
         assert_eq!(achromatic_luma(&[1, 2, 3]), None);
         assert_eq!(achromatic_luma(&[9, 9, 9, 9, 9, 8]), None);
@@ -780,8 +785,14 @@ mod tests {
         assert!(detect_bubble_candidates(&png, 0, true).unwrap().is_empty());
         assert_eq!(detect_bubble_candidates(&png, 1, true).unwrap().len(), 1);
 
-        let solid_white = encode_test_png(&ImageBuffer::from_pixel(300, 400, Rgb([255u8, 255u8, 255u8])));
-        assert!(detect_bubble_candidates(&solid_white, 8, true).unwrap().is_empty());
+        let solid_white = encode_test_png(&ImageBuffer::from_pixel(
+            300,
+            400,
+            Rgb([255u8, 255u8, 255u8]),
+        ));
+        assert!(detect_bubble_candidates(&solid_white, 8, true)
+            .unwrap()
+            .is_empty());
     }
 
     #[test]

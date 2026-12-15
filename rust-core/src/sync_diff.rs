@@ -450,7 +450,10 @@ mod tests {
                 if local.len() >= remote.len() && resolved.len() < remote.len() {
                     assert!(!chapters_differ(&resolved, &resolved_twice));
                     let third = merge_chapters(&resolved_twice, remote);
-                    assert_eq!(resolve_merge(&third, &resolved_twice, remote), resolved_twice);
+                    assert_eq!(
+                        resolve_merge(&third, &resolved_twice, remote),
+                        resolved_twice
+                    );
                 } else if resolved != resolved_twice {
                     return Err(format!(
                         "second merge changed the result:\n  once  {resolved:?}\n  twice {resolved_twice:?}"
@@ -573,8 +576,7 @@ mod tests {
                 if !chapters_differ(base, &other) {
                     return Err(format!(
                         "version change {} -> {} was not detected",
-                        map[*first].version,
-                        other[0].version
+                        map[*first].version, other[0].version
                     ));
                 }
                 Ok(())

@@ -67,7 +67,12 @@ mod tests {
     fn cache_key_normalizes_lang_hash_and_whitespace() {
         let p = hash_page_bytes(b"sample");
         let k1 = translation_cache_key(&p, "ID", "gpt-4o-mini", 1);
-        let k2 = translation_cache_key(&format!("  {}  ", p.to_ascii_uppercase()), " id ", " gpt-4o-mini ", 1);
+        let k2 = translation_cache_key(
+            &format!("  {}  ", p.to_ascii_uppercase()),
+            " id ",
+            " gpt-4o-mini ",
+            1,
+        );
         let k3 = translation_cache_key(&p, "en", "gpt-4o-mini", 1);
         let k4 = translation_cache_key(&p, "id", "deepseek-chat", 1);
         let k5 = translation_cache_key(&p, "id", "gpt-4o-mini", 2);

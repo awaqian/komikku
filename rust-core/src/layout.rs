@@ -218,7 +218,14 @@ pub fn compute_bubble_layouts(
 mod tests {
     use super::*;
 
-    fn sample_bubble(id: &str, left: f32, top: f32, right: f32, bottom: f32, text: &str) -> LayoutInputBubble {
+    fn sample_bubble(
+        id: &str,
+        left: f32,
+        top: f32,
+        right: f32,
+        bottom: f32,
+        text: &str,
+    ) -> LayoutInputBubble {
         LayoutInputBubble {
             id: id.into(),
             rect: NormalizedRect {
@@ -269,7 +276,14 @@ mod tests {
     #[test]
     fn deep_overlap_is_cleared_instead_of_nudged_by_six_percent() {
         let input = vec![
-            sample_bubble("b0", 0.352, 0.0, 0.559, 0.797, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
+            sample_bubble(
+                "b0",
+                0.352,
+                0.0,
+                0.559,
+                0.797,
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            ),
             sample_bubble("b1", 0.553, 0.527, 0.868, 0.602, "halo"),
         ];
 

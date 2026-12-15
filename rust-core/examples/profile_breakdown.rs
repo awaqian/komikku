@@ -28,8 +28,18 @@ fn make_synthetic_manga_png(width: u32, height: u32) -> Vec<u8> {
     let mut img = ImageBuffer::from_pixel(width, height, Luma([24u8]));
     let boxes = [
         (width / 2, height / 10, width * 9 / 10, height * 3 / 10),
-        (width / 10, height * 4 / 10, width * 45 / 100, height * 6 / 10),
-        (width * 55 / 100, height * 65 / 100, width * 9 / 10, height * 85 / 100),
+        (
+            width / 10,
+            height * 4 / 10,
+            width * 45 / 100,
+            height * 6 / 10,
+        ),
+        (
+            width * 55 / 100,
+            height * 65 / 100,
+            width * 9 / 10,
+            height * 85 / 100,
+        ),
     ];
     for (x0, y0, x1, y1) in boxes {
         for y in y0..y1 {
@@ -128,17 +138,15 @@ fn main() {
         let r = decoded.to_rgb8();
         std::hint::black_box(r);
     });
-    println!("  to_rgb8() full 1600x2400    : {:>8.3} ms", ms(to_rgb_full));
+    println!(
+        "  to_rgb8() full 1600x2400    : {:>8.3} ms",
+        ms(to_rgb_full)
+    );
 
     let rs = time_it(20, || {
-        let r = komikku_rust_core::resample::resample_rgb(
-            full_rgb.as_raw(),
-            1600,
-            2400,
-            1280,
-            1920,
-        )
-        .expect("resample");
+        let r =
+            komikku_rust_core::resample::resample_rgb(full_rgb.as_raw(), 1600, 2400, 1280, 1920)
+                .expect("resample");
         std::hint::black_box(r);
     });
     println!("  resample_rgb 1600x2400->1280x1920: {:>8.3} ms", ms(rs));
@@ -184,7 +192,10 @@ fn main() {
         let g = dimg.to_luma8();
         std::hint::black_box(g);
     });
-    println!("  to_luma8 full (no resize)   : {:>8.3} ms", ms(d_luma_only));
+    println!(
+        "  to_luma8 full (no resize)   : {:>8.3} ms",
+        ms(d_luma_only)
+    );
 
     let d_luma = dimg.to_luma8();
     let d_new = time_it(20, || {
@@ -247,9 +258,7 @@ fn appended_probe() {
     });
     println!("  jpeg rgb  1280x1920 q82            : {:>8.3} ms", ms(t));
     let t = time_it(5, || {
-        std::hint::black_box(
-            komikku_rust_core::decode_and_resize(&big, 1280, 1920, 82).unwrap(),
-        );
+        std::hint::black_box(komikku_rust_core::decode_and_resize(&big, 1280, 1920, 82).unwrap());
     });
     println!("  decode_and_resize end-to-end       : {:>8.3} ms", ms(t));
     achromatic_page_ab();
@@ -309,7 +318,10 @@ fn achromatic_page_ab() {
         },
         || {},
     );
-    println!("  achromatic detection pass          : {:>8.3} ms", ms(detect));
+    println!(
+        "  achromatic detection pass          : {:>8.3} ms",
+        ms(detect)
+    );
 
     let (after, before) = min_ab(
         15,
@@ -318,7 +330,12 @@ fn achromatic_page_ab() {
             let resized = komikku_rust_core::resample_luma(&luma, w, h, tw, th).unwrap();
             let mut out = Vec::new();
             jpeg_encoder::Encoder::new(&mut out, 82)
-                .encode(&resized, tw as u16, th as u16, jpeg_encoder::ColorType::Luma)
+                .encode(
+                    &resized,
+                    tw as u16,
+                    th as u16,
+                    jpeg_encoder::ColorType::Luma,
+                )
                 .unwrap();
             std::hint::black_box(out);
         },
