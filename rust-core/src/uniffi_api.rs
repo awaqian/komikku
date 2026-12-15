@@ -850,10 +850,7 @@ pub fn cbz_valid_batch(archives: Vec<Vec<u8>>) -> Vec<bool> {
 
 /// Inspect a batch of in-memory CBZ archives (entries + optional CRC) in one FFI call.
 #[uniffi::export]
-pub fn cbz_inspect_batch(
-    archives: Vec<Vec<u8>>,
-    verify_crc: bool,
-) -> Vec<ArchiveInspectOutcome> {
+pub fn cbz_inspect_batch(archives: Vec<Vec<u8>>, verify_crc: bool) -> Vec<ArchiveInspectOutcome> {
     crate::cbz::cbz_inspect_batch(&archives, verify_crc)
         .into_iter()
         .map(|o| ArchiveInspectOutcome {
@@ -922,6 +919,32 @@ pub fn plan_cache_eviction(
         evicted_bytes: plan.evicted_bytes,
         remaining_bytes: plan.remaining_bytes,
     }
+}
+
+/// Stream `names[i]` of the zip mapped at `address` to the file `dests[i]` in one FFI call and
+/// return how many leading pairs were written and CRC-checked (the caller copies the rest).
+///
+/// `address`/`len` must describe a readable mapping (for example `Os.mmap` of the archive, as
+/// `ArchiveReader` already hands libarchive) that stays mapped until this call returns. Nothing
+/// crosses the bridge but names and paths, so the archive bytes are never marshalled.
+#[uniffi::export]
+pub fn cbz_extract_mapped_to_files(
+    address: u64,
+    len: u64,
+    names: Vec<String>,
+    dests: Vec<String>,
+) -> u32 {
+    let Ok(len) = usize::try_from(len) else {
+        return 0;
+    };
+    // `open` rejects anything above 64 MiB, so a larger region is never read.
+    if address == 0 || len == 0 || len > 64 << 20 {
+        return 0;
+    }
+    // SAFETY: the caller guarantees `address..address + len` is a live readable mapping for
+    // the duration of this call; it is non-null and below `isize::MAX` per the checks above.
+    let bytes = unsafe { std::slice::from_raw_parts(address as usize as *const u8, len) };
+    u32::try_from(crate::cbz::cbz_extract_to_files(bytes, &names, &dests)).unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -1031,6 +1054,42 @@ mod archive_batch_tests {
                 prop_assert_eq!(&all[i].bytes, body);
             }
         }
+    }
+
+    #[test]
+    fn ffi_extract_mapped_matches_slice_version() {
+        let bytes = make_zip(&[("a.jpg", b"one", false), ("b/c.jpg", &[7u8; 300], true)]);
+        let dir = std::env::temp_dir().join(format!("komikku-ffi-cbz-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let names = vec![
+            "a.jpg".to_owned(),
+            "b/c.jpg".to_owned(),
+            "missing".to_owned(),
+        ];
+        let dests: Vec<String> = (0..3)
+            .map(|i| dir.join(i.to_string()).to_string_lossy().into_owned())
+            .collect();
+        let mapped = cbz_extract_mapped_to_files(
+            bytes.as_ptr() as u64,
+            bytes.len() as u64,
+            names.clone(),
+            dests.clone(),
+        );
+        assert_eq!(mapped, 2);
+        assert_eq!(
+            mapped as usize,
+            crate::cbz::cbz_extract_to_files(&bytes, &names, &dests)
+        );
+        assert_eq!(std::fs::read(&dests[1]).unwrap(), vec![7u8; 300]);
+        assert_eq!(
+            cbz_extract_mapped_to_files(0, bytes.len() as u64, names.clone(), dests.clone()),
+            0
+        );
+        assert_eq!(
+            cbz_extract_mapped_to_files(bytes.as_ptr() as u64, 0, names, dests),
+            0
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
 // KMK <--

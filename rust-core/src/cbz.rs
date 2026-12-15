@@ -164,6 +164,67 @@ pub fn cbz_extract_all(bytes: &[u8]) -> Option<Vec<CbzPageEntry>> {
     Some(pages)
 }
 
+/// Count the central directory file headers starting at `start`.
+fn central_directory_records(bytes: &[u8], start: u64) -> Option<usize> {
+    const SIGNATURE: [u8; 4] = [0x50, 0x4b, 0x01, 0x02];
+    let mut pos = usize::try_from(start).ok()?;
+    let mut count = 0usize;
+    while bytes.get(pos..pos.checked_add(4)?) == Some(&SIGNATURE[..]) {
+        let header = bytes.get(pos..pos.checked_add(46)?)?;
+        let field = |at: usize| usize::from(u16::from_le_bytes([header[at], header[at + 1]]));
+        pos = pos.checked_add(46 + field(28) + field(30) + field(32))?;
+        count += 1;
+    }
+    Some(count)
+}
+
+/// Open the archive once and stream `names[i]` to the file at `dests[i]`, in order.
+///
+/// Returns how many leading pairs were written and verified. Processing stops at the first
+/// entry that is missing, a directory, fails its CRC, is not exactly its declared size, would
+/// exceed the 128 MiB total budget, or cannot be written; a destination that failed may hold a
+/// partial file, so the caller rewrites every pair from the returned index onward itself.
+/// Returns 0 when the archive fails validation, the slices differ in length, or the archive
+/// holds two entries with the same name (`by_name` and a sequential header walk could then
+/// pick different entries).
+pub fn cbz_extract_to_files(bytes: &[u8], names: &[String], dests: &[String]) -> usize {
+    use std::io::{copy, BufWriter, Read, Write};
+    if names.len() != dests.len() {
+        return 0;
+    }
+    let Some(mut archive) = open(bytes) else {
+        return 0;
+    };
+    // The index keeps one entry per name, so fewer indexed entries than central directory
+    // records means a duplicate name.
+    if archive.offset() != 0
+        || central_directory_records(bytes, archive.central_directory_start())
+            != Some(archive.len())
+    {
+        return 0;
+    }
+    let mut budget = MAX_TOTAL_DECOMPRESSED_BYTES;
+    for (written, (name, dest)) in names.iter().zip(dests).enumerate() {
+        let Ok(file) = archive.by_name(name) else {
+            return written;
+        };
+        let size = file.size();
+        if file.is_dir() || size > budget {
+            return written;
+        }
+        let Ok(out) = std::fs::File::create(dest) else {
+            return written;
+        };
+        let mut out = BufWriter::with_capacity(64 << 10, out);
+        let copied = copy(&mut file.take(size + 1), &mut out).ok();
+        if copied != Some(size) || out.flush().is_err() {
+            return written;
+        }
+        budget -= size;
+    }
+    names.len()
+}
+
 /// Stream every indexed payload through the CRC reader, capped at 128 MiB total.
 pub fn cbz_valid(bytes: &[u8]) -> bool {
     use std::io::{copy, sink, Read};
@@ -442,5 +503,88 @@ mod tests {
                 prop_assert_eq!(Some(entry.bytes.clone()), super::cbz_page(&bytes, expected_name));
             }
         }
+
+        #[test]
+        fn extract_to_files_matches_per_item(
+            bodies in prop::collection::vec((prop::collection::vec(any::<u8>(), 0..512), any::<bool>()), 1..10),
+            query_indices in prop::collection::vec(0usize..12, 0..12),
+            corrupt in prop::option::of(0usize..10),
+        ) {
+            let files: Vec<(String, Vec<u8>, bool)> = bodies
+                .into_iter()
+                .enumerate()
+                .map(|(idx, (body, deflate))| (format!("p/{idx:03}.jpg"), body, deflate))
+                .collect();
+            let mut bytes = multi_fixture(&files);
+            // Flip one stored payload byte so its CRC check fails part way through a batch.
+            if let Some(target) = corrupt.filter(|&i| i < files.len() && !files[i].1.is_empty() && !files[i].2) {
+                let start = super::open(&bytes).unwrap().by_index_raw(target).unwrap().data_start();
+                bytes[start as usize] ^= 1;
+            }
+            let dir = scratch_dir();
+            let names: Vec<String> = query_indices.iter().map(|idx| format!("p/{idx:03}.jpg")).collect();
+            let dests: Vec<String> = (0..names.len())
+                .map(|i| dir.join(format!("{i}.out")).to_string_lossy().into_owned())
+                .collect();
+
+            let written = super::cbz_extract_to_files(&bytes, &names, &dests);
+
+            // Per item: the prefix ends at the first entry `cbz_page` cannot return.
+            let per_item: Vec<Option<Vec<u8>>> = names.iter().map(|n| super::cbz_page(&bytes, n)).collect();
+            let expected = per_item.iter().position(Option::is_none).unwrap_or(names.len());
+            prop_assert_eq!(written, expected);
+            for (dest, page) in dests.iter().zip(&per_item).take(written) {
+                prop_assert_eq!(&std::fs::read(dest).unwrap(), page.as_ref().unwrap());
+            }
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    fn scratch_dir() -> std::path::PathBuf {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "komikku-cbz-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn extract_to_files_refuses_duplicates_mismatch_and_garbage() {
+        let files = vec![
+            ("a.jpg".to_owned(), b"first".to_vec(), false),
+            ("b.jpg".to_owned(), b"second".to_vec(), false),
+        ];
+        let good = multi_fixture(&files);
+        let dir = scratch_dir();
+        let names = vec!["a.jpg".to_owned(), "b.jpg".to_owned()];
+        let dests: Vec<String> = ["0", "1"]
+            .iter()
+            .map(|n| dir.join(n).to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(super::cbz_extract_to_files(&good, &names, &dests), 2);
+        assert_eq!(std::fs::read(&dests[1]).unwrap(), b"second");
+
+        // Renaming "b.jpg" to "a.jpg" in both headers leaves two entries with one name.
+        let mut duplicate = good.clone();
+        for i in 0..duplicate.len() - 4 {
+            if &duplicate[i..i + 5] == b"b.jpg" {
+                duplicate[i] = b'a';
+            }
+        }
+        assert!(super::cbz_entries(&duplicate).is_some());
+        assert_eq!(
+            super::cbz_extract_to_files(&duplicate, &names[..1], &dests[..1]),
+            0
+        );
+
+        assert_eq!(super::cbz_extract_to_files(&good, &names, &dests[..1]), 0);
+        assert_eq!(super::cbz_extract_to_files(b"not a zip", &names, &dests), 0);
+        let missing_dir = vec![dir.join("no/such/dir").to_string_lossy().into_owned(); 2];
+        assert_eq!(super::cbz_extract_to_files(&good, &names, &missing_dir), 0);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
