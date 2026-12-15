@@ -2852,3 +2852,19 @@ mod archive_batch_tests {
     }
 }
 // KMK <--
+
+// KMK -->
+/// Settings validation/normalization for a whole screen in one crossing.
+#[uniffi::export]
+pub fn ffi_settings_normalize_batch(
+    inputs: Vec<crate::settings_rules::SettingInput>,
+) -> Vec<crate::settings_rules::SettingOutput> {
+    crate::settings_rules::settings_normalize_batch(&inputs)
+}
+
+/// Normalized chat-completions URL when endpoint settings are complete, else "".
+#[uniffi::export]
+pub fn ffi_endpoint_chat_url(base: String, model: String, key: String) -> String {
+    crate::settings_rules::endpoint_chat_url(&base, &model, &key)
+}
+// KMK <--

@@ -28,6 +28,11 @@ import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupDigestBatch as rustBackupDi
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupPackBatch as rustBackupPackBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupUnpackBatch as rustBackupUnpackBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiDhashLumaBatch as rustDhashLumaBatch
+// KMK -->
+import eu.kanade.tachiyomi.core.rust.uniffi.SettingInput as UniFfiSettingInput
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiEndpointChatUrl as rustEndpointChatUrl
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiSettingsNormalizeBatch as rustSettingsNormalizeBatch
+// KMK <--
 import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubbles as rustLayoutBubbles
 import eu.kanade.tachiyomi.core.rust.uniffi.pageBytesHash as rustPageBytesHash
 import eu.kanade.tachiyomi.core.rust.uniffi.preparePageKeysBatch as rustPreparePageKeysBatch
@@ -884,6 +889,37 @@ object RustCoreBridge {
 
     private val fallbackQueue = FallbackQueue()
     private val HEX_CHARS = "0123456789abcdef".toCharArray()
+
+
+    // KMK -->
+    /** One settings row for [settingsNormalizeBatch]; kinds mirror `settings_rules.rs`. */
+    data class SettingRow(val kind: Int, val intValue: Int = 0, val textValue: String = "")
+
+    data class SettingResult(
+        val intValue: Int,
+        val textValue: String,
+        val secondaryText: String,
+        val error: String,
+    )
+
+    /**
+     * Validates/normalizes a whole settings screen in one native call.
+     * Null when native is unavailable; callers keep the Kotlin rules.
+     */
+    fun settingsNormalizeBatch(rows: List<SettingRow>): List<SettingResult>? {
+        if (!isNativeLoaded || rows.isEmpty()) return null
+        val inputs = rows.map { UniFfiSettingInput(it.kind, it.intValue, it.textValue) }
+        val result = runCatching { rustSettingsNormalizeBatch(inputs) }.getOrNull() ?: return null
+        if (result.size != rows.size) return null
+        return result.map { SettingResult(it.intValue, it.textValue, it.secondaryText, it.error) }
+    }
+
+    /** Normalized chat URL when endpoint settings are complete; null = use Kotlin. */
+    fun endpointChatUrl(base: String, model: String, key: String): String? {
+        if (!isNativeLoaded) return null
+        return runCatching { rustEndpointChatUrl(base, model, key) }.getOrNull()
+    }
+    // KMK <--
 
     // KMK -->
     /** Mirrors `clamp_batch_limit` in `rust-core/src/uniffi_api.rs`. */

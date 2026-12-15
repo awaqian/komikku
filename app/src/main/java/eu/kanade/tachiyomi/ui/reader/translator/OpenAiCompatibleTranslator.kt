@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.ui.reader.translator
 
+// KMK -->
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
+// KMK <--
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -117,6 +120,9 @@ class OpenAiCompatibleTranslator(
     }
 
     internal fun normalizeModelsUrl(rawBaseUrl: String): String {
+        // KMK -->
+        rustNormalizedUrls(rawBaseUrl)?.let { return it.first }
+        // KMK <--
         val trimmed = rawBaseUrl.trim().trimEnd('/')
         return when {
             trimmed.endsWith("/models") -> trimmed
@@ -213,6 +219,9 @@ class OpenAiCompatibleTranslator(
     }
 
     internal fun normalizeChatCompletionsUrl(rawBaseUrl: String): String {
+        // KMK -->
+        rustNormalizedUrls(rawBaseUrl)?.let { return it.second }
+        // KMK <--
         val trimmed = rawBaseUrl.trim().trimEnd('/')
         return when {
             trimmed.endsWith("/chat/completions") -> trimmed
@@ -220,6 +229,16 @@ class OpenAiCompatibleTranslator(
             else -> "$trimmed/v1/chat/completions"
         }
     }
+
+    // KMK -->
+    /** Rust settings batch (kind 5); null on native absence/invalid scheme -> Kotlin rules. */
+    private fun rustNormalizedUrls(rawBaseUrl: String): Pair<String, String>? {
+        val row = RustCoreBridge.SettingRow(kind = 5, textValue = rawBaseUrl)
+        val out = RustCoreBridge.settingsNormalizeBatch(listOf(row))?.singleOrNull() ?: return null
+        if (out.error.isNotEmpty()) return null
+        return out.textValue to out.secondaryText
+    }
+    // KMK <--
 
     private fun resolveEndpointOrThrow(): String {
         val base = preferences.apiBaseUrl.get().trim()
