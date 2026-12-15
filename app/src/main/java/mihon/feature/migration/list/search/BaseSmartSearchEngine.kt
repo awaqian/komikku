@@ -1,8 +1,12 @@
 package mihon.feature.migration.list.search
 
 import com.aallam.similarity.NormalizedLevenshtein
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
+import eu.kanade.tachiyomi.core.rust.uniffi.SmartSearchQuery
+import eu.kanade.tachiyomi.core.rust.uniffi.scoreTitleSimilaritiesMulti
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.supervisorScope
 import tachiyomi.core.common.util.QuerySanitizer.sanitize
 import java.util.Locale
@@ -18,9 +22,7 @@ abstract class BaseSmartSearchEngine<T>(
     protected abstract fun getTitle(result: T): String
 
     protected suspend fun regularSearch(searchAction: SearchAction<T>, title: String): T? {
-        return baseSearch(searchAction, listOf(title)) {
-            normalizedLevenshtein.similarity(title, getTitle(it))
-        }
+        return baseSearch(searchAction, listOf(title), title) { getTitle(it) }
     }
 
     protected suspend fun deepSearch(searchAction: SearchAction<T>, title: String): T? {
@@ -28,18 +30,16 @@ abstract class BaseSmartSearchEngine<T>(
 
         val queries = getDeepSearchQueries(cleanedTitle)
 
-        return baseSearch(searchAction, queries) {
-            val cleanedMangaTitle = cleanDeepSearchTitle(getTitle(it))
-            normalizedLevenshtein.similarity(cleanedTitle, cleanedMangaTitle)
-        }
+        return baseSearch(searchAction, queries, cleanedTitle) { cleanDeepSearchTitle(getTitle(it)) }
     }
 
     private suspend fun baseSearch(
         searchAction: SearchAction<T>,
         queries: List<String>,
-        calculateDistance: (T) -> Double,
+        scoreQuery: String,
+        titleForScore: (T) -> String,
     ): T? {
-        val eligibleManga = supervisorScope {
+        val candidatesByQuery = supervisorScope {
             queries.map { query ->
                 async(Dispatchers.Default) {
                     val builtQuery = if (!extraSearchParams.isNullOrBlank()) {
@@ -48,25 +48,49 @@ abstract class BaseSmartSearchEngine<T>(
                         query
                     }
 
-                    val candidates = searchAction(
+                    searchAction(
                         builtQuery
                             // KMK -->
                             .sanitize(),
                         // KMK <--
                     )
-                    candidates
-                        .map {
-                            val distance = if (queries.size > 1 || candidates.size > 1) {
-                                calculateDistance(it)
-                            } else {
-                                1.0
-                            }
-                            SearchEntry(it, distance)
-                        }
-                        .filter { it.distance >= eligibleThreshold }
                 }
+            }.awaitAll()
+        }
+
+        // KMK -->
+        // Batch score every query's candidate titles in one bridge call; falls back to the
+        // per-item Kotlin similarity when the native library is unavailable or the call fails.
+        val batchScores = if (
+            RustCoreBridge.isNativeLoaded &&
+            (queries.size > 1 || candidatesByQuery.any { it.size > 1 })
+        ) {
+            try {
+                scoreTitleSimilaritiesMulti(
+                    candidatesByQuery.map { candidates ->
+                        SmartSearchQuery(scoreQuery, candidates.map(titleForScore))
+                    },
+                )
+            } catch (e: Throwable) {
+                null
             }
-                .flatMap { it.await() }
+        } else {
+            null
+        }
+        // KMK <--
+
+        val eligibleManga = candidatesByQuery.flatMapIndexed { queryIndex, candidates ->
+            candidates.mapIndexedNotNull { candidateIndex, candidate ->
+                val distance = if (queries.size > 1 || candidates.size > 1) {
+                    // KMK -->
+                    batchScores?.getOrNull(queryIndex)?.getOrNull(candidateIndex)
+                        ?: normalizedLevenshtein.similarity(scoreQuery, titleForScore(candidate))
+                    // KMK <--
+                } else {
+                    1.0
+                }
+                SearchEntry(candidate, distance).takeIf { it.distance >= eligibleThreshold }
+            }
         }
 
         return eligibleManga.maxByOrNull { it.distance }?.entry
