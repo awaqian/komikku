@@ -189,6 +189,45 @@ pub fn groups_to_json(groups: &[Vec<usize>]) -> String {
     out
 }
 
+// KMK -->
+/// One luma image in a batch hash request.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LumaImage {
+    pub luma: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// dHash of every image in one call, order preserved; a malformed image
+/// yields `None` in its slot instead of failing the whole library scan.
+pub fn dhash_luma_batch(images: &[LumaImage]) -> Vec<Option<u64>> {
+    images
+        .iter()
+        .map(|image| dhash_luma(&image.luma, image.width, image.height))
+        .collect()
+}
+
+/// Hash-then-group in one call: the duplicate scan a library of covers needs,
+/// without shipping every hash back across the bridge first. Images whose
+/// hash fails are excluded; group indices refer to positions in `images`.
+pub fn duplicate_groups_from_luma_batch(
+    images: &[LumaImage],
+    max_distance: u32,
+) -> Vec<Vec<usize>> {
+    let hashes = dhash_luma_batch(images);
+    let kept: Vec<usize> = hashes
+        .iter()
+        .enumerate()
+        .filter_map(|(i, hash)| hash.map(|_| i))
+        .collect();
+    let values: Vec<u64> = hashes.into_iter().flatten().collect();
+    duplicate_groups(&values, max_distance)
+        .into_iter()
+        .map(|group| group.into_iter().map(|i| kept[i]).collect())
+        .collect()
+}
+// KMK <--
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -482,3 +521,48 @@ mod tests {
         out
     }
 }
+
+// KMK -->
+#[cfg(test)]
+mod batch_tests {
+    use super::*;
+    use proptest::collection::vec;
+    use proptest::prelude::*;
+
+    fn image(seed: u8, width: u32, height: u32) -> LumaImage {
+        let luma = (0..width * height)
+            .map(|i| seed.wrapping_add((i % 251) as u8))
+            .collect();
+        LumaImage { luma, width, height }
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(128))]
+        #[test]
+        fn dhash_batch_equals_per_item(seeds in vec(any::<u8>(), 0..16)) {
+            let images: Vec<LumaImage> = seeds.iter().map(|s| image(*s, 36, 32)).collect();
+            let batch = dhash_luma_batch(&images);
+            for (img, hash) in images.iter().zip(&batch) {
+                prop_assert_eq!(*hash, dhash_luma(&img.luma, img.width, img.height));
+            }
+            // Grouping from images equals grouping the per-item hashes.
+            let values: Vec<u64> = batch.iter().flatten().copied().collect();
+            prop_assert_eq!(
+                duplicate_groups_from_luma_batch(&images, DEFAULT_MAX_DISTANCE),
+                duplicate_groups(&values, DEFAULT_MAX_DISTANCE),
+            );
+        }
+    }
+
+    #[test]
+    fn batch_isolates_bad_images_and_keeps_indices() {
+        let a = image(7, 36, 32);
+        let bad = LumaImage { luma: vec![0; 5], width: 36, height: 32 };
+        let images = vec![a.clone(), bad, a];
+        let hashes = dhash_luma_batch(&images);
+        assert!(hashes[0].is_some() && hashes[1].is_none() && hashes[2] == hashes[0]);
+        assert_eq!(duplicate_groups_from_luma_batch(&images, 0), vec![vec![0, 2]]);
+        assert!(dhash_luma_batch(&[]).is_empty());
+    }
+}
+// KMK <--

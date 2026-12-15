@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.BuildConfig
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.data.backup.BackupFileValidator
 import eu.kanade.tachiyomi.data.backup.create.creators.CategoriesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.ExtensionStoresBackupCreator
@@ -118,18 +119,33 @@ class BackupCreator(
                 throw IllegalStateException(context.stringResource(MR.strings.empty_backup_error))
             }
 
+            // KMK -->
+            // One native batch call packs gzip + BLAKE3 digest; without the
+            // native library the legacy Okio gzip path runs unchanged.
+            val pack = RustCoreBridge.backupPackBatch(listOf(byteArray))?.firstOrNull()
+            // KMK <--
             file.openOutputStream()
                 .also {
                     // Force overwrite old file
                     (it as? FileOutputStream)?.channel?.truncate(0)
                 }
-                .sink().gzip().buffer().use {
-                    it.write(byteArray)
+                .sink().buffer().use { sink ->
+                    // KMK -->
+                    if (pack != null) {
+                        sink.write(pack.gzip)
+                    } else {
+                        // KMK <--
+                        sink.gzip().buffer().use { it.write(byteArray) }
+                        // KMK -->
+                    }
+                    // KMK <--
                 }
             val fileUri = file.uri
 
             // Make sure it's a valid backup file
-            BackupFileValidator(context).validate(fileUri)
+            // KMK -->
+            BackupFileValidator(context).validate(fileUri, pack?.digestHex)
+            // KMK <--
 
             if (isAutoBackup) {
                 backupPreferences.lastAutoBackupTimestamp.set(Instant.now().toEpochMilli())

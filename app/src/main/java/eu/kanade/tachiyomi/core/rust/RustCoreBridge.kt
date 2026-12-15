@@ -29,6 +29,10 @@ import eu.kanade.tachiyomi.core.rust.uniffi.queueNextJob as rustQueueNextJob
 import eu.kanade.tachiyomi.core.rust.uniffi.queueProgress as rustQueueProgress
 import eu.kanade.tachiyomi.core.rust.uniffi.queueReprioritize as rustQueueReprioritize
 import eu.kanade.tachiyomi.core.rust.uniffi.translationCacheKey as rustTranslationCacheKey
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupPackBatch as rustBackupPackBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupUnpackBatch as rustBackupUnpackBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiDhashLumaBatch as rustDhashLumaBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.LumaImageInput as UniFfiLumaImageInput
 // KMK <--
 
 @Immutable
@@ -281,6 +285,56 @@ object RustCoreBridge {
         }
         return fallbackQueue.progress(chapterId)
     }
+
+    // KMK -->
+    /** Packed backup: deterministic gzip bytes plus BLAKE3 digest of the raw payload. */
+    data class BackupPack(val gzip: ByteArray, val digestHex: String)
+
+    /**
+     * Packs every payload (gzip + digest) in one native call. Returns null when
+     * the native library is absent or any item fails, so callers fall back to
+     * the Kotlin/Okio path unchanged.
+     */
+    fun backupPackBatch(payloads: List<ByteArray>): List<BackupPack>? {
+        if (!isNativeLoaded || payloads.isEmpty()) return null
+        val result = runCatching { rustBackupPackBatch(payloads) }.getOrNull() ?: return null
+        if (result.size != payloads.size || result.any { !it.ok }) return null
+        return result.map { BackupPack(it.gzip, it.digestHex) }
+    }
+
+    /** Unpacked backup: raw payload plus its BLAKE3 digest. */
+    data class BackupUnpack(val raw: ByteArray, val digestHex: String)
+
+    /**
+     * Unpacks every blob (gzip or raw protobuf) in one native call. Returns
+     * null on native absence or any per-item failure; the caller then uses
+     * the legacy Okio decoder, which also owns the JSON-signature errors.
+     */
+    fun backupUnpackBatch(blobs: List<ByteArray>): List<BackupUnpack>? {
+        if (!isNativeLoaded || blobs.isEmpty()) return null
+        val result = runCatching { rustBackupUnpackBatch(blobs) }.getOrNull() ?: return null
+        if (result.size != blobs.size || result.any { !it.ok }) return null
+        return result.map { BackupUnpack(it.raw, it.digestHex) }
+    }
+
+    /** One luma plane for the batch perceptual hash. */
+    data class LumaImage(val luma: ByteArray, val width: Int, val height: Int)
+
+    /**
+     * dHash of every cover in one native call; null entries mark malformed
+     * images, a null list means native is unavailable.
+     */
+    fun dhashLumaBatch(images: List<LumaImage>): List<ULong?>? {
+        if (!isNativeLoaded || images.isEmpty()) return null
+        return runCatching {
+            rustDhashLumaBatch(
+                images.map {
+                    UniFfiLumaImageInput(it.luma, it.width.toUInt(), it.height.toUInt())
+                },
+            )
+        }.getOrNull()
+    }
+    // KMK <--
 
     private fun sha256Hex(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)

@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.backup
 
 import android.content.Context
 import android.net.Uri
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -23,13 +24,29 @@ class BackupDecoder(
      */
     fun decode(uri: Uri): Backup {
         return context.contentResolver.openInputStream(uri)!!.use { inputStream ->
-            val source = inputStream.source().buffer()
+            // KMK -->
+            val fileBytes = inputStream.readBytes()
+            if (fileBytes.size >= 2) {
+                val signature = ((fileBytes[0].toInt() and 0xFF) shl 8) or (fileBytes[1].toInt() and 0xFF)
+                if (signature == MAGIC_JSON_SIGNATURE1 ||
+                    signature == MAGIC_JSON_SIGNATURE2 ||
+                    signature == MAGIC_JSON_SIGNATURE3
+                ) {
+                    throw IOException(context.stringResource(MR.strings.invalid_backup_file_json))
+                }
+            }
+            // Native batch unpack (gzip or raw protobuf) in one call; any
+            // failure falls through to the legacy Okio path below.
+            val nativeRaw = RustCoreBridge.backupUnpackBatch(listOf(fileBytes))
+                ?.firstOrNull()?.raw
+            // KMK <--
+            val source = fileBytes.inputStream().source().buffer()
 
             val peeked = source.peek().apply {
                 require(2)
             }
             val id1id2 = peeked.readShort()
-            val backupString = when (id1id2.toInt()) {
+            val backupString = nativeRaw ?: when (id1id2.toInt()) {
                 0x1f8b -> source.gzip().buffer() // 0x1f8b is gzip magic bytes
                 MAGIC_JSON_SIGNATURE1, MAGIC_JSON_SIGNATURE2, MAGIC_JSON_SIGNATURE3 -> {
                     throw IOException(context.stringResource(MR.strings.invalid_backup_file_json))
