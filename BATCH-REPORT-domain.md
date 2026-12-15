@@ -133,7 +133,7 @@ benchmark menunjukkan batch lebih cepat. Rincian:
 
 | Aturan | Pemanggil produksi lama | Status | Alasan |
 |---|---|---|---|
-| Jadwal | `FetchInterval.toMangaUpdate` / `calculateNextUpdate` | tidak di-wire | 0,12x–0,29x |
+| Jadwal | `FetchInterval.toMangaUpdate` / `calculateNextUpdate` | tidak di-wire | 0,02x–0,29x |
 | Retry | `RetryBackoff.delayMs` / `OpenAiCompatibleTranslator` | tidak di-wire | 0,02x–0,15x |
 | Nama cache | `TranslationCacheKeys.sanitize` / `TranslationCacheStore` | tidak di-wire | 0,18x–0,22x |
 | Slice JSON | `TranslationResponseParser.extractJsonArraySlice` / translator | tidak di-wire | 0,32x–0,38x |
