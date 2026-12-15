@@ -1294,7 +1294,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_komikku_rust_core_checksum_func_queue_reprioritize() and 0xFFFF) != 26588) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_komikku_rust_core_checksum_func_queue_tick() and 0xFFFF) != 43095) {
+    if ((lib.uniffi_komikku_rust_core_checksum_func_queue_tick() and 0xFFFF) != 11208) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_translation_cache_key() and 0xFFFF) != 22178) {
