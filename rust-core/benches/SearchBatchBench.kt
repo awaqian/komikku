@@ -139,6 +139,7 @@ fun main(args: Array<String>) {
         measure("score-rust-batch-5q") { scoreTitleSimilaritiesMulti(batchScoreInput) }
         measure("score-rust-batch-1q") { scoreTitleSimilaritiesMulti(singleScoreInput) }
         measure("score-rust-per-item") { candidates.map { scoreTitleSimilarities(query, listOf(it)) } }
+        measure("score-kotlin-5q") { batchQueries.map { q -> candidates.map { kotlinSimilarity(q, it) } } }
         measure("score-kotlin") { candidates.map { kotlinSimilarity(query, it) } }
 
         // Fixed cost of one bridge crossing, payload-free.
