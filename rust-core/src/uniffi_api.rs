@@ -784,3 +784,253 @@ mod backup_tests {
 }
 
 // KMK <--
+
+// KMK --> archive + image cache batch exports
+/// Result of listing non-directory entries for one CBZ archive inside a batch call.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ArchiveEntriesOutcome {
+    pub ok: bool,
+    pub entries: Vec<String>,
+}
+
+/// Result of inspecting (entries + optional CRC check) one CBZ archive inside a batch call.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ArchiveInspectOutcome {
+    pub valid: bool,
+    pub entries: Vec<String>,
+}
+
+/// Single extracted non-directory page entry from a CBZ archive.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ArchivePageEntry {
+    pub name: String,
+    pub bytes: Vec<u8>,
+}
+
+/// One eviction query inside `eviction_counts_batch`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ArchiveEvictionRequest {
+    pub sizes: Vec<u64>,
+    pub budget: u64,
+}
+
+/// Metadata for a cached file used by `plan_cache_eviction`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ArchiveCacheEntryMeta {
+    pub key: String,
+    pub size_bytes: u64,
+    pub last_modified_ms: i64,
+}
+
+/// Result of planning LRU eviction for a whole cache directory.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ArchiveCacheEvictionPlan {
+    pub evict_keys: Vec<String>,
+    pub evicted_bytes: u64,
+    pub remaining_bytes: u64,
+}
+
+/// List non-directory entries for a batch of in-memory CBZ archives in one FFI call.
+#[uniffi::export]
+pub fn cbz_entries_batch(archives: Vec<Vec<u8>>) -> Vec<ArchiveEntriesOutcome> {
+    crate::cbz::cbz_entries_batch(&archives)
+        .into_iter()
+        .map(|o| ArchiveEntriesOutcome {
+            ok: o.ok,
+            entries: o.entries,
+        })
+        .collect()
+}
+
+/// Validate a batch of in-memory CBZ archives (CRC + safety limits) in one FFI call.
+#[uniffi::export]
+pub fn cbz_valid_batch(archives: Vec<Vec<u8>>) -> Vec<bool> {
+    crate::cbz::cbz_valid_batch(&archives)
+}
+
+/// Inspect a batch of in-memory CBZ archives (entries + optional CRC) in one FFI call.
+#[uniffi::export]
+pub fn cbz_inspect_batch(
+    archives: Vec<Vec<u8>>,
+    verify_crc: bool,
+) -> Vec<ArchiveInspectOutcome> {
+    crate::cbz::cbz_inspect_batch(&archives, verify_crc)
+        .into_iter()
+        .map(|o| ArchiveInspectOutcome {
+            valid: o.valid,
+            entries: o.entries,
+        })
+        .collect()
+}
+
+/// Open one CBZ archive once and extract all requested entry names in one FFI call.
+#[uniffi::export]
+pub fn cbz_extract_pages(bytes: Vec<u8>, names: Vec<String>) -> Option<Vec<Option<Vec<u8>>>> {
+    crate::cbz::cbz_extract_pages(&bytes, &names)
+}
+
+/// Open one CBZ archive once and extract every non-directory entry in one FFI call.
+#[uniffi::export]
+pub fn cbz_extract_all(bytes: Vec<u8>) -> Option<Vec<ArchivePageEntry>> {
+    crate::cbz::cbz_extract_all(&bytes).map(|pages| {
+        pages
+            .into_iter()
+            .map(|p| ArchivePageEntry {
+                name: p.name,
+                bytes: p.bytes,
+            })
+            .collect()
+    })
+}
+
+/// Compute DiskUtil-compatible lowercase MD5 hex cache keys for a whole list in one FFI call.
+#[uniffi::export]
+pub fn image_cache_keys_batch(keys: Vec<String>) -> Vec<String> {
+    crate::image_cache::image_cache_keys_batch(&keys)
+}
+
+/// Compute oldest-first eviction counts for a batch of cache snapshots in one FFI call.
+#[uniffi::export]
+pub fn eviction_counts_batch(requests: Vec<ArchiveEvictionRequest>) -> Vec<u64> {
+    let internal: Vec<crate::image_cache::EvictionBatchRequest> = requests
+        .into_iter()
+        .map(|r| crate::image_cache::EvictionBatchRequest {
+            sizes: r.sizes,
+            budget: r.budget,
+        })
+        .collect();
+    crate::image_cache::eviction_counts_batch(&internal)
+}
+
+/// Sort a whole list of cache entries oldest-first and return the exact eviction plan.
+#[uniffi::export]
+pub fn plan_cache_eviction(
+    entries: Vec<ArchiveCacheEntryMeta>,
+    budget: u64,
+) -> ArchiveCacheEvictionPlan {
+    let internal: Vec<crate::image_cache::CacheEntryMeta> = entries
+        .into_iter()
+        .map(|e| crate::image_cache::CacheEntryMeta {
+            key: e.key,
+            size_bytes: e.size_bytes,
+            last_modified_ms: e.last_modified_ms,
+        })
+        .collect();
+    let plan = crate::image_cache::plan_cache_eviction(&internal, budget);
+    ArchiveCacheEvictionPlan {
+        evict_keys: plan.evict_keys,
+        evicted_bytes: plan.evicted_bytes,
+        remaining_bytes: plan.remaining_bytes,
+    }
+}
+
+#[cfg(test)]
+mod archive_batch_tests {
+    use super::*;
+    use proptest::prelude::*;
+    use std::io::{Cursor, Write};
+    use zip::{write::SimpleFileOptions, CompressionMethod, ZipWriter};
+
+    fn make_zip(entries: &[(&str, &[u8], bool)]) -> Vec<u8> {
+        let mut w = ZipWriter::new(Cursor::new(Vec::new()));
+        for (name, body, deflate) in entries {
+            let method = if *deflate {
+                CompressionMethod::Deflated
+            } else {
+                CompressionMethod::Stored
+            };
+            w.start_file(
+                *name,
+                SimpleFileOptions::default().compression_method(method),
+            )
+            .unwrap();
+            w.write_all(body).unwrap();
+        }
+        w.finish().unwrap().into_inner()
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(64))]
+
+        #[test]
+        fn ffi_image_cache_keys_batch_matches_single(
+            keys in prop::collection::vec(any::<String>(), 0..64)
+        ) {
+            let batch = image_cache_keys_batch(keys.clone());
+            let single: Vec<String> = keys
+                .iter()
+                .map(|k| crate::image_cache::image_cache_key(k))
+                .collect();
+            prop_assert_eq!(batch, single);
+        }
+
+        #[test]
+        fn ffi_eviction_batch_and_plan_match_core(
+            entries in prop::collection::vec(
+                ("[a-z0-9]{1,10}", 0u64..100_000u64, -10_000i64..10_000i64),
+                0..64,
+            ),
+            budget in 0u64..500_000u64,
+        ) {
+            let meta: Vec<ArchiveCacheEntryMeta> = entries
+                .iter()
+                .map(|(k, s, t)| ArchiveCacheEntryMeta {
+                    key: k.clone(),
+                    size_bytes: *s,
+                    last_modified_ms: *t,
+                })
+                .collect();
+            let sizes: Vec<u64> = entries.iter().map(|(_, s, _)| *s).collect();
+
+            let counts = eviction_counts_batch(vec![ArchiveEvictionRequest {
+                sizes: sizes.clone(),
+                budget,
+            }]);
+            prop_assert_eq!(counts, vec![crate::image_cache::eviction_count(&sizes, budget)]);
+
+            let plan = plan_cache_eviction(meta, budget);
+            prop_assert!(plan.remaining_bytes <= budget);
+        }
+
+        #[test]
+        fn ffi_cbz_batches_match_single(
+            payloads in prop::collection::vec(
+                (prop::collection::vec(any::<u8>(), 0..256), any::<bool>()),
+                1..8,
+            )
+        ) {
+            let names: Vec<String> = (0..payloads.len()).map(|i| format!("{i:02}.jpg")).collect();
+            let refs: Vec<(&str, &[u8], bool)> = names
+                .iter()
+                .zip(payloads.iter())
+                .map(|(n, (b, d))| (n.as_str(), b.as_slice(), *d))
+                .collect();
+            let zip_bytes = make_zip(&refs);
+            let bad_bytes = b"not-a-zip".to_vec();
+
+            let entries_out = cbz_entries_batch(vec![zip_bytes.clone(), bad_bytes.clone()]);
+            prop_assert!(entries_out[0].ok);
+            prop_assert_eq!(&entries_out[0].entries, &names);
+            prop_assert!(!entries_out[1].ok);
+            prop_assert!(entries_out[1].entries.is_empty());
+
+            let valid_out = cbz_valid_batch(vec![zip_bytes.clone(), bad_bytes.clone()]);
+            prop_assert_eq!(valid_out, vec![true, false]);
+
+            let inspect_out = cbz_inspect_batch(vec![zip_bytes.clone(), bad_bytes], true);
+            prop_assert!(inspect_out[0].valid);
+            prop_assert_eq!(&inspect_out[0].entries, &names);
+            prop_assert!(!inspect_out[1].valid);
+
+            let extracted = cbz_extract_pages(zip_bytes.clone(), names.clone()).unwrap();
+            let all = cbz_extract_all(zip_bytes.clone()).unwrap();
+            prop_assert_eq!(all.len(), payloads.len());
+            for (i, (body, _)) in payloads.iter().enumerate() {
+                prop_assert_eq!(extracted[i].as_ref(), Some(body));
+                prop_assert_eq!(&all[i].name, &names[i]);
+                prop_assert_eq!(&all[i].bytes, body);
+            }
+        }
+    }
+}
+// KMK <--
