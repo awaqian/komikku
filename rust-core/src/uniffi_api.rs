@@ -1911,6 +1911,79 @@ pub fn ffi_backup_pack_batch(payloads: Vec<Vec<u8>>) -> Vec<BackupPackResult> {
                 gzip: Vec::new(),
                 digest_hex: String::new(),
             },
+// KMK --> sync sector batch exports
+use crate::download_plan::{EnqueueInput, QueueCandidate, QueuedEntry};
+use crate::sync_batch::{
+    anilist_update_vars_batch, chapter_diff_batch, chapter_merge_batch, mal_update_form_batch,
+    plan_enqueue_batch, plan_enqueue_library, ChapterPair, LibraryEnqueueInput,
+    LibraryEnqueueManga,
+};
+use crate::sync_diff::{ChapterKey, MergeSide};
+use crate::tracker_payload::{AnilistUpdateVars, FuzzyDate, MalUpdateFields};
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncQueueCandidate {
+    pub chapter_id: i64,
+    pub source_order: i64,
+    pub downloaded: bool,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncQueuedEntry {
+    pub chapter_id: i64,
+    pub source_id: i64,
+    pub unmetered: bool,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncEnqueueInput {
+    pub candidates: Vec<SyncQueueCandidate>,
+    pub queued: Vec<SyncQueuedEntry>,
+    pub new_source_id: i64,
+    pub new_source_unmetered: bool,
+    pub warn_queued_threshold: i64,
+    pub warn_per_source_threshold: i64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncEnqueuePlan {
+    pub ids: Vec<i64>,
+    pub queued_non_unmetered: i64,
+    pub max_per_source: i64,
+    pub warn_queued: bool,
+    pub warn_per_source: bool,
+}
+
+/// Download plan for the whole library in one crossing: one input per manga.
+#[uniffi::export]
+pub fn sync_plan_enqueue_batch(inputs: Vec<SyncEnqueueInput>) -> Vec<SyncEnqueuePlan> {
+    let inputs: Vec<EnqueueInput> = inputs
+        .into_iter()
+        .map(|input| EnqueueInput {
+            candidates: input
+                .candidates
+                .into_iter()
+                .map(|c| QueueCandidate::new(c.chapter_id, c.source_order, c.downloaded))
+                .collect(),
+            queued: input
+                .queued
+                .into_iter()
+                .map(|e| QueuedEntry::new(e.chapter_id, e.source_id, e.unmetered))
+                .collect(),
+            new_source_id: input.new_source_id,
+            new_source_unmetered: input.new_source_unmetered,
+            warn_queued_threshold: input.warn_queued_threshold,
+            warn_per_source_threshold: input.warn_per_source_threshold,
+        })
+        .collect();
+    plan_enqueue_batch(&inputs)
+        .into_iter()
+        .map(|plan| SyncEnqueuePlan {
+            ids: plan.ids,
+            queued_non_unmetered: plan.queued_non_unmetered,
+            max_per_source: plan.max_per_source,
+            warn_queued: plan.warn_queued,
+            warn_per_source: plan.warn_per_source,
         })
         .collect()
 }
@@ -1934,6 +2007,78 @@ pub fn ffi_backup_unpack_batch(blobs: Vec<Vec<u8>>) -> Vec<BackupUnpackResult> {
                 raw: Vec::new(),
                 digest_hex: String::new(),
             },
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncChapterKey {
+    pub url: String,
+    pub version: i64,
+    pub source_order: i64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncChapterPair {
+    pub local: Vec<SyncChapterKey>,
+    pub remote: Vec<SyncChapterKey>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncMergedRef {
+    pub url: String,
+    /// True when the local entry won, false for remote.
+    pub local_won: bool,
+    pub source_order: Option<i64>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncChapterOutcome {
+    pub differ: bool,
+    pub added: Vec<SyncChapterKey>,
+    pub removed: Vec<String>,
+    pub updated: Vec<SyncChapterKey>,
+    pub merged: Vec<SyncMergedRef>,
+}
+
+fn sync_key(key: ChapterKey) -> SyncChapterKey {
+    SyncChapterKey {
+        url: key.url,
+        version: key.version,
+        source_order: key.source_order,
+    }
+}
+
+/// Chapter diff/merge for the whole library in one crossing: one pair per manga.
+#[uniffi::export]
+pub fn sync_chapter_diff_batch(pairs: Vec<SyncChapterPair>) -> Vec<SyncChapterOutcome> {
+    let pairs: Vec<ChapterPair> = pairs
+        .into_iter()
+        .map(|pair| ChapterPair {
+            local: pair
+                .local
+                .into_iter()
+                .map(|k| ChapterKey::new(k.url, k.version, k.source_order))
+                .collect(),
+            remote: pair
+                .remote
+                .into_iter()
+                .map(|k| ChapterKey::new(k.url, k.version, k.source_order))
+                .collect(),
+        })
+        .collect();
+    chapter_diff_batch(&pairs)
+        .into_iter()
+        .map(|outcome| SyncChapterOutcome {
+            differ: outcome.differ,
+            added: outcome.patch.added.into_iter().map(sync_key).collect(),
+            removed: outcome.patch.removed,
+            updated: outcome.patch.updated.into_iter().map(sync_key).collect(),
+            merged: outcome
+                .merged
+                .into_iter()
+                .map(|merged| SyncMergedRef {
+                    url: merged.url,
+                    local_won: merged.side == MergeSide::Local,
+                    source_order: merged.source_order,
+                })
+                .collect(),
         })
         .collect()
 }
@@ -1984,6 +2129,159 @@ pub fn ffi_duplicate_groups_from_luma_batch(
     crate::phash::duplicate_groups_from_luma_batch(&images, max_distance)
         .into_iter()
         .map(|group| group.into_iter().map(|i| i as u32).collect())
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncAnilistUpdate {
+    pub list_id: i64,
+    pub progress: i64,
+    pub status: String,
+    pub score: i64,
+    pub private: bool,
+}
+
+/// AniList update variables JSON for every track in one crossing.
+/// Empty string marks a per-track failure (caller falls back to Kotlin).
+#[uniffi::export]
+pub fn sync_anilist_update_vars_batch(tracks: Vec<SyncAnilistUpdate>) -> Vec<String> {
+    let tracks: Vec<AnilistUpdateVars> = tracks
+        .into_iter()
+        .map(|track| AnilistUpdateVars {
+            list_id: track.list_id,
+            progress: track.progress,
+            status: track.status,
+            score: track.score,
+            private: track.private,
+            started_at: FuzzyDate::default(),
+            completed_at: FuzzyDate::default(),
+        })
+        .collect();
+    anilist_update_vars_batch(&tracks)
+        .into_iter()
+        .map(|vars| vars.unwrap_or_default())
+        .collect()
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncMalUpdate {
+    pub status: String,
+    pub is_rereading: bool,
+    pub score: f64,
+    pub last_chapter_read: f64,
+    pub start_date: Option<String>,
+    pub finish_date: Option<String>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncFormPair {
+    pub name: String,
+    pub value: String,
+}
+
+/// MyAnimeList form pairs for every track in one crossing.
+#[uniffi::export]
+pub fn sync_mal_update_form_batch(tracks: Vec<SyncMalUpdate>) -> Vec<Vec<SyncFormPair>> {
+    let tracks: Vec<MalUpdateFields> = tracks
+        .into_iter()
+        .map(|track| MalUpdateFields {
+            status: track.status,
+            is_rereading: track.is_rereading,
+            score: track.score,
+            last_chapter_read: track.last_chapter_read,
+            start_date: track.start_date,
+            finish_date: track.finish_date,
+        })
+        .collect();
+    mal_update_form_batch(&tracks)
+        .into_iter()
+        .map(|pairs| {
+            pairs
+                .into_iter()
+                .map(|(name, value)| SyncFormPair { name, value })
+                .collect()
+        })
+        .collect()
+}
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncLibraryManga {
+    pub candidates: Vec<SyncQueueCandidate>,
+    pub new_source_id: i64,
+    pub new_source_unmetered: bool,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncLibraryEnqueueInput {
+    pub queued: Vec<SyncQueuedEntry>,
+    pub warn_queued_threshold: i64,
+    pub warn_per_source_threshold: i64,
+    pub manga: Vec<SyncLibraryManga>,
+}
+
+/// Whole-library download plan; the queue snapshot crosses the bridge once.
+#[uniffi::export]
+pub fn sync_plan_enqueue_library(input: SyncLibraryEnqueueInput) -> Vec<SyncEnqueuePlan> {
+    let input = LibraryEnqueueInput {
+        queued: input
+            .queued
+            .into_iter()
+            .map(|e| QueuedEntry::new(e.chapter_id, e.source_id, e.unmetered))
+            .collect(),
+        warn_queued_threshold: input.warn_queued_threshold,
+        warn_per_source_threshold: input.warn_per_source_threshold,
+        manga: input
+            .manga
+            .into_iter()
+            .map(|manga| LibraryEnqueueManga {
+                candidates: manga
+                    .candidates
+                    .into_iter()
+                    .map(|c| QueueCandidate::new(c.chapter_id, c.source_order, c.downloaded))
+                    .collect(),
+                new_source_id: manga.new_source_id,
+                new_source_unmetered: manga.new_source_unmetered,
+            })
+            .collect(),
+    };
+    plan_enqueue_library(&input)
+        .into_iter()
+        .map(|plan| SyncEnqueuePlan {
+            ids: plan.ids,
+            queued_non_unmetered: plan.queued_non_unmetered,
+            max_per_source: plan.max_per_source,
+            warn_queued: plan.warn_queued,
+            warn_per_source: plan.warn_per_source,
+        })
+        .collect()
+}
+
+/// Merge-only whole-library batch (no diff/patch output).
+#[uniffi::export]
+pub fn sync_chapter_merge_batch(pairs: Vec<SyncChapterPair>) -> Vec<Vec<SyncMergedRef>> {
+    let pairs: Vec<ChapterPair> = pairs
+        .into_iter()
+        .map(|pair| ChapterPair {
+            local: pair
+                .local
+                .into_iter()
+                .map(|k| ChapterKey::new(k.url, k.version, k.source_order))
+                .collect(),
+            remote: pair
+                .remote
+                .into_iter()
+                .map(|k| ChapterKey::new(k.url, k.version, k.source_order))
+                .collect(),
+        })
+        .collect();
+    chapter_merge_batch(&pairs)
+        .into_iter()
+        .map(|merged| {
+            merged
+                .into_iter()
+                .map(|merged| SyncMergedRef {
+                    url: merged.url,
+                    local_won: merged.side == MergeSide::Local,
+                    source_order: merged.source_order,
+                })
+                .collect()
+        })
         .collect()
 }
 // KMK <--

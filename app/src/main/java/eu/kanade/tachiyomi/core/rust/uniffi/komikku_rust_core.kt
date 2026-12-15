@@ -742,15 +742,11 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_rank_search_candidates(
     ): Int
-    external fun uniffi_komikku_rust_core_checksum_func_chapter_prefetch_order(
-    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_core_version(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_decode_and_resize(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_detect_bubble_candidates(
-    ): Int
-    external fun uniffi_komikku_rust_core_checksum_func_dominant_colors_batch(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_ffi_backup_digest_hex(
     ): Int
@@ -776,17 +772,9 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_ffi_verify_backup_digest(
     ): Int
-    external fun uniffi_komikku_rust_core_checksum_func_half_starts_batch(
-    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_layout_bubbles(
     ): Int
-    external fun uniffi_komikku_rust_core_checksum_func_merge_regions_batch(
-    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_page_bytes_hash(
-    ): Int
-    external fun uniffi_komikku_rust_core_checksum_func_place_overlays_batch(
-    ): Int
-    external fun uniffi_komikku_rust_core_checksum_func_prefetch_plans_batch(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_queue_cancel_chapter(
     ): Int
@@ -799,6 +787,18 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_komikku_rust_core_checksum_func_queue_progress(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_queue_reprioritize(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_sync_anilist_update_vars_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_sync_chapter_diff_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_sync_chapter_merge_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_sync_mal_update_form_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_sync_plan_enqueue_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_sync_plan_enqueue_library(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_translation_cache_key(
     ): Int
@@ -828,15 +828,11 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_rank_search_candidates(`query`: RustBuffer.ByValue,`candidates`: RustBuffer.ByValue,`minimumScore`: Double,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_chapter_prefetch_order(`currentIndex`: Int,`pageCount`: Int,`forward`: Int,`backward`: Int,uniffi_out_err: Pointer, 
-    ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_core_version(uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_decode_and_resize(`bytes`: RustBuffer.ByValue,`maxWidth`: Int,`maxHeight`: Int,`jpegQuality`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_detect_bubble_candidates(`bytes`: RustBuffer.ByValue,`maxRegions`: Int,`rtlReadingOrder`: Byte,uniffi_out_err: Pointer, 
-    ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_dominant_colors_batch(`pages`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_ffi_backup_digest_hex(`raw`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -862,17 +858,9 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_ffi_verify_backup_digest(`raw`: RustBuffer.ByValue,`expectedHex`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Byte
-    external fun uniffi_komikku_rust_core_fn_func_half_starts_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
-    ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_layout_bubbles(`bubbles`: RustBuffer.ByValue,`viewportWidthDp`: Int,`viewportHeightDp`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_merge_regions_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
-    ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_page_bytes_hash(`bytes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
-    ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_place_overlays_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
-    ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_prefetch_plans_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_queue_cancel_chapter(`chapterId`: Long,uniffi_out_err: Pointer, 
     ): Unit
@@ -886,6 +874,18 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_queue_reprioritize(`chapterId`: Long,`currentPage`: Int,uniffi_out_err: Pointer, 
     ): Unit
+    external fun uniffi_komikku_rust_core_fn_func_sync_anilist_update_vars_batch(`tracks`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_sync_chapter_diff_batch(`pairs`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_sync_chapter_merge_batch(`pairs`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_sync_mal_update_form_batch(`tracks`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_sync_plan_enqueue_batch(`inputs`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_sync_plan_enqueue_library(`input`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_translation_cache_key(`pageHash`: RustBuffer.ByValue,`targetLang`: RustBuffer.ByValue,`modelId`: RustBuffer.ByValue,`promptVersion`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_komikku_rust_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
@@ -1022,9 +1022,6 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_komikku_rust_core_checksum_func_rank_search_candidates() and 0xFFFF) != 45858) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_komikku_rust_core_checksum_func_chapter_prefetch_order() and 0xFFFF) != 21831) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if ((lib.uniffi_komikku_rust_core_checksum_func_core_version() and 0xFFFF) != 46179) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1032,9 +1029,6 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_detect_bubble_candidates() and 0xFFFF) != 30350) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_komikku_rust_core_checksum_func_dominant_colors_batch() and 0xFFFF) != 10279) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_backup_digest_hex() and 0xFFFF) != 64429) {
@@ -1073,22 +1067,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_verify_backup_digest() and 0xFFFF) != 25654) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_komikku_rust_core_checksum_func_half_starts_batch() and 0xFFFF) != 13129) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if ((lib.uniffi_komikku_rust_core_checksum_func_layout_bubbles() and 0xFFFF) != 41550) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_komikku_rust_core_checksum_func_merge_regions_batch() and 0xFFFF) != 40244) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if ((lib.uniffi_komikku_rust_core_checksum_func_page_bytes_hash() and 0xFFFF) != 64808) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_komikku_rust_core_checksum_func_place_overlays_batch() and 0xFFFF) != 62227) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_komikku_rust_core_checksum_func_prefetch_plans_batch() and 0xFFFF) != 17747) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_queue_cancel_chapter() and 0xFFFF) != 38019) {
@@ -1107,6 +1089,24 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_queue_reprioritize() and 0xFFFF) != 26588) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_sync_anilist_update_vars_batch() and 0xFFFF) != 15381) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_sync_chapter_diff_batch() and 0xFFFF) != 11945) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_sync_chapter_merge_batch() and 0xFFFF) != 34783) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_sync_mal_update_form_batch() and 0xFFFF) != 57618) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_sync_plan_enqueue_batch() and 0xFFFF) != 49161) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_sync_plan_enqueue_library() and 0xFFFF) != 34912) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_translation_cache_key() and 0xFFFF) != 22178) {
@@ -1491,435 +1491,6 @@ public object FfiConverterTypeBackupResult: FfiConverterRustBuffer<BackupResult>
             FfiConverterBoolean.write(value.`ok`, buf)
             FfiConverterInt.write(value.`code`, buf)
             FfiConverterByteArray.write(value.`bytes`, buf)
-    }
-}
-
-
-
-/**
- * One recognised OCR block in a batch merge request. Kotlin: `BatchOcrBlock`.
- */
-data class BatchOcrBlock (
-    var `rect`: RectF
-    , 
-    var `text`: kotlin.String
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeBatchOcrBlock: FfiConverterRustBuffer<BatchOcrBlock> {
-    override fun read(buf: ByteBuffer): BatchOcrBlock {
-        return BatchOcrBlock(
-            FfiConverterTypeRectF.read(buf),
-            FfiConverterString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: BatchOcrBlock) = (
-            FfiConverterTypeRectF.allocationSize(value.`rect`) +
-            FfiConverterString.allocationSize(value.`text`)
-    )
-
-    override fun write(value: BatchOcrBlock, buf: ByteBuffer) {
-            FfiConverterTypeRectF.write(value.`rect`, buf)
-            FfiConverterString.write(value.`text`, buf)
-    }
-}
-
-
-
-/**
- * One page's post-OCR merge request. Kotlin: `BatchOcrMergeRequest`.
- */
-data class BatchOcrMergeRequest (
-    var `bubbles`: List<RectF>
-    , 
-    var `blocks`: List<BatchOcrBlock>
-    , 
-    var `rtlReadingOrder`: kotlin.Boolean
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeBatchOcrMergeRequest: FfiConverterRustBuffer<BatchOcrMergeRequest> {
-    override fun read(buf: ByteBuffer): BatchOcrMergeRequest {
-        return BatchOcrMergeRequest(
-            FfiConverterSequenceTypeRectF.read(buf),
-            FfiConverterSequenceTypeBatchOcrBlock.read(buf),
-            FfiConverterBoolean.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: BatchOcrMergeRequest) = (
-            FfiConverterSequenceTypeRectF.allocationSize(value.`bubbles`) +
-            FfiConverterSequenceTypeBatchOcrBlock.allocationSize(value.`blocks`) +
-            FfiConverterBoolean.allocationSize(value.`rtlReadingOrder`)
-    )
-
-    override fun write(value: BatchOcrMergeRequest, buf: ByteBuffer) {
-            FfiConverterSequenceTypeRectF.write(value.`bubbles`, buf)
-            FfiConverterSequenceTypeBatchOcrBlock.write(value.`blocks`, buf)
-            FfiConverterBoolean.write(value.`rtlReadingOrder`, buf)
-    }
-}
-
-
-
-/**
- * One merged OCR region returned by [`merge_regions_batch`]. Kotlin: `BatchOcrRegion`.
- */
-data class BatchOcrRegion (
-    var `id`: kotlin.String
-    , 
-    var `rect`: RectF
-    , 
-    var `text`: kotlin.String
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeBatchOcrRegion: FfiConverterRustBuffer<BatchOcrRegion> {
-    override fun read(buf: ByteBuffer): BatchOcrRegion {
-        return BatchOcrRegion(
-            FfiConverterString.read(buf),
-            FfiConverterTypeRectF.read(buf),
-            FfiConverterString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: BatchOcrRegion) = (
-            FfiConverterString.allocationSize(value.`id`) +
-            FfiConverterTypeRectF.allocationSize(value.`rect`) +
-            FfiConverterString.allocationSize(value.`text`)
-    )
-
-    override fun write(value: BatchOcrRegion, buf: ByteBuffer) {
-            FfiConverterString.write(value.`id`, buf)
-            FfiConverterTypeRectF.write(value.`rect`, buf)
-            FfiConverterString.write(value.`text`, buf)
-    }
-}
-
-
-
-/**
- * One page's overlay request in a batch. Kotlin: `BatchOverlayRequest`.
- */
-data class BatchOverlayRequest (
-    var `bubbles`: List<BubbleLayout>
-    , 
-    var `viewportWidthPx`: kotlin.Float
-    , 
-    var `viewportHeightPx`: kotlin.Float
-    , 
-    var `density`: kotlin.Float
-    , 
-    var `fontScale`: kotlin.Float
-    , 
-    var `minWidthDp`: kotlin.Float
-    , 
-    var `maxWidthDp`: kotlin.Float
-    , 
-    var `minFontSp`: kotlin.Float
-    , 
-    var `insetPx`: kotlin.Float
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeBatchOverlayRequest: FfiConverterRustBuffer<BatchOverlayRequest> {
-    override fun read(buf: ByteBuffer): BatchOverlayRequest {
-        return BatchOverlayRequest(
-            FfiConverterSequenceTypeBubbleLayout.read(buf),
-            FfiConverterFloat.read(buf),
-            FfiConverterFloat.read(buf),
-            FfiConverterFloat.read(buf),
-            FfiConverterFloat.read(buf),
-            FfiConverterFloat.read(buf),
-            FfiConverterFloat.read(buf),
-            FfiConverterFloat.read(buf),
-            FfiConverterFloat.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: BatchOverlayRequest) = (
-            FfiConverterSequenceTypeBubbleLayout.allocationSize(value.`bubbles`) +
-            FfiConverterFloat.allocationSize(value.`viewportWidthPx`) +
-            FfiConverterFloat.allocationSize(value.`viewportHeightPx`) +
-            FfiConverterFloat.allocationSize(value.`density`) +
-            FfiConverterFloat.allocationSize(value.`fontScale`) +
-            FfiConverterFloat.allocationSize(value.`minWidthDp`) +
-            FfiConverterFloat.allocationSize(value.`maxWidthDp`) +
-            FfiConverterFloat.allocationSize(value.`minFontSp`) +
-            FfiConverterFloat.allocationSize(value.`insetPx`)
-    )
-
-    override fun write(value: BatchOverlayRequest, buf: ByteBuffer) {
-            FfiConverterSequenceTypeBubbleLayout.write(value.`bubbles`, buf)
-            FfiConverterFloat.write(value.`viewportWidthPx`, buf)
-            FfiConverterFloat.write(value.`viewportHeightPx`, buf)
-            FfiConverterFloat.write(value.`density`, buf)
-            FfiConverterFloat.write(value.`fontScale`, buf)
-            FfiConverterFloat.write(value.`minWidthDp`, buf)
-            FfiConverterFloat.write(value.`maxWidthDp`, buf)
-            FfiConverterFloat.write(value.`minFontSp`, buf)
-            FfiConverterFloat.write(value.`insetPx`, buf)
-    }
-}
-
-
-
-/**
- * One placed overlay returned by [`place_overlays_batch`]. Kotlin: `BatchPlacedOverlay`.
- */
-data class BatchPlacedOverlay (
-    var `id`: kotlin.String
-    , 
-    var `x`: kotlin.Int
-    , 
-    var `y`: kotlin.Int
-    , 
-    var `width`: kotlin.Int
-    , 
-    var `height`: kotlin.Int
-    , 
-    var `fontSizeSp`: kotlin.Float
-    , 
-    var `textScale`: kotlin.Float
-    , 
-    var `fits`: kotlin.Boolean
-    , 
-    var `clamped`: kotlin.Boolean
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeBatchPlacedOverlay: FfiConverterRustBuffer<BatchPlacedOverlay> {
-    override fun read(buf: ByteBuffer): BatchPlacedOverlay {
-        return BatchPlacedOverlay(
-            FfiConverterString.read(buf),
-            FfiConverterInt.read(buf),
-            FfiConverterInt.read(buf),
-            FfiConverterInt.read(buf),
-            FfiConverterInt.read(buf),
-            FfiConverterFloat.read(buf),
-            FfiConverterFloat.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: BatchPlacedOverlay) = (
-            FfiConverterString.allocationSize(value.`id`) +
-            FfiConverterInt.allocationSize(value.`x`) +
-            FfiConverterInt.allocationSize(value.`y`) +
-            FfiConverterInt.allocationSize(value.`width`) +
-            FfiConverterInt.allocationSize(value.`height`) +
-            FfiConverterFloat.allocationSize(value.`fontSizeSp`) +
-            FfiConverterFloat.allocationSize(value.`textScale`) +
-            FfiConverterBoolean.allocationSize(value.`fits`) +
-            FfiConverterBoolean.allocationSize(value.`clamped`)
-    )
-
-    override fun write(value: BatchPlacedOverlay, buf: ByteBuffer) {
-            FfiConverterString.write(value.`id`, buf)
-            FfiConverterInt.write(value.`x`, buf)
-            FfiConverterInt.write(value.`y`, buf)
-            FfiConverterInt.write(value.`width`, buf)
-            FfiConverterInt.write(value.`height`, buf)
-            FfiConverterFloat.write(value.`fontSizeSp`, buf)
-            FfiConverterFloat.write(value.`textScale`, buf)
-            FfiConverterBoolean.write(value.`fits`, buf)
-            FfiConverterBoolean.write(value.`clamped`, buf)
-    }
-}
-
-
-
-/**
- * One prefetch plan returned by [`prefetch_plans_batch`]. Kotlin: `BatchPrefetchPlan`.
- */
-data class BatchPrefetchPlan (
-    var `indices`: List<kotlin.UInt>
-    , 
-    var `forwardLen`: kotlin.Int
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeBatchPrefetchPlan: FfiConverterRustBuffer<BatchPrefetchPlan> {
-    override fun read(buf: ByteBuffer): BatchPrefetchPlan {
-        return BatchPrefetchPlan(
-            FfiConverterSequenceUInt.read(buf),
-            FfiConverterInt.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: BatchPrefetchPlan) = (
-            FfiConverterSequenceUInt.allocationSize(value.`indices`) +
-            FfiConverterInt.allocationSize(value.`forwardLen`)
-    )
-
-    override fun write(value: BatchPrefetchPlan, buf: ByteBuffer) {
-            FfiConverterSequenceUInt.write(value.`indices`, buf)
-            FfiConverterInt.write(value.`forwardLen`, buf)
-    }
-}
-
-
-
-/**
- * One prefetch request in a whole-chapter batch. Kotlin: `BatchPrefetchRequest`.
- * Signed on the wire so Kotlin `Int` maps 1:1; negative values are clamped to 0.
- */
-data class BatchPrefetchRequest (
-    var `currentIndex`: kotlin.Int
-    , 
-    var `pageCount`: kotlin.Int
-    , 
-    var `forward`: kotlin.Int
-    , 
-    var `backward`: kotlin.Int
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeBatchPrefetchRequest: FfiConverterRustBuffer<BatchPrefetchRequest> {
-    override fun read(buf: ByteBuffer): BatchPrefetchRequest {
-        return BatchPrefetchRequest(
-            FfiConverterInt.read(buf),
-            FfiConverterInt.read(buf),
-            FfiConverterInt.read(buf),
-            FfiConverterInt.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: BatchPrefetchRequest) = (
-            FfiConverterInt.allocationSize(value.`currentIndex`) +
-            FfiConverterInt.allocationSize(value.`pageCount`) +
-            FfiConverterInt.allocationSize(value.`forward`) +
-            FfiConverterInt.allocationSize(value.`backward`)
-    )
-
-    override fun write(value: BatchPrefetchRequest, buf: ByteBuffer) {
-            FfiConverterInt.write(value.`currentIndex`, buf)
-            FfiConverterInt.write(value.`pageCount`, buf)
-            FfiConverterInt.write(value.`forward`, buf)
-            FfiConverterInt.write(value.`backward`, buf)
-    }
-}
-
-
-
-/**
- * One double-page split request in a batch. Kotlin: `BatchSplitRequest`.
- */
-data class BatchSplitRequest (
-    var `width`: kotlin.Int
-    , 
-    var `rtl`: kotlin.Boolean
-    , 
-    var `inserted`: kotlin.Boolean
-    , 
-    var `invert`: kotlin.Boolean
-    
-){
-    
-
-    
-
-    
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeBatchSplitRequest: FfiConverterRustBuffer<BatchSplitRequest> {
-    override fun read(buf: ByteBuffer): BatchSplitRequest {
-        return BatchSplitRequest(
-            FfiConverterInt.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-            FfiConverterBoolean.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: BatchSplitRequest) = (
-            FfiConverterInt.allocationSize(value.`width`) +
-            FfiConverterBoolean.allocationSize(value.`rtl`) +
-            FfiConverterBoolean.allocationSize(value.`inserted`) +
-            FfiConverterBoolean.allocationSize(value.`invert`)
-    )
-
-    override fun write(value: BatchSplitRequest, buf: ByteBuffer) {
-            FfiConverterInt.write(value.`width`, buf)
-            FfiConverterBoolean.write(value.`rtl`, buf)
-            FfiConverterBoolean.write(value.`inserted`, buf)
-            FfiConverterBoolean.write(value.`invert`, buf)
     }
 }
 
@@ -2404,6 +1975,623 @@ public object FfiConverterTypeSearchCandidate: FfiConverterRustBuffer<SearchCand
 
 
 
+data class SyncAnilistUpdate (
+    var `listId`: kotlin.Long
+    , 
+    var `progress`: kotlin.Long
+    , 
+    var `status`: kotlin.String
+    , 
+    var `score`: kotlin.Long
+    , 
+    var `private`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSyncAnilistUpdate: FfiConverterRustBuffer<SyncAnilistUpdate> {
+    override fun read(buf: ByteBuffer): SyncAnilistUpdate {
+        return SyncAnilistUpdate(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SyncAnilistUpdate) = (
+            FfiConverterLong.allocationSize(value.`listId`) +
+            FfiConverterLong.allocationSize(value.`progress`) +
+            FfiConverterString.allocationSize(value.`status`) +
+            FfiConverterLong.allocationSize(value.`score`) +
+            FfiConverterBoolean.allocationSize(value.`private`)
+    )
+
+    override fun write(value: SyncAnilistUpdate, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`listId`, buf)
+            FfiConverterLong.write(value.`progress`, buf)
+            FfiConverterString.write(value.`status`, buf)
+            FfiConverterLong.write(value.`score`, buf)
+            FfiConverterBoolean.write(value.`private`, buf)
+    }
+}
+
+
+
+data class SyncChapterKey (
+    var `url`: kotlin.String
+    , 
+    var `version`: kotlin.Long
+    , 
+    var `sourceOrder`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSyncChapterKey: FfiConverterRustBuffer<SyncChapterKey> {
+    override fun read(buf: ByteBuffer): SyncChapterKey {
+        return SyncChapterKey(
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SyncChapterKey) = (
+            FfiConverterString.allocationSize(value.`url`) +
+            FfiConverterLong.allocationSize(value.`version`) +
+            FfiConverterLong.allocationSize(value.`sourceOrder`)
+    )
+
+    override fun write(value: SyncChapterKey, buf: ByteBuffer) {
+            FfiConverterString.write(value.`url`, buf)
+            FfiConverterLong.write(value.`version`, buf)
+            FfiConverterLong.write(value.`sourceOrder`, buf)
+    }
+}
+
+
+
+data class SyncChapterOutcome (
+    var `differ`: kotlin.Boolean
+    , 
+    var `added`: List<SyncChapterKey>
+    , 
+    var `removed`: List<kotlin.String>
+    , 
+    var `updated`: List<SyncChapterKey>
+    , 
+    var `merged`: List<SyncMergedRef>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSyncChapterOutcome: FfiConverterRustBuffer<SyncChapterOutcome> {
+    override fun read(buf: ByteBuffer): SyncChapterOutcome {
+        return SyncChapterOutcome(
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceTypeSyncChapterKey.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceTypeSyncChapterKey.read(buf),
+            FfiConverterSequenceTypeSyncMergedRef.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SyncChapterOutcome) = (
+            FfiConverterBoolean.allocationSize(value.`differ`) +
+            FfiConverterSequenceTypeSyncChapterKey.allocationSize(value.`added`) +
+            FfiConverterSequenceString.allocationSize(value.`removed`) +
+            FfiConverterSequenceTypeSyncChapterKey.allocationSize(value.`updated`) +
+            FfiConverterSequenceTypeSyncMergedRef.allocationSize(value.`merged`)
+    )
+
+    override fun write(value: SyncChapterOutcome, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`differ`, buf)
+            FfiConverterSequenceTypeSyncChapterKey.write(value.`added`, buf)
+            FfiConverterSequenceString.write(value.`removed`, buf)
+            FfiConverterSequenceTypeSyncChapterKey.write(value.`updated`, buf)
+            FfiConverterSequenceTypeSyncMergedRef.write(value.`merged`, buf)
+    }
+}
+
+
+
+data class SyncChapterPair (
+    var `local`: List<SyncChapterKey>
+    , 
+    var `remote`: List<SyncChapterKey>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSyncChapterPair: FfiConverterRustBuffer<SyncChapterPair> {
+    override fun read(buf: ByteBuffer): SyncChapterPair {
+        return SyncChapterPair(
+            FfiConverterSequenceTypeSyncChapterKey.read(buf),
+            FfiConverterSequenceTypeSyncChapterKey.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SyncChapterPair) = (
+            FfiConverterSequenceTypeSyncChapterKey.allocationSize(value.`local`) +
+            FfiConverterSequenceTypeSyncChapterKey.allocationSize(value.`remote`)
+    )
+
+    override fun write(value: SyncChapterPair, buf: ByteBuffer) {
+            FfiConverterSequenceTypeSyncChapterKey.write(value.`local`, buf)
+            FfiConverterSequenceTypeSyncChapterKey.write(value.`remote`, buf)
+    }
+}
+
+
+
+data class SyncEnqueueInput (
+    var `candidates`: List<SyncQueueCandidate>
+    , 
+    var `queued`: List<SyncQueuedEntry>
+    , 
+    var `newSourceId`: kotlin.Long
+    , 
+    var `newSourceUnmetered`: kotlin.Boolean
+    , 
+    var `warnQueuedThreshold`: kotlin.Long
+    , 
+    var `warnPerSourceThreshold`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSyncEnqueueInput: FfiConverterRustBuffer<SyncEnqueueInput> {
+    override fun read(buf: ByteBuffer): SyncEnqueueInput {
+        return SyncEnqueueInput(
+            FfiConverterSequenceTypeSyncQueueCandidate.read(buf),
+            FfiConverterSequenceTypeSyncQueuedEntry.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SyncEnqueueInput) = (
+            FfiConverterSequenceTypeSyncQueueCandidate.allocationSize(value.`candidates`) +
+            FfiConverterSequenceTypeSyncQueuedEntry.allocationSize(value.`queued`) +
+            FfiConverterLong.allocationSize(value.`newSourceId`) +
+            FfiConverterBoolean.allocationSize(value.`newSourceUnmetered`) +
+            FfiConverterLong.allocationSize(value.`warnQueuedThreshold`) +
+            FfiConverterLong.allocationSize(value.`warnPerSourceThreshold`)
+    )
+
+    override fun write(value: SyncEnqueueInput, buf: ByteBuffer) {
+            FfiConverterSequenceTypeSyncQueueCandidate.write(value.`candidates`, buf)
+            FfiConverterSequenceTypeSyncQueuedEntry.write(value.`queued`, buf)
+            FfiConverterLong.write(value.`newSourceId`, buf)
+            FfiConverterBoolean.write(value.`newSourceUnmetered`, buf)
+            FfiConverterLong.write(value.`warnQueuedThreshold`, buf)
+            FfiConverterLong.write(value.`warnPerSourceThreshold`, buf)
+    }
+}
+
+
+
+data class SyncEnqueuePlan (
+    var `ids`: List<kotlin.Long>
+    , 
+    var `queuedNonUnmetered`: kotlin.Long
+    , 
+    var `maxPerSource`: kotlin.Long
+    , 
+    var `warnQueued`: kotlin.Boolean
+    , 
+    var `warnPerSource`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSyncEnqueuePlan: FfiConverterRustBuffer<SyncEnqueuePlan> {
+    override fun read(buf: ByteBuffer): SyncEnqueuePlan {
+        return SyncEnqueuePlan(
+            FfiConverterSequenceLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SyncEnqueuePlan) = (
+            FfiConverterSequenceLong.allocationSize(value.`ids`) +
+            FfiConverterLong.allocationSize(value.`queuedNonUnmetered`) +
+            FfiConverterLong.allocationSize(value.`maxPerSource`) +
+            FfiConverterBoolean.allocationSize(value.`warnQueued`) +
+            FfiConverterBoolean.allocationSize(value.`warnPerSource`)
+    )
+
+    override fun write(value: SyncEnqueuePlan, buf: ByteBuffer) {
+            FfiConverterSequenceLong.write(value.`ids`, buf)
+            FfiConverterLong.write(value.`queuedNonUnmetered`, buf)
+            FfiConverterLong.write(value.`maxPerSource`, buf)
+            FfiConverterBoolean.write(value.`warnQueued`, buf)
+            FfiConverterBoolean.write(value.`warnPerSource`, buf)
+    }
+}
+
+
+
+data class SyncFormPair (
+    var `name`: kotlin.String
+    , 
+    var `value`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSyncFormPair: FfiConverterRustBuffer<SyncFormPair> {
+    override fun read(buf: ByteBuffer): SyncFormPair {
+        return SyncFormPair(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SyncFormPair) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`value`)
+    )
+
+    override fun write(value: SyncFormPair, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`value`, buf)
+    }
+}
+
+
+
+data class SyncLibraryEnqueueInput (
+    var `queued`: List<SyncQueuedEntry>
+    , 
+    var `warnQueuedThreshold`: kotlin.Long
+    , 
+    var `warnPerSourceThreshold`: kotlin.Long
+    , 
+    var `manga`: List<SyncLibraryManga>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSyncLibraryEnqueueInput: FfiConverterRustBuffer<SyncLibraryEnqueueInput> {
+    override fun read(buf: ByteBuffer): SyncLibraryEnqueueInput {
+        return SyncLibraryEnqueueInput(
+            FfiConverterSequenceTypeSyncQueuedEntry.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterSequenceTypeSyncLibraryManga.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SyncLibraryEnqueueInput) = (
+            FfiConverterSequenceTypeSyncQueuedEntry.allocationSize(value.`queued`) +
+            FfiConverterLong.allocationSize(value.`warnQueuedThreshold`) +
+            FfiConverterLong.allocationSize(value.`warnPerSourceThreshold`) +
+            FfiConverterSequenceTypeSyncLibraryManga.allocationSize(value.`manga`)
+    )
+
+    override fun write(value: SyncLibraryEnqueueInput, buf: ByteBuffer) {
+            FfiConverterSequenceTypeSyncQueuedEntry.write(value.`queued`, buf)
+            FfiConverterLong.write(value.`warnQueuedThreshold`, buf)
+            FfiConverterLong.write(value.`warnPerSourceThreshold`, buf)
+            FfiConverterSequenceTypeSyncLibraryManga.write(value.`manga`, buf)
+    }
+}
+
+
+
+data class SyncLibraryManga (
+    var `candidates`: List<SyncQueueCandidate>
+    , 
+    var `newSourceId`: kotlin.Long
+    , 
+    var `newSourceUnmetered`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSyncLibraryManga: FfiConverterRustBuffer<SyncLibraryManga> {
+    override fun read(buf: ByteBuffer): SyncLibraryManga {
+        return SyncLibraryManga(
+            FfiConverterSequenceTypeSyncQueueCandidate.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SyncLibraryManga) = (
+            FfiConverterSequenceTypeSyncQueueCandidate.allocationSize(value.`candidates`) +
+            FfiConverterLong.allocationSize(value.`newSourceId`) +
+            FfiConverterBoolean.allocationSize(value.`newSourceUnmetered`)
+    )
+
+    override fun write(value: SyncLibraryManga, buf: ByteBuffer) {
+            FfiConverterSequenceTypeSyncQueueCandidate.write(value.`candidates`, buf)
+            FfiConverterLong.write(value.`newSourceId`, buf)
+            FfiConverterBoolean.write(value.`newSourceUnmetered`, buf)
+    }
+}
+
+
+
+data class SyncMalUpdate (
+    var `status`: kotlin.String
+    , 
+    var `isRereading`: kotlin.Boolean
+    , 
+    var `score`: kotlin.Double
+    , 
+    var `lastChapterRead`: kotlin.Double
+    , 
+    var `startDate`: kotlin.String?
+    , 
+    var `finishDate`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSyncMalUpdate: FfiConverterRustBuffer<SyncMalUpdate> {
+    override fun read(buf: ByteBuffer): SyncMalUpdate {
+        return SyncMalUpdate(
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterDouble.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SyncMalUpdate) = (
+            FfiConverterString.allocationSize(value.`status`) +
+            FfiConverterBoolean.allocationSize(value.`isRereading`) +
+            FfiConverterDouble.allocationSize(value.`score`) +
+            FfiConverterDouble.allocationSize(value.`lastChapterRead`) +
+            FfiConverterOptionalString.allocationSize(value.`startDate`) +
+            FfiConverterOptionalString.allocationSize(value.`finishDate`)
+    )
+
+    override fun write(value: SyncMalUpdate, buf: ByteBuffer) {
+            FfiConverterString.write(value.`status`, buf)
+            FfiConverterBoolean.write(value.`isRereading`, buf)
+            FfiConverterDouble.write(value.`score`, buf)
+            FfiConverterDouble.write(value.`lastChapterRead`, buf)
+            FfiConverterOptionalString.write(value.`startDate`, buf)
+            FfiConverterOptionalString.write(value.`finishDate`, buf)
+    }
+}
+
+
+
+data class SyncMergedRef (
+    var `url`: kotlin.String
+    , 
+    /**
+     * True when the local entry won, false for remote.
+     */
+    var `localWon`: kotlin.Boolean
+    , 
+    var `sourceOrder`: kotlin.Long?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSyncMergedRef: FfiConverterRustBuffer<SyncMergedRef> {
+    override fun read(buf: ByteBuffer): SyncMergedRef {
+        return SyncMergedRef(
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SyncMergedRef) = (
+            FfiConverterString.allocationSize(value.`url`) +
+            FfiConverterBoolean.allocationSize(value.`localWon`) +
+            FfiConverterOptionalLong.allocationSize(value.`sourceOrder`)
+    )
+
+    override fun write(value: SyncMergedRef, buf: ByteBuffer) {
+            FfiConverterString.write(value.`url`, buf)
+            FfiConverterBoolean.write(value.`localWon`, buf)
+            FfiConverterOptionalLong.write(value.`sourceOrder`, buf)
+    }
+}
+
+
+
+data class SyncQueueCandidate (
+    var `chapterId`: kotlin.Long
+    , 
+    var `sourceOrder`: kotlin.Long
+    , 
+    var `downloaded`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSyncQueueCandidate: FfiConverterRustBuffer<SyncQueueCandidate> {
+    override fun read(buf: ByteBuffer): SyncQueueCandidate {
+        return SyncQueueCandidate(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SyncQueueCandidate) = (
+            FfiConverterLong.allocationSize(value.`chapterId`) +
+            FfiConverterLong.allocationSize(value.`sourceOrder`) +
+            FfiConverterBoolean.allocationSize(value.`downloaded`)
+    )
+
+    override fun write(value: SyncQueueCandidate, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`chapterId`, buf)
+            FfiConverterLong.write(value.`sourceOrder`, buf)
+            FfiConverterBoolean.write(value.`downloaded`, buf)
+    }
+}
+
+
+
+data class SyncQueuedEntry (
+    var `chapterId`: kotlin.Long
+    , 
+    var `sourceId`: kotlin.Long
+    , 
+    var `unmetered`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSyncQueuedEntry: FfiConverterRustBuffer<SyncQueuedEntry> {
+    override fun read(buf: ByteBuffer): SyncQueuedEntry {
+        return SyncQueuedEntry(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SyncQueuedEntry) = (
+            FfiConverterLong.allocationSize(value.`chapterId`) +
+            FfiConverterLong.allocationSize(value.`sourceId`) +
+            FfiConverterBoolean.allocationSize(value.`unmetered`)
+    )
+
+    override fun write(value: SyncQueuedEntry, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`chapterId`, buf)
+            FfiConverterLong.write(value.`sourceId`, buf)
+            FfiConverterBoolean.write(value.`unmetered`, buf)
+    }
+}
+
+
+
 /**
  * Translation queue job as exchanged with Kotlin. Kotlin: `TranslationJobSpec`.
  */
@@ -2528,38 +2716,6 @@ public object FfiConverterTypeTranslationProgress: FfiConverterRustBuffer<Transl
 /**
  * @suppress
  */
-public object FfiConverterOptionalUInt: FfiConverterRustBuffer<kotlin.UInt?> {
-    override fun read(buf: ByteBuffer): kotlin.UInt? {
-        if (buf.get().toInt() == 0) {
-            return null
-        }
-        return FfiConverterUInt.read(buf)
-    }
-
-    override fun allocationSize(value: kotlin.UInt?): ULong {
-        if (value == null) {
-            return 1UL
-        } else {
-            return 1UL + FfiConverterUInt.allocationSize(value)
-        }
-    }
-
-    override fun write(value: kotlin.UInt?, buf: ByteBuffer) {
-        if (value == null) {
-            buf.put(0)
-        } else {
-            buf.put(1)
-            FfiConverterUInt.write(value, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
 public object FfiConverterOptionalULong: FfiConverterRustBuffer<kotlin.ULong?> {
     override fun read(buf: ByteBuffer): kotlin.ULong? {
         if (buf.get().toInt() == 0) {
@@ -2582,6 +2738,70 @@ public object FfiConverterOptionalULong: FfiConverterRustBuffer<kotlin.ULong?> {
         } else {
             buf.put(1)
             FfiConverterULong.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalLong: FfiConverterRustBuffer<kotlin.Long?> {
+    override fun read(buf: ByteBuffer): kotlin.Long? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterLong.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Long?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterLong.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Long?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterLong.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
+    override fun read(buf: ByteBuffer): kotlin.String? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterString.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.String?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterString.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.String?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterString.write(value, buf)
         }
     }
 }
@@ -2680,6 +2900,34 @@ public object FfiConverterSequenceULong: FfiConverterRustBuffer<List<kotlin.ULon
 /**
  * @suppress
  */
+public object FfiConverterSequenceLong: FfiConverterRustBuffer<List<kotlin.Long>> {
+    override fun read(buf: ByteBuffer): List<kotlin.Long> {
+        val len = buf.getInt()
+        return List<kotlin.Long>(len) {
+            FfiConverterLong.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.Long>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterLong.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.Long>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterLong.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
     override fun read(buf: ByteBuffer): List<kotlin.String> {
         val len = buf.getInt()
@@ -2698,230 +2946,6 @@ public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.Str
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterString.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeBatchOcrBlock: FfiConverterRustBuffer<List<BatchOcrBlock>> {
-    override fun read(buf: ByteBuffer): List<BatchOcrBlock> {
-        val len = buf.getInt()
-        return List<BatchOcrBlock>(len) {
-            FfiConverterTypeBatchOcrBlock.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<BatchOcrBlock>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeBatchOcrBlock.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<BatchOcrBlock>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeBatchOcrBlock.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeBatchOcrMergeRequest: FfiConverterRustBuffer<List<BatchOcrMergeRequest>> {
-    override fun read(buf: ByteBuffer): List<BatchOcrMergeRequest> {
-        val len = buf.getInt()
-        return List<BatchOcrMergeRequest>(len) {
-            FfiConverterTypeBatchOcrMergeRequest.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<BatchOcrMergeRequest>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeBatchOcrMergeRequest.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<BatchOcrMergeRequest>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeBatchOcrMergeRequest.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeBatchOcrRegion: FfiConverterRustBuffer<List<BatchOcrRegion>> {
-    override fun read(buf: ByteBuffer): List<BatchOcrRegion> {
-        val len = buf.getInt()
-        return List<BatchOcrRegion>(len) {
-            FfiConverterTypeBatchOcrRegion.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<BatchOcrRegion>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeBatchOcrRegion.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<BatchOcrRegion>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeBatchOcrRegion.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeBatchOverlayRequest: FfiConverterRustBuffer<List<BatchOverlayRequest>> {
-    override fun read(buf: ByteBuffer): List<BatchOverlayRequest> {
-        val len = buf.getInt()
-        return List<BatchOverlayRequest>(len) {
-            FfiConverterTypeBatchOverlayRequest.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<BatchOverlayRequest>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeBatchOverlayRequest.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<BatchOverlayRequest>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeBatchOverlayRequest.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeBatchPlacedOverlay: FfiConverterRustBuffer<List<BatchPlacedOverlay>> {
-    override fun read(buf: ByteBuffer): List<BatchPlacedOverlay> {
-        val len = buf.getInt()
-        return List<BatchPlacedOverlay>(len) {
-            FfiConverterTypeBatchPlacedOverlay.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<BatchPlacedOverlay>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeBatchPlacedOverlay.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<BatchPlacedOverlay>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeBatchPlacedOverlay.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeBatchPrefetchPlan: FfiConverterRustBuffer<List<BatchPrefetchPlan>> {
-    override fun read(buf: ByteBuffer): List<BatchPrefetchPlan> {
-        val len = buf.getInt()
-        return List<BatchPrefetchPlan>(len) {
-            FfiConverterTypeBatchPrefetchPlan.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<BatchPrefetchPlan>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeBatchPrefetchPlan.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<BatchPrefetchPlan>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeBatchPrefetchPlan.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeBatchPrefetchRequest: FfiConverterRustBuffer<List<BatchPrefetchRequest>> {
-    override fun read(buf: ByteBuffer): List<BatchPrefetchRequest> {
-        val len = buf.getInt()
-        return List<BatchPrefetchRequest>(len) {
-            FfiConverterTypeBatchPrefetchRequest.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<BatchPrefetchRequest>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeBatchPrefetchRequest.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<BatchPrefetchRequest>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeBatchPrefetchRequest.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeBatchSplitRequest: FfiConverterRustBuffer<List<BatchSplitRequest>> {
-    override fun read(buf: ByteBuffer): List<BatchSplitRequest> {
-        val len = buf.getInt()
-        return List<BatchSplitRequest>(len) {
-            FfiConverterTypeBatchSplitRequest.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<BatchSplitRequest>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeBatchSplitRequest.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<BatchSplitRequest>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeBatchSplitRequest.write(it, buf)
         }
     }
 }
@@ -3156,6 +3180,342 @@ public object FfiConverterSequenceTypeSearchCandidate: FfiConverterRustBuffer<Li
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeSyncAnilistUpdate: FfiConverterRustBuffer<List<SyncAnilistUpdate>> {
+    override fun read(buf: ByteBuffer): List<SyncAnilistUpdate> {
+        val len = buf.getInt()
+        return List<SyncAnilistUpdate>(len) {
+            FfiConverterTypeSyncAnilistUpdate.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SyncAnilistUpdate>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSyncAnilistUpdate.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SyncAnilistUpdate>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSyncAnilistUpdate.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeSyncChapterKey: FfiConverterRustBuffer<List<SyncChapterKey>> {
+    override fun read(buf: ByteBuffer): List<SyncChapterKey> {
+        val len = buf.getInt()
+        return List<SyncChapterKey>(len) {
+            FfiConverterTypeSyncChapterKey.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SyncChapterKey>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSyncChapterKey.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SyncChapterKey>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSyncChapterKey.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeSyncChapterOutcome: FfiConverterRustBuffer<List<SyncChapterOutcome>> {
+    override fun read(buf: ByteBuffer): List<SyncChapterOutcome> {
+        val len = buf.getInt()
+        return List<SyncChapterOutcome>(len) {
+            FfiConverterTypeSyncChapterOutcome.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SyncChapterOutcome>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSyncChapterOutcome.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SyncChapterOutcome>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSyncChapterOutcome.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeSyncChapterPair: FfiConverterRustBuffer<List<SyncChapterPair>> {
+    override fun read(buf: ByteBuffer): List<SyncChapterPair> {
+        val len = buf.getInt()
+        return List<SyncChapterPair>(len) {
+            FfiConverterTypeSyncChapterPair.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SyncChapterPair>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSyncChapterPair.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SyncChapterPair>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSyncChapterPair.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeSyncEnqueueInput: FfiConverterRustBuffer<List<SyncEnqueueInput>> {
+    override fun read(buf: ByteBuffer): List<SyncEnqueueInput> {
+        val len = buf.getInt()
+        return List<SyncEnqueueInput>(len) {
+            FfiConverterTypeSyncEnqueueInput.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SyncEnqueueInput>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSyncEnqueueInput.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SyncEnqueueInput>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSyncEnqueueInput.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeSyncEnqueuePlan: FfiConverterRustBuffer<List<SyncEnqueuePlan>> {
+    override fun read(buf: ByteBuffer): List<SyncEnqueuePlan> {
+        val len = buf.getInt()
+        return List<SyncEnqueuePlan>(len) {
+            FfiConverterTypeSyncEnqueuePlan.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SyncEnqueuePlan>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSyncEnqueuePlan.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SyncEnqueuePlan>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSyncEnqueuePlan.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeSyncFormPair: FfiConverterRustBuffer<List<SyncFormPair>> {
+    override fun read(buf: ByteBuffer): List<SyncFormPair> {
+        val len = buf.getInt()
+        return List<SyncFormPair>(len) {
+            FfiConverterTypeSyncFormPair.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SyncFormPair>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSyncFormPair.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SyncFormPair>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSyncFormPair.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeSyncLibraryManga: FfiConverterRustBuffer<List<SyncLibraryManga>> {
+    override fun read(buf: ByteBuffer): List<SyncLibraryManga> {
+        val len = buf.getInt()
+        return List<SyncLibraryManga>(len) {
+            FfiConverterTypeSyncLibraryManga.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SyncLibraryManga>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSyncLibraryManga.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SyncLibraryManga>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSyncLibraryManga.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeSyncMalUpdate: FfiConverterRustBuffer<List<SyncMalUpdate>> {
+    override fun read(buf: ByteBuffer): List<SyncMalUpdate> {
+        val len = buf.getInt()
+        return List<SyncMalUpdate>(len) {
+            FfiConverterTypeSyncMalUpdate.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SyncMalUpdate>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSyncMalUpdate.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SyncMalUpdate>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSyncMalUpdate.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeSyncMergedRef: FfiConverterRustBuffer<List<SyncMergedRef>> {
+    override fun read(buf: ByteBuffer): List<SyncMergedRef> {
+        val len = buf.getInt()
+        return List<SyncMergedRef>(len) {
+            FfiConverterTypeSyncMergedRef.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SyncMergedRef>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSyncMergedRef.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SyncMergedRef>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSyncMergedRef.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeSyncQueueCandidate: FfiConverterRustBuffer<List<SyncQueueCandidate>> {
+    override fun read(buf: ByteBuffer): List<SyncQueueCandidate> {
+        val len = buf.getInt()
+        return List<SyncQueueCandidate>(len) {
+            FfiConverterTypeSyncQueueCandidate.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SyncQueueCandidate>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSyncQueueCandidate.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SyncQueueCandidate>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSyncQueueCandidate.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeSyncQueuedEntry: FfiConverterRustBuffer<List<SyncQueuedEntry>> {
+    override fun read(buf: ByteBuffer): List<SyncQueuedEntry> {
+        val len = buf.getInt()
+        return List<SyncQueuedEntry>(len) {
+            FfiConverterTypeSyncQueuedEntry.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SyncQueuedEntry>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSyncQueuedEntry.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SyncQueuedEntry>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSyncQueuedEntry.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeTranslationJobSpec: FfiConverterRustBuffer<List<TranslationJobSpec>> {
     override fun read(buf: ByteBuffer): List<TranslationJobSpec> {
         val len = buf.getInt()
@@ -3174,34 +3534,6 @@ public object FfiConverterSequenceTypeTranslationJobSpec: FfiConverterRustBuffer
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeTranslationJobSpec.write(it, buf)
-        }
-    }
-}
-
-
-
-
-/**
- * @suppress
- */
-public object FfiConverterSequenceOptionalUInt: FfiConverterRustBuffer<List<kotlin.UInt?>> {
-    override fun read(buf: ByteBuffer): List<kotlin.UInt?> {
-        val len = buf.getInt()
-        return List<kotlin.UInt?>(len) {
-            FfiConverterOptionalUInt.read(buf)
-        }
-    }
-
-    override fun allocationSize(value: List<kotlin.UInt?>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterOptionalUInt.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
-
-    override fun write(value: List<kotlin.UInt?>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterOptionalUInt.write(it, buf)
         }
     }
 }
@@ -3240,24 +3572,24 @@ public object FfiConverterSequenceSequenceUInt: FfiConverterRustBuffer<List<List
 /**
  * @suppress
  */
-public object FfiConverterSequenceSequenceTypeBatchOcrRegion: FfiConverterRustBuffer<List<List<BatchOcrRegion>>> {
-    override fun read(buf: ByteBuffer): List<List<BatchOcrRegion>> {
+public object FfiConverterSequenceSequenceTypeSyncFormPair: FfiConverterRustBuffer<List<List<SyncFormPair>>> {
+    override fun read(buf: ByteBuffer): List<List<SyncFormPair>> {
         val len = buf.getInt()
-        return List<List<BatchOcrRegion>>(len) {
-            FfiConverterSequenceTypeBatchOcrRegion.read(buf)
+        return List<List<SyncFormPair>>(len) {
+            FfiConverterSequenceTypeSyncFormPair.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<List<BatchOcrRegion>>): ULong {
+    override fun allocationSize(value: List<List<SyncFormPair>>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterSequenceTypeBatchOcrRegion.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterSequenceTypeSyncFormPair.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<List<BatchOcrRegion>>, buf: ByteBuffer) {
+    override fun write(value: List<List<SyncFormPair>>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterSequenceTypeBatchOcrRegion.write(it, buf)
+            FfiConverterSequenceTypeSyncFormPair.write(it, buf)
         }
     }
 }
@@ -3268,24 +3600,24 @@ public object FfiConverterSequenceSequenceTypeBatchOcrRegion: FfiConverterRustBu
 /**
  * @suppress
  */
-public object FfiConverterSequenceSequenceTypeBatchPlacedOverlay: FfiConverterRustBuffer<List<List<BatchPlacedOverlay>>> {
-    override fun read(buf: ByteBuffer): List<List<BatchPlacedOverlay>> {
+public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuffer<List<List<SyncMergedRef>>> {
+    override fun read(buf: ByteBuffer): List<List<SyncMergedRef>> {
         val len = buf.getInt()
-        return List<List<BatchPlacedOverlay>>(len) {
-            FfiConverterSequenceTypeBatchPlacedOverlay.read(buf)
+        return List<List<SyncMergedRef>>(len) {
+            FfiConverterSequenceTypeSyncMergedRef.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<List<BatchPlacedOverlay>>): ULong {
+    override fun allocationSize(value: List<List<SyncMergedRef>>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterSequenceTypeBatchPlacedOverlay.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterSequenceTypeSyncMergedRef.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<List<BatchPlacedOverlay>>, buf: ByteBuffer) {
+    override fun write(value: List<List<SyncMergedRef>>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterSequenceTypeBatchPlacedOverlay.write(it, buf)
+            FfiConverterSequenceTypeSyncMergedRef.write(it, buf)
         }
     }
 }
@@ -3364,23 +3696,6 @@ public object FfiConverterSequenceSequenceTypeBatchPlacedOverlay: FfiConverterRu
     
 
         /**
-         * Orders every page of a chapter for prefetching, nearest-first around `current_index`.
-         */ fun `chapterPrefetchOrder`(`currentIndex`: kotlin.Int, `pageCount`: kotlin.Int, `forward`: kotlin.Int, `backward`: kotlin.Int): List<kotlin.UInt> {
-            return FfiConverterSequenceUInt.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_komikku_rust_core_fn_func_chapter_prefetch_order(
-    
-        
-        FfiConverterInt.lower(`currentIndex`),
-        FfiConverterInt.lower(`pageCount`),
-        FfiConverterInt.lower(`forward`),
-        FfiConverterInt.lower(`backward`),_status)
-}
-    )
-    }
-    
-
-        /**
          * Version of the Rust core, surfaced in `RustCoreBridge.engineSummary()`.
          */ fun `coreVersion`(): kotlin.String {
             return FfiConverterString.lift(
@@ -3422,20 +3737,6 @@ public object FfiConverterSequenceSequenceTypeBatchPlacedOverlay: FfiConverterRu
         FfiConverterByteArray.lower(`bytes`),
         FfiConverterInt.lower(`maxRegions`),
         FfiConverterBoolean.lower(`rtlReadingOrder`),_status)
-}
-    )
-    }
-    
-
-        /**
-         * Computes the dominant ARGB colour for every pixel buffer in one bridge call.
-         */ fun `dominantColorsBatch`(`pages`: List<List<kotlin.UInt>>): List<kotlin.UInt?> {
-            return FfiConverterSequenceOptionalUInt.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_komikku_rust_core_fn_func_dominant_colors_batch(
-    
-        
-        FfiConverterSequenceSequenceUInt.lower(`pages`),_status)
 }
     )
     }
@@ -3624,20 +3925,6 @@ public object FfiConverterSequenceSequenceTypeBatchPlacedOverlay: FfiConverterRu
     
 
         /**
-         * Computes the crop offset for every split request in one bridge call.
-         */ fun `halfStartsBatch`(`requests`: List<BatchSplitRequest>): List<kotlin.UInt> {
-            return FfiConverterSequenceUInt.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_komikku_rust_core_fn_func_half_starts_batch(
-    
-        
-        FfiConverterSequenceTypeBatchSplitRequest.lower(`requests`),_status)
-}
-    )
-    }
-    
-
-        /**
          * Wraps text into bubbles and resolves overlaps for the given viewport.
          */ fun `layoutBubbles`(`bubbles`: List<BubbleInput>, `viewportWidthDp`: kotlin.Int, `viewportHeightDp`: kotlin.Int): List<BubbleLayout> {
             return FfiConverterSequenceTypeBubbleLayout.lift(
@@ -3654,20 +3941,6 @@ public object FfiConverterSequenceSequenceTypeBatchPlacedOverlay: FfiConverterRu
     
 
         /**
-         * Merges post-OCR regions for every page in one bridge call.
-         */ fun `mergeRegionsBatch`(`requests`: List<BatchOcrMergeRequest>): List<List<BatchOcrRegion>> {
-            return FfiConverterSequenceSequenceTypeBatchOcrRegion.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_komikku_rust_core_fn_func_merge_regions_batch(
-    
-        
-        FfiConverterSequenceTypeBatchOcrMergeRequest.lower(`requests`),_status)
-}
-    )
-    }
-    
-
-        /**
          * BLAKE3 hex digest of the raw page bytes.
          */ fun `pageBytesHash`(`bytes`: kotlin.ByteArray): kotlin.String {
             return FfiConverterString.lift(
@@ -3676,34 +3949,6 @@ public object FfiConverterSequenceSequenceTypeBatchPlacedOverlay: FfiConverterRu
     
         
         FfiConverterByteArray.lower(`bytes`),_status)
-}
-    )
-    }
-    
-
-        /**
-         * Places every page's translated overlays in one bridge call.
-         */ fun `placeOverlaysBatch`(`requests`: List<BatchOverlayRequest>): List<List<BatchPlacedOverlay>> {
-            return FfiConverterSequenceSequenceTypeBatchPlacedOverlay.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_komikku_rust_core_fn_func_place_overlays_batch(
-    
-        
-        FfiConverterSequenceTypeBatchOverlayRequest.lower(`requests`),_status)
-}
-    )
-    }
-    
-
-        /**
-         * Plans a prefetch window for every request in one bridge call.
-         */ fun `prefetchPlansBatch`(`requests`: List<BatchPrefetchRequest>): List<BatchPrefetchPlan> {
-            return FfiConverterSequenceTypeBatchPrefetchPlan.lift(
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_komikku_rust_core_fn_func_prefetch_plans_batch(
-    
-        
-        FfiConverterSequenceTypeBatchPrefetchRequest.lower(`requests`),_status)
 }
     )
     }
@@ -3791,6 +4036,91 @@ public object FfiConverterSequenceSequenceTypeBatchPlacedOverlay: FfiConverterRu
         FfiConverterInt.lower(`currentPage`),_status)
 }
     
+    
+
+        /**
+         * AniList update variables JSON for every track in one crossing.
+         * Empty string marks a per-track failure (caller falls back to Kotlin).
+         */ fun `syncAnilistUpdateVarsBatch`(`tracks`: List<SyncAnilistUpdate>): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_sync_anilist_update_vars_batch(
+    
+        
+        FfiConverterSequenceTypeSyncAnilistUpdate.lower(`tracks`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Chapter diff/merge for the whole library in one crossing: one pair per manga.
+         */ fun `syncChapterDiffBatch`(`pairs`: List<SyncChapterPair>): List<SyncChapterOutcome> {
+            return FfiConverterSequenceTypeSyncChapterOutcome.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_sync_chapter_diff_batch(
+    
+        
+        FfiConverterSequenceTypeSyncChapterPair.lower(`pairs`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Merge-only whole-library batch (no diff/patch output).
+         */ fun `syncChapterMergeBatch`(`pairs`: List<SyncChapterPair>): List<List<SyncMergedRef>> {
+            return FfiConverterSequenceSequenceTypeSyncMergedRef.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_sync_chapter_merge_batch(
+    
+        
+        FfiConverterSequenceTypeSyncChapterPair.lower(`pairs`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * MyAnimeList form pairs for every track in one crossing.
+         */ fun `syncMalUpdateFormBatch`(`tracks`: List<SyncMalUpdate>): List<List<SyncFormPair>> {
+            return FfiConverterSequenceSequenceTypeSyncFormPair.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_sync_mal_update_form_batch(
+    
+        
+        FfiConverterSequenceTypeSyncMalUpdate.lower(`tracks`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Download plan for the whole library in one crossing: one input per manga.
+         */ fun `syncPlanEnqueueBatch`(`inputs`: List<SyncEnqueueInput>): List<SyncEnqueuePlan> {
+            return FfiConverterSequenceTypeSyncEnqueuePlan.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_sync_plan_enqueue_batch(
+    
+        
+        FfiConverterSequenceTypeSyncEnqueueInput.lower(`inputs`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Whole-library download plan; the queue snapshot crosses the bridge once.
+         */ fun `syncPlanEnqueueLibrary`(`input`: SyncLibraryEnqueueInput): List<SyncEnqueuePlan> {
+            return FfiConverterSequenceTypeSyncEnqueuePlan.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_sync_plan_enqueue_library(
+    
+        
+        FfiConverterTypeSyncLibraryEnqueueInput.lower(`input`),_status)
+}
+    )
+    }
     
 
         /**
