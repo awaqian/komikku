@@ -5,6 +5,9 @@ import eu.kanade.domain.chapter.model.toSChapter
 import eu.kanade.domain.manga.interactor.GetExcludedScanlators
 import eu.kanade.domain.manga.interactor.UpdateManga
 import eu.kanade.domain.manga.model.toSManga
+// KMK -->
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
+// KMK <--
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.download.DownloadProvider
 import eu.kanade.tachiyomi.source.Source
@@ -61,8 +64,12 @@ class SyncChaptersWithSource(
         val now = ZonedDateTime.now()
         val nowMillis = now.toInstant().toEpochMilli()
 
-        val sourceChapters = rawSourceChapters
-            .distinctBy { it.url }
+        // KMK -->
+        val dedupedRawChapters = RustCoreBridge.dedupKeepIndices(rawSourceChapters.map { it.url })
+            ?.map { rawSourceChapters[it] }
+            ?: rawSourceChapters.distinctBy { it.url }
+        // KMK <--
+        val sourceChapters = dedupedRawChapters
             .mapIndexed { i, sChapter ->
                 Chapter.create()
                     .copyFromSChapter(sChapter)
@@ -74,17 +81,28 @@ class SyncChaptersWithSource(
 
         val newChapters = mutableListOf<Chapter>()
         val updatedChapters = mutableListOf<Chapter>()
-        val removedChapters = dbChapters.filterNot { dbChapter ->
-            sourceChapters.any { sourceChapter ->
-                dbChapter.url == sourceChapter.url
+        // KMK -->
+        val dedupDetection = RustCoreBridge.dedupDetectNewChapters(
+            sourceChapters.map { it.url },
+            dbChapters.map { it.url },
+        )
+        // KMK <--
+        val removedChapters = dedupDetection
+            ?.removedDbIndices
+            ?.map { dbChapters[it] }
+            // KMK -->
+            ?: dbChapters.filterNot { dbChapter ->
+                sourceChapters.any { sourceChapter ->
+                    dbChapter.url == sourceChapter.url
+                }
             }
-        }
+        // KMK <--
 
         // Used to not set upload date of older chapters
         // to a higher value than newer chapters
         var maxSeenUploadDate = 0L
 
-        for (sourceChapter in sourceChapters) {
+        for ((sourceIndex, sourceChapter) in sourceChapters.withIndex()) {
             var chapter = sourceChapter
 
             // Update metadata from source if necessary.
@@ -103,7 +121,15 @@ class SyncChaptersWithSource(
             )
             chapter = chapter.copy(chapterNumber = chapterNumber)
 
-            val dbChapter = dbChapters.find { it.url == chapter.url }
+            // KMK -->
+            val dbChapter = if (dedupDetection != null && chapter.url == sourceChapter.url) {
+                dedupDetection.dbIndexBySource.getOrNull(sourceIndex)
+                    ?.takeIf { it >= 0 }
+                    ?.let { dbChapters[it] }
+            } else {
+                dbChapters.find { it.url == chapter.url }
+            }
+            // KMK <--
 
             if (dbChapter == null) {
                 val toAddChapter = if (chapter.dateUpload == 0L) {

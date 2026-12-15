@@ -2852,3 +2852,45 @@ mod archive_batch_tests {
     }
 }
 // KMK <--
+
+// KMK --> dedup sector batch exports
+use crate::dedup::{
+    DedupChapterMatch, DedupChapterNumberGroup, DedupMangaEntry, DedupMangaGroup,
+    DedupNewChapters,
+};
+
+/// Indices kept by `distinctBy { url }` for a whole source chapter list.
+#[uniffi::export]
+pub fn dedup_keep_indices_batch(urls: Vec<String>) -> Vec<i64> {
+    crate::dedup::dedup_keep_indices(&urls)
+}
+
+/// New/removed chapter detection for a whole manga in one crossing.
+#[uniffi::export]
+pub fn dedup_detect_new_chapters_batch(
+    source_urls: Vec<String>,
+    db_urls: Vec<String>,
+) -> DedupNewChapters {
+    crate::dedup::detect_new_chapters(&source_urls, &db_urls)
+}
+
+/// Duplicate library manga groups (same lowercase title, different id).
+#[uniffi::export]
+pub fn dedup_duplicate_manga_groups_batch(
+    entries: Vec<DedupMangaEntry>,
+) -> Vec<DedupMangaGroup> {
+    crate::dedup::duplicate_manga_groups(&entries)
+}
+
+/// Colliding recognized chapter numbers inside one manga.
+#[uniffi::export]
+pub fn dedup_duplicate_chapter_numbers_batch(
+    numbers: Vec<f64>,
+) -> Vec<DedupChapterNumberGroup> {
+    crate::dedup::duplicate_chapter_number_groups(&numbers)
+}
+
+// Referenced so the record types stay part of the exported surface docs.
+#[allow(dead_code)]
+fn dedup_record_anchor(_: DedupChapterMatch) {}
+// KMK <--
