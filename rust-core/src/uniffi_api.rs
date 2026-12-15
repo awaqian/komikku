@@ -621,21 +621,29 @@ pub fn prefetch_plans_batch(requests: Vec<BatchPrefetchRequest>) -> Vec<BatchPre
 /// boundary twice per page (`page_bytes_hash` + `translation_cache_key`).
 #[uniffi::export]
 pub fn prepare_page_keys_batch(requests: Vec<PageKeyRequest>) -> Vec<PageKeyResult> {
+    // Fused production path, built on the two batch primitives so the whole
+    // list is hashed in one pass and keyed in one pass.
+    let hashes = page_hashes_batch(requests.iter().map(|request| request.bytes.clone()).collect());
+    let cache_keys = cache_keys_batch(
+        requests
+            .iter()
+            .zip(&hashes)
+            .map(|(request, page_hash)| CacheKeyRequest {
+                page_hash: page_hash.clone(),
+                target_lang: request.target_lang.clone(),
+                model_id: request.model_id.clone(),
+                prompt_version: request.prompt_version,
+            })
+            .collect(),
+    );
     requests
         .into_iter()
-        .map(|request| {
-            let page_hash = crate::hash::hash_page_bytes(&request.bytes);
-            let cache_key = cache_key_for(
-                &page_hash,
-                &request.target_lang,
-                &request.model_id,
-                request.prompt_version,
-            );
-            PageKeyResult {
-                page_index: request.page_index,
-                page_hash,
-                cache_key,
-            }
+        .zip(hashes)
+        .zip(cache_keys)
+        .map(|((request, page_hash), cache_key)| PageKeyResult {
+            page_index: request.page_index,
+            page_hash,
+            cache_key,
         })
         .collect()
 }

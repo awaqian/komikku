@@ -16,15 +16,19 @@ import kotlin.math.roundToInt
 import eu.kanade.tachiyomi.core.rust.uniffi.BatchOcrBlock as UniFfiBatchOcrBlock
 import eu.kanade.tachiyomi.core.rust.uniffi.BatchOcrMergeRequest as UniFfiBatchOcrMergeRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.BatchOverlayRequest as UniFfiBatchOverlayRequest
+import eu.kanade.tachiyomi.core.rust.uniffi.BatchPrefetchRequest as UniFfiBatchPrefetchRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.BatchSplitRequest as UniFfiBatchSplitRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.BubbleInput as UniFfiBubbleInput
 import eu.kanade.tachiyomi.core.rust.uniffi.BubbleLayout as UniFfiBubbleLayout
+import eu.kanade.tachiyomi.core.rust.uniffi.CacheKeyRequest as UniFfiCacheKeyRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainChapterReadFlag as UniFfiDomainChapterReadFlag
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainRetryAttempt as UniFfiDomainRetryAttempt
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainScheduleInput as UniFfiDomainScheduleInput
 import eu.kanade.tachiyomi.core.rust.uniffi.JobOutcome as UniFfiJobOutcome
 import eu.kanade.tachiyomi.core.rust.uniffi.LumaImageInput as UniFfiLumaImageInput
+import eu.kanade.tachiyomi.core.rust.uniffi.PageDetectRequest as UniFfiPageDetectRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.PageKeyRequest as UniFfiPageKeyRequest
+import eu.kanade.tachiyomi.core.rust.uniffi.PageLayoutRequest as UniFfiPageLayoutRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.RectF as UniFfiRectF
 import eu.kanade.tachiyomi.core.rust.uniffi.SyncAnilistUpdate as UniFfiSyncAnilistUpdate
 import eu.kanade.tachiyomi.core.rust.uniffi.SyncChapterKey as UniFfiSyncChapterKey
@@ -44,11 +48,13 @@ import eu.kanade.tachiyomi.core.rust.uniffi.batchReadIndices as rustBatchReadInd
 import eu.kanade.tachiyomi.core.rust.uniffi.batchResponseSlices as rustBatchResponseSlices
 import eu.kanade.tachiyomi.core.rust.uniffi.batchRetryDelays as rustBatchRetryDelays
 import eu.kanade.tachiyomi.core.rust.uniffi.batchSchedule as rustBatchSchedule
+import eu.kanade.tachiyomi.core.rust.uniffi.cacheKeysBatch as rustCacheKeysBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.cbzExtractMappedToFiles as rustCbzExtractMappedToFiles
 import eu.kanade.tachiyomi.core.rust.uniffi.chapterPrefetchOrder as rustChapterPrefetchOrder
 import eu.kanade.tachiyomi.core.rust.uniffi.coreVersion as rustCoreVersion
 import eu.kanade.tachiyomi.core.rust.uniffi.decodeAndResize as rustDecodeAndResize
 import eu.kanade.tachiyomi.core.rust.uniffi.detectBubbleCandidates as rustDetectBubbleCandidates
+import eu.kanade.tachiyomi.core.rust.uniffi.detectBubblesBatch as rustDetectBubblesBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.dominantColorsBatch as rustDominantColorsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupDigestBatch as rustBackupDigestBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupPackBatch as rustBackupPackBatch
@@ -60,15 +66,21 @@ import eu.kanade.tachiyomi.core.rust.uniffi.ffiOpenBackup as rustOpenBackup
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiSealBackup as rustSealBackup
 import eu.kanade.tachiyomi.core.rust.uniffi.halfStartsBatch as rustHalfStartsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubbles as rustLayoutBubbles
+import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubblesBatch as rustLayoutBubblesBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.mergeRegionsBatch as rustMergeRegionsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.pageBytesHash as rustPageBytesHash
+import eu.kanade.tachiyomi.core.rust.uniffi.pageHashesBatch as rustPageHashesBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.placeOverlaysBatch as rustPlaceOverlaysBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.prefetchPlansBatch as rustPrefetchPlansBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.preparePageKeysBatch as rustPreparePageKeysBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.queueCancelChapter as rustQueueCancelChapter
 import eu.kanade.tachiyomi.core.rust.uniffi.queueEnqueueChapter as rustQueueEnqueueChapter
 import eu.kanade.tachiyomi.core.rust.uniffi.queueMarkDone as rustQueueMarkDone
+import eu.kanade.tachiyomi.core.rust.uniffi.queueMarkDoneBatch as rustQueueMarkDoneBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.queueNextJob as rustQueueNextJob
+import eu.kanade.tachiyomi.core.rust.uniffi.queueNextJobs as rustQueueNextJobs
 import eu.kanade.tachiyomi.core.rust.uniffi.queueProgress as rustQueueProgress
+import eu.kanade.tachiyomi.core.rust.uniffi.queueProgressBatch as rustQueueProgressBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.queueReprioritize as rustQueueReprioritize
 import eu.kanade.tachiyomi.core.rust.uniffi.queueTick as rustQueueTick
 import eu.kanade.tachiyomi.core.rust.uniffi.rankRecommendationUrlsMulti as rustRankRecommendationUrlsMulti
@@ -181,6 +193,44 @@ data class RustJobOutcome(
 data class RustQueueTick(
     val jobs: List<RustTranslationJob>,
     val progress: Map<Long, RustChapterProgress>,
+)
+
+/** One cache-key question for [RustCoreBridge.cacheKeysBatch]. */
+data class RustCacheKeyRequest(
+    val page_hash: String,
+    val target_lang: String,
+    val model_id: String,
+    val prompt_version: Int = 1,
+)
+
+/** One prefetch-window question for [RustCoreBridge.prefetchPlansBatch]. */
+data class RustPrefetchRequest(
+    val current_index: Int,
+    val page_count: Int,
+    val forward: Int,
+    val backward: Int,
+)
+
+/** Prefetch plan: nearest-first indices, first [forward_len] of them ahead. */
+data class RustPrefetchPlan(
+    val indices: List<Int>,
+    val forward_len: Int,
+)
+
+/** One page of bubble detection for [RustCoreBridge.detectBubblesBatch]. */
+data class RustDetectRequest(
+    val page_index: Int,
+    val bytes: ByteArray,
+    val max_regions: Int = 24,
+    val rtl_reading_order: Boolean = true,
+)
+
+/** One page of bubble layout for [RustCoreBridge.layoutBubblesBatch]. */
+data class RustLayoutPageRequest(
+    val page_index: Int,
+    val bubbles: List<RustLayoutInputBubble>,
+    val viewport_width_dp: Int,
+    val viewport_height_dp: Int,
 )
 
 /** One manga row for [RustCoreBridge.domainSchedule]; mirrors `FetchInterval` inputs. */
@@ -500,6 +550,176 @@ object RustCoreBridge {
         val jobs = ArrayList<RustTranslationJob>(limit)
         repeat(limit) { fallbackQueue.nextJob()?.let(jobs::add) }
         return RustQueueTick(jobs = jobs, progress = progress)
+    }
+
+    /** Page hashes for a whole list in one crossing; Kotlin SHA-256 fallback per page. */
+    fun pageHashesBatch(pages: List<ByteArray>): List<String> {
+        if (pages.isEmpty()) return emptyList()
+        if (isNativeLoaded) {
+            val result = runCatching { rustPageHashesBatch(pages) }.getOrNull()
+            if (result != null && result.size == pages.size && result.none(String::isBlank)) return result
+        }
+        return pages.map { hashPageBytes(it) }
+    }
+
+    /** Translation cache keys for a whole list in one crossing; legacy fallback per item. */
+    fun cacheKeysBatch(requests: List<RustCacheKeyRequest>): List<String> {
+        if (requests.isEmpty()) return emptyList()
+        if (isNativeLoaded) {
+            val result = runCatching {
+                rustCacheKeysBatch(
+                    requests.map {
+                        UniFfiCacheKeyRequest(it.page_hash, it.target_lang, it.model_id, it.prompt_version)
+                    },
+                )
+            }.getOrNull()
+            if (result != null && result.size == requests.size && result.none(String::isBlank)) return result
+        }
+        return requests.map {
+            translationCacheKey(it.page_hash, it.target_lang, it.model_id, it.prompt_version)
+        }
+    }
+
+    /** Prefetch window plan per request in one crossing; Kotlin window fallback. */
+    fun prefetchPlansBatch(requests: List<RustPrefetchRequest>): List<RustPrefetchPlan> {
+        if (requests.isEmpty()) return emptyList()
+        if (isNativeLoaded) {
+            val result = runCatching {
+                rustPrefetchPlansBatch(
+                    requests.map {
+                        UniFfiBatchPrefetchRequest(it.current_index, it.page_count, it.forward, it.backward)
+                    },
+                ).map { RustPrefetchPlan(it.indices.map { index -> index.toInt() }, it.forwardLen) }
+            }.getOrNull()
+            val valid = result != null && result.size == requests.size &&
+                result.zip(requests).all { (plan, request) ->
+                    plan.forward_len in 0..plan.indices.size &&
+                        plan.indices.distinct().size == plan.indices.size &&
+                        plan.indices.all { it in 0 until request.page_count } &&
+                        request.current_index !in plan.indices
+                }
+            if (valid) return result
+        }
+        return requests.map { request ->
+            if (request.page_count <= 0 || request.current_index !in 0 until request.page_count) {
+                RustPrefetchPlan(emptyList(), 0)
+            } else {
+                val forward = (
+                    request.current_index + 1..minOf(
+                        request.page_count - 1,
+                        request.current_index + request.forward.coerceAtLeast(0),
+                    )
+                    ).toList()
+                val backward = (
+                    request.current_index - 1 downTo maxOf(
+                        0,
+                        request.current_index - request.backward.coerceAtLeast(0),
+                    )
+                    ).toList()
+                RustPrefetchPlan(forward + backward, forward.size)
+            }
+        }
+    }
+
+    /**
+     * Bubble candidates for every page in one crossing, keyed by page index.
+     * Fallback is the legacy per-page [detectBubbleCandidates] path.
+     */
+    fun detectBubblesBatch(requests: List<RustDetectRequest>): Map<Int, List<RustNormalizedRect>> {
+        if (requests.isEmpty()) return emptyMap()
+        if (isNativeLoaded) {
+            val result = runCatching {
+                rustDetectBubblesBatch(
+                    requests.map {
+                        UniFfiPageDetectRequest(it.page_index, it.bytes, it.max_regions, it.rtl_reading_order)
+                    },
+                ).associate { page -> page.pageIndex to page.rects.map { it.toRust() } }
+            }.getOrNull()
+            if (result != null && result.keys == requests.map { it.page_index }.toSet()) return result
+        }
+        return requests.associate { request ->
+            request.page_index to detectBubbleCandidates(request.bytes, request.max_regions, request.rtl_reading_order)
+        }
+    }
+
+    /**
+     * Laid-out bubbles for every page in one crossing, keyed by page index.
+     * Fallback is the legacy per-page [computeBubbleLayouts] path.
+     */
+    fun layoutBubblesBatch(requests: List<RustLayoutPageRequest>): Map<Int, List<RustLaidOutBubble>> {
+        if (requests.isEmpty()) return emptyMap()
+        if (isNativeLoaded) {
+            val result = runCatching {
+                rustLayoutBubblesBatch(
+                    requests.map { request ->
+                        UniFfiPageLayoutRequest(
+                            request.page_index,
+                            request.bubbles.map {
+                                UniFfiBubbleInput(it.id, it.rect.toUniFfi(), it.text, it.font_scale)
+                            },
+                            request.viewport_width_dp,
+                            request.viewport_height_dp,
+                        )
+                    },
+                ).associate { page ->
+                    page.pageIndex to page.bubbles.map { bubble ->
+                        RustLaidOutBubble(
+                            bubble.id,
+                            bubble.rect.toRust(),
+                            bubble.lines,
+                            bubble.fontSizeSp,
+                            bubble.lineHeightSp,
+                            bubble.horizontalPaddingDp,
+                            bubble.verticalPaddingDp,
+                        )
+                    }
+                }
+            }.getOrNull()
+            if (result != null && result.keys == requests.map { it.page_index }.toSet()) return result
+        }
+        return requests.associate { request ->
+            request.page_index to computeBubbleLayouts(
+                request.bubbles,
+                request.viewport_width_dp,
+                request.viewport_height_dp,
+            )
+        }
+    }
+
+    /** Up to [limit] next jobs in one crossing; fallback queue hands out the same way. */
+    fun queueNextJobs(limit: Int): List<RustTranslationJob> {
+        if (limit <= 0) return emptyList()
+        if (isNativeLoaded) {
+            runCatching { rustQueueNextJobs(limit).map { it.toRust() } }.getOrNull()?.let { return it }
+        }
+        return List(limit.coerceAtMost(MAX_BATCH_LIMIT)) { fallbackQueue.nextJob() }.filterNotNull()
+    }
+
+    /** Reports finished jobs in one crossing, returning progress per touched chapter. */
+    fun queueMarkDoneBatch(done: List<RustJobOutcome>): Map<Long, RustChapterProgress> {
+        if (done.isEmpty()) return emptyMap()
+        if (isNativeLoaded) {
+            val result = runCatching {
+                rustQueueMarkDoneBatch(
+                    done.map { UniFfiJobOutcome(it.chapter_id, it.job_id, it.success) },
+                ).associate { it.chapterId to it.toRust() }
+            }.getOrNull()
+            if (result != null) return result
+        }
+        done.forEach { fallbackQueue.markDone(it.chapter_id, it.job_id, it.success) }
+        return done.map { it.chapter_id }.distinct().associateWith { fallbackQueue.progress(it) }
+    }
+
+    /** Progress snapshot per chapter in one crossing; fallback queue otherwise. */
+    fun queueProgressBatch(chapterIds: List<Long>): Map<Long, RustChapterProgress> {
+        if (chapterIds.isEmpty()) return emptyMap()
+        if (isNativeLoaded) {
+            val result = runCatching {
+                rustQueueProgressBatch(chapterIds).associate { it.chapterId to it.toRust() }
+            }.getOrNull()
+            if (result != null && result.keys.containsAll(chapterIds)) return result
+        }
+        return chapterIds.associateWith { fallbackQueue.progress(it) }
     }
     // KMK <--
 

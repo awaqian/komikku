@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.core.rust.RustLayoutInputBubble
+import eu.kanade.tachiyomi.core.rust.RustLayoutPageRequest
 import eu.kanade.tachiyomi.core.rust.RustOverlayRequest
 import tachiyomi.presentation.core.theme.Im0oTokens
 import kotlin.math.roundToInt
@@ -80,7 +81,20 @@ fun TranslationOverlayLayer(
                     font_scale = fontScale,
                 )
             }
-            RustCoreBridge.computeBubbleLayouts(inputs, vwDp, vhDp)
+            // KMK -->
+            // layout_bubbles_batch crossing; bridge falls back to the legacy
+            // per-page layout (then pure Kotlin) when native is absent.
+            RustCoreBridge.layoutBubblesBatch(
+                listOf(
+                    RustLayoutPageRequest(
+                        page_index = pageResult.pageIndex,
+                        bubbles = inputs,
+                        viewport_width_dp = vwDp,
+                        viewport_height_dp = vhDp,
+                    ),
+                ),
+            )[pageResult.pageIndex].orEmpty()
+            // KMK <--
         }
 
         val bubbleMap = remember(pageResult.cacheKey) {

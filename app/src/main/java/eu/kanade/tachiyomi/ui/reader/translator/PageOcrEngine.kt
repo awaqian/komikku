@@ -10,6 +10,7 @@ import com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions
 import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import eu.kanade.tachiyomi.core.rust.RustCoreBridge
+import eu.kanade.tachiyomi.core.rust.RustDetectRequest
 import eu.kanade.tachiyomi.core.rust.RustNormalizedRect
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -44,14 +45,26 @@ class PageOcrEngine {
     suspend fun extractRegionsOnDevice(
         imageBytes: ByteArray,
         rtlReadingOrder: Boolean,
+        // KMK -->
+        pageIndex: Int = 0,
+        // KMK <--
     ): Pair<String, List<OcrRegion>> {
         if (imageBytes.isEmpty()) return "empty" to emptyList()
 
-        val bubbleCandidates = RustCoreBridge.detectBubbleCandidates(
-            bytes = imageBytes,
-            maxRegions = 28,
-            rtlReadingOrder = rtlReadingOrder,
-        )
+        // KMK -->
+        // detect_bubbles_batch crossing; bridge falls back to the legacy
+        // per-page detector (then pure Kotlin) when native is absent.
+        val bubbleCandidates = RustCoreBridge.detectBubblesBatch(
+            listOf(
+                RustDetectRequest(
+                    page_index = pageIndex,
+                    bytes = imageBytes,
+                    max_regions = 28,
+                    rtl_reading_order = rtlReadingOrder,
+                ),
+            ),
+        )[pageIndex].orEmpty()
+        // KMK <--
 
         val opts = BitmapFactory.Options().apply {
             val probe = BitmapFactory.Options().apply { inJustDecodeBounds = true }

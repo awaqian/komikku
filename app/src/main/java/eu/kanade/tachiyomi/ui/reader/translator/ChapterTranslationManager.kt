@@ -1,7 +1,9 @@
 package eu.kanade.tachiyomi.ui.reader.translator
 
 import android.content.Context
+import eu.kanade.tachiyomi.core.rust.RustChapterProgress
 import eu.kanade.tachiyomi.core.rust.RustCoreBridge
+import eu.kanade.tachiyomi.core.rust.RustJobOutcome
 import eu.kanade.tachiyomi.core.rust.RustTranslationJob
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.loader.HttpPageLoader
@@ -248,16 +250,36 @@ class ChapterTranslationManager(
 
         workerJobs = List(2) {
             scope.launch {
+                // KMK -->
+                // Batch queue wiring: first hand-out via queue_next_jobs,
+                // every later round via queue_tick (mark-done + progress
+                // snapshot + next job in one crossing). The bridge falls
+                // back to the Kotlin queue when native is absent.
+                var pendingDone: RustJobOutcome? = null
+                var firstHandout = true
                 while (
                     _status.value.enabled &&
                     activeChapterId == expectedChapterId &&
                     chapterGeneration.get() == expectedGeneration
                 ) {
-                    val job = RustCoreBridge.nextJob() ?: break
+                    val job = if (firstHandout) {
+                        firstHandout = false
+                        RustCoreBridge.queueNextJobs(1).firstOrNull()
+                    } else {
+                        val tick = RustCoreBridge.tickQueue(
+                            done = listOfNotNull(pendingDone),
+                            nextLimit = 1,
+                            progressChapters = listOf(expectedChapterId),
+                        )
+                        pendingDone = null
+                        tick.progress[expectedChapterId]?.let { applyProgress(it, expectedGeneration) }
+                        tick.jobs.firstOrNull()
+                    } ?: break
                     if (job.chapter_id != expectedChapterId || chapterGeneration.get() != expectedGeneration) {
-                        RustCoreBridge.markDone(job.chapter_id, job.job_id, success = false)
+                        pendingDone = RustJobOutcome(job.chapter_id, job.job_id, success = false)
                         continue
                     }
+                    // KMK <--
 
                     val success = runCatching {
                         processPageJob(job, expectedGeneration)
@@ -270,18 +292,29 @@ class ChapterTranslationManager(
                         }
                     }.getOrDefault(false)
 
+                    // KMK -->
                     if (chapterGeneration.get() == expectedGeneration && activeChapterId == expectedChapterId) {
-                        RustCoreBridge.markDone(job.chapter_id, job.job_id, success)
-                        refreshProgressFromRust(expectedChapterId, expectedGeneration)
+                        pendingDone = RustJobOutcome(job.chapter_id, job.job_id, success)
+                    }
+                }
+                // Flush a finished job the loop never ticked (queue_mark_done_batch).
+                pendingDone?.let { done ->
+                    // Stale-chapter outcomes always report (as the old loop
+                    // did); own-chapter ones only in the same generation.
+                    if (done.chapter_id != expectedChapterId ||
+                        (chapterGeneration.get() == expectedGeneration && activeChapterId == expectedChapterId)
+                    ) {
+                        RustCoreBridge.queueMarkDoneBatch(listOf(done))
                     }
                 }
 
                 if (activeChapterId == expectedChapterId && chapterGeneration.get() == expectedGeneration) {
-                    val prog = RustCoreBridge.progress(expectedChapterId)
-                    if (prog.pending == 0) {
+                    val prog = RustCoreBridge.queueProgressBatch(listOf(expectedChapterId))[expectedChapterId]
+                    if (prog?.pending == 0) {
                         _status.update { it.copy(isProcessing = false) }
                     }
                 }
+                // KMK <--
             }
         }
     }
@@ -323,18 +356,25 @@ class ChapterTranslationManager(
         currentCoroutineContext().ensureActive()
         if (chapterGeneration.get() != expectedGeneration) return false
 
-        val pageHash = RustCoreBridge.hashPageBytes(bytes)
         val targetLang = _status.value.targetLanguage
         val modelId = preferences.apiModel.get().trim().ifBlank { "default" }
         val rtlOrder = preferences.readingOrderRtl.get()
         val modeTag = "on-device-${if (rtlOrder) "rtl" else "ltr"}"
 
-        val cacheKey = RustCoreBridge.translationCacheKey(
-            pageHash = pageHash,
+        // KMK -->
+        // Hash + cache key in one prepare_page_keys_batch crossing (built on
+        // page_hashes_batch + cache_keys_batch in Rust); Kotlin fallback in
+        // the bridge when native is absent.
+        val pageKey = RustCoreBridge.pageKey(
+            pageIndex = job.page_index,
+            bytes = bytes,
             targetLang = targetLang.code,
             modelId = "$modelId:$modeTag",
             promptVersion = 2,
         )
+        val pageHash = pageKey.page_hash
+        val cacheKey = pageKey.cache_key
+        // KMK <--
 
         cacheStore.get(cacheKey)?.let { cached ->
             if (chapterGeneration.get() == expectedGeneration) {
@@ -349,6 +389,7 @@ class ChapterTranslationManager(
             val (engine, regions) = ocrEngine.extractRegionsOnDevice(
                 imageBytes = bytes,
                 rtlReadingOrder = rtlOrder,
+                pageIndex = job.page_index,
             )
             engine to translator.translateOcrRegions(regions, targetLang)
         }
@@ -378,7 +419,14 @@ class ChapterTranslationManager(
 
     private fun refreshProgressFromRust(chapterId: Long, expectedGeneration: Long) {
         if (chapterGeneration.get() != expectedGeneration || activeChapterId != chapterId) return
-        val p = RustCoreBridge.progress(chapterId)
+        // KMK -->
+        val p = RustCoreBridge.queueProgressBatch(listOf(chapterId))[chapterId] ?: return
+        applyProgress(p, expectedGeneration)
+    }
+
+    private fun applyProgress(p: RustChapterProgress, expectedGeneration: Long) {
+        if (chapterGeneration.get() != expectedGeneration || activeChapterId != p.chapter_id) return
+        // KMK <--
         val total = maxOf(activeChapter?.pages?.size ?: 0, p.total)
         val completed = maxOf(p.completed, _pageResults.value.size).coerceAtMost(total)
         _status.update {
