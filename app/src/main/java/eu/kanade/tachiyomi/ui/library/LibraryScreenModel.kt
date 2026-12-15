@@ -24,6 +24,7 @@ import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
 import eu.kanade.presentation.manga.DownloadAction
 import eu.kanade.presentation.util.formattedMessage
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -944,6 +945,11 @@ class LibraryScreenModel(
     private fun downloadNextChapters(amount: Int?) {
         val mangas = state.value.selectedManga
         screenModelScope.launchNonCancellable {
+            // KMK -->
+            // Collected first so the whole selection enqueues as one library
+            // batch; order and per-manga chapter selection are unchanged.
+            val entries = mutableListOf<Pair<Manga, List<Chapter>>>()
+            // KMK <--
             mangas.forEach { manga ->
                 // SY -->
                 if (manga.source == MERGED_SOURCE_ID) {
@@ -965,7 +971,9 @@ class LibraryScreenModel(
                                     )
                             }
 
-                            downloadManager.downloadChapters(mergedManga, downloadChapters)
+                            // KMK -->
+                            entries.add(mergedManga to downloadChapters)
+                            // KMK <--
                         }
 
                     return@forEach
@@ -987,14 +995,20 @@ class LibraryScreenModel(
                     }
                     .let { if (amount != null) it.take(amount) else it }
 
-                downloadManager.downloadChapters(manga, chapters)
+                // KMK -->
+                entries.add(manga to chapters)
             }
+            downloadManager.downloadChaptersLibrary(entries)
+            // KMK <--
         }
     }
 
     private fun downloadBookmarkedChapters() {
         val mangas = state.value.selectedManga
         screenModelScope.launchNonCancellable {
+            // KMK -->
+            val entries = mutableListOf<Pair<Manga, List<Chapter>>>()
+            // KMK <--
             mangas.forEach { manga ->
                 // SY -->
                 if (manga.source == MERGED_SOURCE_ID) {
@@ -1015,7 +1029,9 @@ class LibraryScreenModel(
                                     )
                             }
 
-                            downloadManager.downloadChapters(mergedManga, downloadChapters)
+                            // KMK -->
+                            entries.add(mergedManga to downloadChapters)
+                            // KMK <--
                         }
 
                     return@forEach
@@ -1035,8 +1051,11 @@ class LibraryScreenModel(
                                 manga.source,
                             )
                     }
-                downloadManager.downloadChapters(manga, chapters)
+                // KMK -->
+                entries.add(manga to chapters)
             }
+            downloadManager.downloadChaptersLibrary(entries)
+            // KMK <--
         }
     }
 
@@ -1225,7 +1244,11 @@ class LibraryScreenModel(
             val removeSet = removeCategories.toSet()
             mangaList.forEach { manga ->
                 val existingIds = favoritesById[manga.id]?.libraryManga?.categories
-                    ?.fastFilterNot { it == UNCATEGORIZED_ID }
+                    ?.let { ids ->
+                        // Rust domain batch strips the system category; Kotlin rule is the fallback.
+                        RustCoreBridge.domainCategoryIds(ids)
+                            ?: ids.fastFilterNot { it == UNCATEGORIZED_ID }
+                    }
                     ?: getCategories.await(manga.id).map { it.id }
                 val categoryIds = existingIds
                     .subtract(removeSet)

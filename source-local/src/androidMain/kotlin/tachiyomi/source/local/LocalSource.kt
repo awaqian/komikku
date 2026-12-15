@@ -58,6 +58,14 @@ class LocalSource(
     // SY -->
     private val allowHiddenFiles: () -> Boolean,
     // SY <--
+    // KMK -->
+    /**
+     * Optional native parser for legacy `details.json` bytes, injected by the app
+     * layer (this module cannot depend on the app's Rust bridge). Returning null
+     * keeps the Kotlin decoder below as the fallback.
+     */
+    private val legacyDetailsParser: ((ByteArray) -> MangaDetails?)? = null,
+    // KMK <--
 ) : Source, UnmeteredSource {
 
     private val json: Json by injectLazy()
@@ -256,7 +264,18 @@ class LocalSource(
                 // Old custom JSON format
                 // TODO: remove support for this entirely after a while
                 legacyJsonDetailsFile != null -> {
-                    json.decodeFromStream<MangaDetails>(legacyJsonDetailsFile.openInputStream()).run {
+                    // KMK -->
+                    // Native parser caps documents at 256 KiB; larger files keep
+                    // the original streaming Kotlin decode untouched.
+                    val legacyDetails = if (legacyJsonDetailsFile.length() in 1..262_144L) {
+                        val legacyBytes = legacyJsonDetailsFile.openInputStream().use { it.readBytes() }
+                        legacyDetailsParser?.invoke(legacyBytes)
+                            ?: json.decodeFromString<MangaDetails>(legacyBytes.decodeToString())
+                    } else {
+                        json.decodeFromStream<MangaDetails>(legacyJsonDetailsFile.openInputStream())
+                    }
+                    legacyDetails.run {
+                        // KMK <--
                         title?.let { manga.title = it }
                         author?.let { manga.author = it }
                         artist?.let { manga.artist = it }

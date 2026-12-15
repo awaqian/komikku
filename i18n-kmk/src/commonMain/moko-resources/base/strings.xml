@@ -247,4 +247,7 @@
     <!-- Auto-Translate -->
     <string name="pref_category_auto_translate">Auto-Translate Komik</string>
     <string name="pref_auto_translate_summary">Overlay terjemahan, ML Kit OCR lokal, endpoint OpenAI/Sub2API, dan privasi</string>
+    <!-- Encrypted backup -->
+    <string name="backup_encrypted_password_required">This backup is encrypted and needs a password</string>
+    <string name="backup_encrypted_wrong_password">Wrong backup password or the backup file is damaged</string>
 </resources>

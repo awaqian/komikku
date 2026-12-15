@@ -3,6 +3,8 @@ package eu.kanade.tachiyomi.data.track.myanimelist
 import android.net.Uri
 import androidx.core.net.toUri
 import eu.kanade.domain.track.service.TrackPreferences
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
+import eu.kanade.tachiyomi.core.rust.RustMalUpdate
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.model.TrackMangaMetadata
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
@@ -115,17 +117,37 @@ class MyAnimeListApi(
 
     suspend fun updateItem(track: Track): Track {
         return withIOContext {
+            // KMK -->
+            // Form pairs from the Rust tracker batch, checked pair by pair
+            // against the values Kotlin would add; any mismatch or native
+            // failure keeps the Kotlin form below.
+            val expectedPairs = buildList {
+                add("status" to (track.toMyAnimeListStatus() ?: "reading"))
+                add("is_rereading" to (track.status == MyAnimeList.REREADING).toString())
+                add("score" to track.score.toString())
+                add("num_chapters_read" to track.last_chapter_read.toInt().toString())
+                convertToIsoDate(track.started_reading_date)?.let { add("start_date" to it) }
+                convertToIsoDate(track.finished_reading_date)?.let { add("finish_date" to it) }
+            }
+            val rustPairs = RustCoreBridge.syncMalUpdateFormBatch(
+                listOf(
+                    RustMalUpdate(
+                        status = track.toMyAnimeListStatus() ?: "reading",
+                        isRereading = track.status == MyAnimeList.REREADING,
+                        score = track.score,
+                        lastChapterRead = track.last_chapter_read,
+                        startDate = convertToIsoDate(track.started_reading_date),
+                        finishDate = convertToIsoDate(track.finished_reading_date),
+                    ),
+                ),
+            )?.firstOrNull()?.takeIf { it == expectedPairs }
             val formBodyBuilder = FormBody.Builder()
-                .add("status", track.toMyAnimeListStatus() ?: "reading")
-                .add("is_rereading", (track.status == MyAnimeList.REREADING).toString())
-                .add("score", track.score.toString())
-                .add("num_chapters_read", track.last_chapter_read.toInt().toString())
-            convertToIsoDate(track.started_reading_date)?.let {
-                formBodyBuilder.add("start_date", it)
+            if (rustPairs != null) {
+                rustPairs.forEach { (name, value) -> formBodyBuilder.add(name, value) }
+            } else {
+                expectedPairs.forEach { (name, value) -> formBodyBuilder.add(name, value) }
             }
-            convertToIsoDate(track.finished_reading_date)?.let {
-                formBodyBuilder.add("finish_date", it)
-            }
+            // KMK <--
 
             val request = Request.Builder()
                 .url(mangaUrl(track.remote_id).toString())

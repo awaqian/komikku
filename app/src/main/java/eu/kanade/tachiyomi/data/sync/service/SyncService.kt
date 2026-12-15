@@ -2,6 +2,9 @@ package eu.kanade.tachiyomi.data.sync.service
 
 import android.content.Context
 import eu.kanade.domain.sync.SyncPreferences
+import eu.kanade.tachiyomi.core.rust.RustChapterKey
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
+import eu.kanade.tachiyomi.core.rust.RustMergedChapterRef
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupChapter
@@ -132,6 +135,23 @@ abstract class SyncService(
             "Starting merge. Local list size: ${localMangaListSafe.size}, Remote list size: ${remoteMangaListSafe.size}"
         }
 
+        // KMK -->
+        // Chapter merge for every manga present on both sides in one Rust
+        // batch; null (native absent/failed) keeps the per-manga Kotlin
+        // mergeChapters below for every entry.
+        val bothSidesKeys = (localMangaMap.keys + remoteMangaMap.keys).distinct()
+            .filter { it in localMangaMap && it in remoteMangaMap }
+        val mergedRefsByKey: Map<String, List<RustMergedChapterRef>> =
+            RustCoreBridge.syncChapterMergeBatch(
+                bothSidesKeys.map { compositeKey ->
+                    val local = localMangaMap.getValue(compositeKey)
+                    val remote = remoteMangaMap.getValue(compositeKey)
+                    local.chapters.map { RustChapterKey(it.url, it.version, it.sourceOrder) } to
+                        remote.chapters.map { RustChapterKey(it.url, it.version, it.sourceOrder) }
+                },
+            )?.let { bothSidesKeys.zip(it).toMap() } ?: emptyMap()
+        // KMK <--
+
         val mergedList = (localMangaMap.keys + remoteMangaMap.keys).distinct().mapNotNull { compositeKey ->
             val local = localMangaMap[compositeKey]
             val remote = remoteMangaMap[compositeKey]
@@ -152,14 +172,14 @@ abstract class SyncService(
                         logcat(LogPriority.DEBUG, logTag) {
                             "Keeping local version of ${local.title} with merged chapters."
                         }
-                        local.chapters = mergeChapters(local.chapters, remote.chapters)
+                        local.chapters = mergeChapters(local.chapters, remote.chapters, mergedRefsByKey[compositeKey])
                         updateCategories(local, localCategoriesMapByOrder)
                         local
                     } else {
                         logcat(LogPriority.DEBUG, logTag) {
                             "Keeping remote version of ${remote.title} with merged chapters."
                         }
-                        remote.chapters = mergeChapters(local.chapters, remote.chapters)
+                        remote.chapters = mergeChapters(local.chapters, remote.chapters, mergedRefsByKey[compositeKey])
                         updateCategories(remote, remoteCategoriesMapByOrder)
                         remote
                     }
@@ -220,8 +240,40 @@ abstract class SyncService(
     private fun mergeChapters(
         localChapters: List<BackupChapter>,
         remoteChapters: List<BackupChapter>,
+        // KMK -->
+        precomputedRefs: List<RustMergedChapterRef>? = null,
+        // KMK <--
     ): List<BackupChapter> {
         val logTag = "MergeChapters"
+
+        // KMK -->
+        // Resolve the Rust batch merge references back to chapter objects,
+        // applying the same sourceOrder side effect as the Kotlin body.
+        // References that do not cover exactly the union of chapter urls
+        // are ignored and the Kotlin merge below runs unchanged.
+        if (precomputedRefs != null) {
+            val localByUrl = localChapters.associateBy { it.url }
+            val remoteByUrl = remoteChapters.associateBy { it.url }
+            val unionUrls = localByUrl.keys + remoteByUrl.keys
+            if (precomputedRefs.size == unionUrls.size &&
+                precomputedRefs.map { it.url }.toSet() == unionUrls
+            ) {
+                logcat(LogPriority.DEBUG, logTag) {
+                    "Starting chapter merge. Local chapters: ${localChapters.size}, " +
+                        "Remote chapters: ${remoteChapters.size}"
+                }
+                val resolved = precomputedRefs.mapNotNull { ref ->
+                    val chapter = if (ref.localWon) localByUrl[ref.url] else remoteByUrl[ref.url]
+                    if (chapter != null && ref.localWon && ref.sourceOrder != null) {
+                        chapter.sourceOrder = ref.sourceOrder
+                    }
+                    chapter
+                }
+                logcat(LogPriority.DEBUG, logTag) { "Chapter merge completed. Total merged chapters: ${resolved.size}" }
+                return resolved
+            }
+        }
+        // KMK <--
 
         fun chapterCompositeKey(chapter: BackupChapter): String {
             return chapter.url

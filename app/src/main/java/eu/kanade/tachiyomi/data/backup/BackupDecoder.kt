@@ -11,6 +11,7 @@ import okio.gzip
 import okio.source
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.kmk.KMR
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.IOException
@@ -21,11 +22,26 @@ class BackupDecoder(
 ) {
     /**
      * Decode a potentially-gzipped backup.
+     *
+     * // KMK -->
+     * A sealed `KMBK` backup (detected via `ffi_classify_backup`, Kotlin
+     * magic fallback) is opened with [password] first; without one, or with
+     * a wrong one, decoding fails with a dedicated message instead of a
+     * protobuf parse error. No restore UI collects a password yet, so
+     * production callers pass null and sealed files stop here clearly.
+     * // KMK <--
      */
-    fun decode(uri: Uri): Backup {
+    fun decode(uri: Uri, password: String? = null): Backup {
         return context.contentResolver.openInputStream(uri)!!.use { inputStream ->
             // KMK -->
-            val fileBytes = inputStream.readBytes()
+            var fileBytes = inputStream.readBytes()
+            if (RustCoreBridge.classifyBackup(fileBytes) == RustCoreBridge.BackupFormat.SEALED) {
+                if (password.isNullOrEmpty()) {
+                    throw IOException(context.stringResource(KMR.strings.backup_encrypted_password_required))
+                }
+                fileBytes = RustCoreBridge.openBackup(password, fileBytes)
+                    ?: throw IOException(context.stringResource(KMR.strings.backup_encrypted_wrong_password))
+            }
             if (fileBytes.size >= 2) {
                 val signature = ((fileBytes[0].toInt() and 0xFF) shl 8) or (fileBytes[1].toInt() and 0xFF)
                 if (signature == MAGIC_JSON_SIGNATURE1 ||

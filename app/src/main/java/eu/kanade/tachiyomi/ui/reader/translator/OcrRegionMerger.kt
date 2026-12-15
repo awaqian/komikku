@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.reader.translator
 
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.core.rust.RustNormalizedRect
+import eu.kanade.tachiyomi.core.rust.RustOcrMergeRequest
 import kotlin.math.max
 import kotlin.math.min
 
@@ -36,6 +38,15 @@ internal object OcrRegionMerger {
         ocrBlocks: List<Pair<RustNormalizedRect, String>>,
         rtlReadingOrder: Boolean,
     ): List<OcrRegion> {
+        // KMK -->
+        // Rust batch merge (a behaviour-preserving port of the Kotlin body
+        // below); null on native absence/failure keeps the Kotlin merge.
+        RustCoreBridge.mergeRegionsBatch(
+            listOf(RustOcrMergeRequest(bubbles, ocrBlocks, rtlReadingOrder)),
+        )?.firstOrNull()?.let { regions ->
+            return regions.map { OcrRegion(id = it.id, rect = it.rect, text = it.text) }
+        }
+        // KMK <--
         if (bubbles.isEmpty()) {
             return sort(
                 ocrBlocks.mapIndexed { idx, (rect, text) ->
