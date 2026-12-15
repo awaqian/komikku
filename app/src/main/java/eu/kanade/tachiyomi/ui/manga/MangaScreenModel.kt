@@ -48,6 +48,7 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.manga.DownloadAction
 import eu.kanade.presentation.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.util.formattedMessage
+import eu.kanade.tachiyomi.data.coil.MangaCoverMetadata
 import eu.kanade.tachiyomi.data.coil.getBestColor
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -831,7 +832,17 @@ class MangaScreenModel(
                 // Add to library
                 // First, check if duplicate exists if callback is provided
                 if (checkDuplicate) {
-                    val duplicates = getDuplicateLibraryManga(manga)
+                    // KMK -->
+                    // Title duplicates first by cover similarity (dHash batch
+                    // over cached covers; original order on any fallback).
+                    val duplicates = MangaCoverMetadata.sortDuplicatesByCoverSimilarity(
+                        targetId = manga.id,
+                        targetUrl = manga.thumbnailUrl,
+                        candidates = getDuplicateLibraryManga(manga),
+                        idOf = { it.manga.id },
+                        urlOf = { it.manga.thumbnailUrl },
+                    )
+                    // KMK <--
 
                     if (duplicates.isNotEmpty()) {
                         updateSuccessState { it.copy(dialog = Dialog.DuplicateManga(manga, duplicates)) }

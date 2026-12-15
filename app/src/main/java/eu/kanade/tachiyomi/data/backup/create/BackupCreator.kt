@@ -66,7 +66,14 @@ class BackupCreator(
     // SY <--
 ) {
 
-    suspend fun backup(uri: Uri, options: BackupOptions): String {
+    // KMK -->
+    /**
+     * @param password when non-null, the packed backup is sealed in the
+     * `KMBK` envelope; sealing failure aborts instead of writing plaintext.
+     * No settings UI supplies one yet, so production callers pass null.
+     */
+    // KMK <--
+    suspend fun backup(uri: Uri, options: BackupOptions, password: String? = null): String {
         var file: UniFile? = null
         try {
             file = if (isAutoBackup) {
@@ -120,24 +127,41 @@ class BackupCreator(
             }
 
             // KMK -->
-            // BLAKE3 digest via one native batch call, recorded for the
-            // validator's integrity gate. Gzip stays on Okio: bench showed
-            // the Rust pack slower than the JVM deflater on large payloads.
-            val digestHex = RustCoreBridge.backupDigestBatch(listOf(byteArray))?.firstOrNull()
+            // Pack (deterministic gzip + BLAKE3 digest) in one native batch
+            // call; null (native absent/failed) falls back to Okio gzip plus
+            // the batch digest for the validator's integrity gate.
+            val packed = RustCoreBridge.backupPackBatch(listOf(byteArray))?.firstOrNull()
+            val digestHex = packed?.digestHex
+                ?: RustCoreBridge.backupDigestBatch(listOf(byteArray))?.firstOrNull()
             // KMK <--
             file.openOutputStream()
                 .also {
                     // Force overwrite old file
                     (it as? FileOutputStream)?.channel?.truncate(0)
                 }
-                .sink().gzip().buffer().use {
-                    it.write(byteArray)
+                .let { output ->
+                    // KMK -->
+                    when {
+                        password != null -> {
+                            val gzipBytes = packed?.gzip ?: java.io.ByteArrayOutputStream().also { buffer ->
+                                buffer.sink().gzip().buffer().use { it.write(byteArray) }
+                            }.toByteArray()
+                            val sealed = RustCoreBridge.sealBackup(password, gzipBytes)
+                                ?: throw IllegalStateException(
+                                    "Backup encryption unavailable; refusing to write plaintext",
+                                )
+                            output.use { it.write(sealed) }
+                        }
+                        packed != null -> output.use { it.write(packed.gzip) }
+                        else -> output.sink().gzip().buffer().use { it.write(byteArray) }
+                    }
+                    // KMK <--
                 }
             val fileUri = file.uri
 
             // Make sure it's a valid backup file
             // KMK -->
-            BackupFileValidator(context).validate(fileUri, digestHex)
+            BackupFileValidator(context).validate(fileUri, digestHex, password)
             // KMK <--
 
             if (isAutoBackup) {

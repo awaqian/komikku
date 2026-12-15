@@ -53,7 +53,11 @@ import eu.kanade.tachiyomi.core.rust.uniffi.dominantColorsBatch as rustDominantC
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupDigestBatch as rustBackupDigestBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupPackBatch as rustBackupPackBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupUnpackBatch as rustBackupUnpackBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiClassifyBackup as rustClassifyBackup
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiDhashLumaBatch as rustDhashLumaBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiDuplicateGroupsFromLumaBatch as rustDuplicateGroupsFromLumaBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiOpenBackup as rustOpenBackup
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiSealBackup as rustSealBackup
 import eu.kanade.tachiyomi.core.rust.uniffi.halfStartsBatch as rustHalfStartsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubbles as rustLayoutBubbles
 import eu.kanade.tachiyomi.core.rust.uniffi.mergeRegionsBatch as rustMergeRegionsBatch
@@ -704,6 +708,156 @@ object RustCoreBridge {
                 },
             )
         }.getOrNull()
+    }
+
+    /**
+     * Duplicate-cover groups (index lists into [images]) from one native
+     * hash-then-group crossing. Fallback chain: native dHash batch + Kotlin
+     * grouping, then a pure-Kotlin dHash + grouping, so duplicate ordering
+     * still works without the `.so`. Groups of one are omitted.
+     */
+    fun duplicateGroupsFromLumaBatch(
+        images: List<LumaImage>,
+        maxDistance: Int = 10,
+    ): List<List<Int>> {
+        if (images.size < 2) return emptyList()
+        if (isNativeLoaded) {
+            val result = runCatching {
+                rustDuplicateGroupsFromLumaBatch(
+                    images.map {
+                        UniFfiLumaImageInput(it.luma, it.width.toUInt(), it.height.toUInt())
+                    },
+                    maxDistance.coerceAtLeast(0).toUInt(),
+                ).map { group -> group.map { it.toInt() } }
+            }.getOrNull()
+            if (result != null &&
+                result.all { group -> group.size >= 2 && group.all { it in images.indices } }
+            ) {
+                return result
+            }
+        }
+        val hashes = dhashLumaBatch(images) ?: images.map { fallbackDhashLuma(it) }
+        return fallbackDuplicateGroups(hashes, maxDistance.coerceAtLeast(0))
+    }
+
+    /** Pure-Kotlin dHash: box-average luma to a 9x8 grid, one bit per neighbour pair. */
+    private fun fallbackDhashLuma(image: LumaImage): ULong? {
+        val width = image.width
+        val height = image.height
+        if (width <= 0 || height <= 0 || image.luma.size != width * height) return null
+        val grid = IntArray(9 * 8)
+        for (row in 0 until 8) {
+            val y0 = row * height / 8
+            val y1 = maxOf(y0 + 1, (row + 1) * height / 8)
+            for (col in 0 until 9) {
+                val x0 = col * width / 9
+                val x1 = maxOf(x0 + 1, (col + 1) * width / 9)
+                var sum = 0L
+                var count = 0L
+                for (y in y0 until minOf(y1, height)) {
+                    for (x in x0 until minOf(x1, width)) {
+                        sum += image.luma[y * width + x].toInt() and 0xFF
+                        count++
+                    }
+                }
+                grid[row * 9 + col] = if (count == 0L) 0 else (sum / count).toInt()
+            }
+        }
+        var hash = 0uL
+        for (row in 0 until 8) {
+            for (col in 0 until 8) {
+                if (grid[row * 9 + col] > grid[row * 9 + col + 1]) {
+                    hash = hash or (1uL shl (row * 8 + col))
+                }
+            }
+        }
+        return hash
+    }
+
+    /** Connected components of the "Hamming distance <= maxDistance" graph. */
+    private fun fallbackDuplicateGroups(hashes: List<ULong?>, maxDistance: Int): List<List<Int>> {
+        val parent = IntArray(hashes.size) { it }
+        fun find(x: Int): Int {
+            var root = x
+            while (parent[root] != root) root = parent[root]
+            var cur = x
+            while (parent[cur] != root) {
+                val next = parent[cur]
+                parent[cur] = root
+                cur = next
+            }
+            return root
+        }
+        for (i in hashes.indices) {
+            val a = hashes[i] ?: continue
+            for (j in i + 1 until hashes.size) {
+                val b = hashes[j] ?: continue
+                if ((a xor b).countOneBits() <= maxDistance) {
+                    val ri = find(i)
+                    val rj = find(j)
+                    if (ri != rj) parent[maxOf(ri, rj)] = minOf(ri, rj)
+                }
+            }
+        }
+        return hashes.indices
+            .filter { hashes[it] != null }
+            .groupBy { find(it) }
+            .values
+            .filter { it.size >= 2 }
+            .sortedBy { it.first() }
+    }
+
+    /** Backup container codes mirroring Rust `BackupFormat::code`. */
+    object BackupFormat {
+        const val EMPTY = 0
+        const val PROTOBUF = 1
+        const val GZIP = 2
+        const val SEALED = 3
+        const val JSON = 4
+        const val UNKNOWN = 5
+    }
+
+    /**
+     * Classifies a backup blob via `ffi_classify_backup`; the Kotlin magic
+     * check is the exact fallback when native is absent, so a sealed `KMBK`
+     * file is still recognised (and rejected clearly) without the `.so`.
+     */
+    fun classifyBackup(blob: ByteArray): Int {
+        if (isNativeLoaded) {
+            runCatching { rustClassifyBackup(blob) }.getOrNull()?.let { return it }
+        }
+        return when {
+            blob.isEmpty() -> BackupFormat.EMPTY
+            blob.size >= 2 && blob[0] == 0x1f.toByte() && blob[1] == 0x8b.toByte() -> BackupFormat.GZIP
+            blob.size >= 4 && blob.copyOfRange(0, 4).contentEquals("KMBK".toByteArray()) -> BackupFormat.SEALED
+            blob.size >= 2 && blob[0] == '{'.code.toByte() &&
+                (blob[1] == '}'.code.toByte() || blob[1] == '"'.code.toByte() || blob[1] == '\n'.code.toByte()) ->
+                BackupFormat.JSON
+            else -> BackupFormat.PROTOBUF
+        }
+    }
+
+    /**
+     * Seals [raw] in the `KMBK` v2 envelope (Argon2id + AES-256-GCM, Rust
+     * default costs 19 MiB / t=2 / p=1). Null when native is absent or the
+     * seal fails; callers must not silently write plaintext instead.
+     */
+    fun sealBackup(password: String, raw: ByteArray): ByteArray? {
+        if (!isNativeLoaded || password.isEmpty() || raw.isEmpty()) return null
+        val result = runCatching {
+            rustSealBackup(password, raw, 19_456u, 2u, 1u)
+        }.getOrNull() ?: return null
+        return result.bytes.takeIf { result.ok && it.isNotEmpty() }
+    }
+
+    /**
+     * Opens a sealed `KMBK` envelope. Null on native absence, wrong
+     * password, or tampering; there is no Kotlin crypto fallback by design.
+     */
+    fun openBackup(password: String, blob: ByteArray): ByteArray? {
+        if (!isNativeLoaded || password.isEmpty() || blob.isEmpty()) return null
+        val result = runCatching { rustOpenBackup(password, blob) }.getOrNull() ?: return null
+        return result.bytes.takeIf { result.ok && it.isNotEmpty() }
     }
     // KMK <--
 

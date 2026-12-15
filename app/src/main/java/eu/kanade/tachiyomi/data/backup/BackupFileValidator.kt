@@ -21,12 +21,18 @@ class BackupFileValidator(
      * @return List of missing sources or missing trackers.
      */
     // KMK -->
-    fun validate(uri: Uri, expectedDigestHex: String? = null): Results {
+    fun validate(uri: Uri, expectedDigestHex: String? = null, password: String? = null): Results {
         // Integrity gate: when the creator recorded a BLAKE3 digest, re-read
         // the written file and verify it through the native batch unpacker.
-        // Skipped silently when native is unavailable (digest is null then).
+        // A sealed file is opened with [password] first. Skipped silently
+        // when native is unavailable (digest is null then).
         if (expectedDigestHex != null) {
-            val fileBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            var fileBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            if (fileBytes != null &&
+                RustCoreBridge.classifyBackup(fileBytes) == RustCoreBridge.BackupFormat.SEALED
+            ) {
+                fileBytes = password?.let { RustCoreBridge.openBackup(it, fileBytes) }
+            }
             val unpacked = fileBytes?.let {
                 RustCoreBridge.backupUnpackBatch(listOf(it))?.firstOrNull()
             }
@@ -36,7 +42,7 @@ class BackupFileValidator(
         }
         // KMK <--
         val backup = try {
-            BackupDecoder(context).decode(uri)
+            BackupDecoder(context).decode(uri, password)
         } catch (e: Exception) {
             throw IllegalStateException(e)
         }

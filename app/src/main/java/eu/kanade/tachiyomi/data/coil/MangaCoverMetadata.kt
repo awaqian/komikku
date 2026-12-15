@@ -168,6 +168,70 @@ object MangaCoverMetadata {
         }
     }
 
+    // KMK -->
+    /**
+     * Orders title-based duplicate candidates so covers that are visually
+     * near-duplicates of the target cover (dHash batch, Hamming <= 10) come
+     * first; the rest keep their original order. Covers are read from the
+     * existing [CoverCache] only — nothing is downloaded — and any missing
+     * cover, decode failure, or absent native library (Kotlin dHash
+     * fallback in the bridge) degrades to the original order.
+     */
+    fun <T> sortDuplicatesByCoverSimilarity(
+        targetId: Long,
+        targetUrl: String?,
+        candidates: List<T>,
+        idOf: (T) -> Long,
+        urlOf: (T) -> String?,
+    ): List<T> {
+        if (candidates.size < 2) return candidates
+        val target = coverLuma(targetId, targetUrl) ?: return candidates
+        val images = mutableListOf(target)
+        val candidateIndexByImage = mutableListOf(-1)
+        candidates.forEachIndexed { index, candidate ->
+            coverLuma(idOf(candidate), urlOf(candidate))?.let { luma ->
+                images += luma
+                candidateIndexByImage += index
+            }
+        }
+        if (images.size < 2) return candidates
+        val similar = RustCoreBridge.duplicateGroupsFromLumaBatch(images)
+            .firstOrNull { 0 in it }
+            ?.mapNotNull { candidateIndexByImage.getOrNull(it) }
+            ?.filter { it >= 0 }
+            ?.toSet()
+            .orEmpty()
+        if (similar.isEmpty()) return candidates
+        return candidates.filterIndexed { index, _ -> index in similar } +
+            candidates.filterIndexed { index, _ -> index !in similar }
+    }
+
+    /** Subsampled luma plane of a cached cover, or null when not cached/decodable. */
+    private fun coverLuma(mangaId: Long, url: String?): RustCoreBridge.LumaImage? {
+        val file = coverCache.getCustomCoverFile(mangaId).takeIf { it.exists() }
+            ?: coverCache.getCoverFile(url)?.takeIf { it.exists() }
+            ?: return null
+        val bitmap = runCatching {
+            BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = SUB_SAMPLE })
+        }.getOrNull() ?: return null
+        return try {
+            if (bitmap.width <= 0 || bitmap.height <= 0) return null
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            val luma = ByteArray(pixels.size) { i ->
+                val pixel = pixels[i]
+                val r = (pixel shr 16) and 0xFF
+                val g = (pixel shr 8) and 0xFF
+                val b = pixel and 0xFF
+                ((77 * r + 150 * g + 29 * b + 128) shr 8).coerceAtMost(255).toByte()
+            }
+            RustCoreBridge.LumaImage(luma, bitmap.width, bitmap.height)
+        } finally {
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
+    }
+    // KMK <--
+
     fun MangaCover.remove() {
         MangaCover.coverRatioMap.remove(mangaId)
         MangaCover.dominantCoverColorMap.remove(mangaId)
