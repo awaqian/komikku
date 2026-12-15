@@ -591,6 +591,10 @@ pub fn cache_keys_batch(requests: Vec<CacheKeyRequest>) -> Vec<String> {
                 &request.model_id,
                 request.prompt_version,
             )
+        })
+        .collect()
+}
+
 /// Plans a prefetch window for every request in one bridge call.
 #[uniffi::export]
 pub fn prefetch_plans_batch(requests: Vec<BatchPrefetchRequest>) -> Vec<BatchPrefetchPlan> {
@@ -741,6 +745,8 @@ pub fn queue_tick(
     let progress = queue_progress_batch(progress_chapters);
     let jobs = queue_next_jobs(next_limit);
     QueueBatchTick { jobs, progress }
+}
+
 // Domain-rule batches
 // ---------------------------------------------------------------------------
 //
@@ -1911,6 +1917,10 @@ pub fn ffi_backup_pack_batch(payloads: Vec<Vec<u8>>) -> Vec<BackupPackResult> {
                 gzip: Vec::new(),
                 digest_hex: String::new(),
             },
+        })
+        .collect()
+}
+
 // KMK --> sync sector batch exports
 use crate::download_plan::{EnqueueInput, QueueCandidate, QueuedEntry};
 use crate::sync_batch::{
@@ -2007,6 +2017,10 @@ pub fn ffi_backup_unpack_batch(blobs: Vec<Vec<u8>>) -> Vec<BackupUnpackResult> {
                 raw: Vec::new(),
                 digest_hex: String::new(),
             },
+        })
+        .collect()
+}
+
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct SyncChapterKey {
     pub url: String,
@@ -2129,6 +2143,9 @@ pub fn ffi_duplicate_groups_from_luma_batch(
     crate::phash::duplicate_groups_from_luma_batch(&images, max_distance)
         .into_iter()
         .map(|group| group.into_iter().map(|i| i as u32).collect())
+        .collect()
+}
+
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct SyncAnilistUpdate {
     pub list_id: i64,
