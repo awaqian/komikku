@@ -7,6 +7,7 @@ import androidx.annotation.StringRes
 import androidx.core.net.toUri
 import eu.kanade.domain.manga.model.toSManga
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.source.model.SManga
 import exh.log.ResettableLogger
 import exh.log.safeXLogTag
@@ -152,25 +153,36 @@ class RecommendationSearchHelper(val context: Context) {
                 throttleManager.throttle()
             }
 
-            val rankedMap = resultsMap.map {
-                RankedSearchResults(
-                    recSourceName = it.value.recSourceName,
-                    recSourceCategoryResId = it.value.recSourceCategoryResId,
-                    recAssociatedSourceId = it.value.recAssociatedSourceId,
-                    results = it.value.results
+            // KMK -->
+            // Rank every source group's URLs in one Rust batch crossing; the
+            // Kotlin grouping below stays as the fallback on native failure.
+            val resultGroups = resultsMap.values.toList()
+            val nativeRanked = RustCoreBridge.rankRecommendationUrlsMulti(
+                resultGroups.map { group -> group.results.map { it.url } },
+            )
+            val rankedMap = resultGroups.mapIndexed { groupIndex, group ->
+                val rankedUrls = nativeRanked?.getOrNull(groupIndex)
+                    ?: group.results
                         // Group by URL and count occurrences
                         .groupingBy(SManga::url)
                         .eachCount()
                         .entries
-                        // Sort by occurrences desc
+                        // Sort by occurrences desc (stable: ties keep first occurrence)
                         .sortedByDescending(Map.Entry<String, Int>::value)
+                        .map { it.key to it.value }
+                RankedSearchResults(
+                    recSourceName = group.recSourceName,
+                    recSourceCategoryResId = group.recSourceCategoryResId,
+                    recAssociatedSourceId = group.recAssociatedSourceId,
+                    results = rankedUrls
                         // Resolve SManga instances from URL keys
                         .associate { (url, count) ->
-                            val manga = it.value.results.first { manga -> manga.url == url }
+                            val manga = group.results.first { manga -> manga.url == url }
                             manga to count
                         },
                 )
             }
+            // KMK <--
 
             status.value = when {
                 rankedMap.isNotEmpty() -> SearchStatus.Finished.WithResults(rankedMap)

@@ -48,6 +48,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.queueNextJob as rustQueueNextJob
 import eu.kanade.tachiyomi.core.rust.uniffi.queueProgress as rustQueueProgress
 import eu.kanade.tachiyomi.core.rust.uniffi.queueReprioritize as rustQueueReprioritize
 import eu.kanade.tachiyomi.core.rust.uniffi.queueTick as rustQueueTick
+import eu.kanade.tachiyomi.core.rust.uniffi.rankRecommendationUrlsMulti as rustRankRecommendationUrlsMulti
 import eu.kanade.tachiyomi.core.rust.uniffi.translationCacheKey as rustTranslationCacheKey
 // KMK <--
 
@@ -648,6 +649,26 @@ object RustCoreBridge {
                 RustMangaDetails(it.title, it.author, it.artist, it.description, it.genre, it.status)
             }
         }
+    }
+    // KMK <--
+
+    // KMK -->
+    /**
+     * Rank recommendation URLs for every source group in one native crossing:
+     * per group, `(url, count)` sorted by count descending, ties by first
+     * occurrence — the same order the Kotlin `groupingBy().eachCount()` +
+     * stable descending sort produced. Null when native is unavailable, the
+     * call fails, or counts do not add up, so the caller falls back to Kotlin.
+     */
+    fun rankRecommendationUrlsMulti(urlLists: List<List<String>>): List<List<Pair<String, Int>>>? {
+        if (!isNativeLoaded || urlLists.isEmpty() || urlLists.all { it.isEmpty() }) return null
+        val result = runCatching { rustRankRecommendationUrlsMulti(urlLists) }.getOrNull() ?: return null
+        if (result.size != urlLists.size) return null
+        val ranked = result.map { group -> group.map { it.url to it.count.toInt() } }
+        val valid = ranked.zip(urlLists).all { (group, urls) ->
+            group.sumOf { it.second } == urls.size && group.all { it.second > 0 }
+        }
+        return ranked.takeIf { valid }
     }
     // KMK <--
 
