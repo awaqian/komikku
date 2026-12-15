@@ -100,6 +100,83 @@ pub struct TranslationProgress {
     pub in_flight: i32,
 }
 
+/// One prefetch request in a whole-chapter batch. Kotlin: `BatchPrefetchRequest`.
+/// Signed on the wire so Kotlin `Int` maps 1:1; negative values are clamped to 0.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct BatchPrefetchRequest {
+    pub current_index: i32,
+    pub page_count: i32,
+    pub forward: i32,
+    pub backward: i32,
+}
+
+/// One prefetch plan returned by [`prefetch_plans_batch`]. Kotlin: `BatchPrefetchPlan`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct BatchPrefetchPlan {
+    pub indices: Vec<u32>,
+    pub forward_len: i32,
+}
+
+/// One double-page split request in a batch. Kotlin: `BatchSplitRequest`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct BatchSplitRequest {
+    pub width: i32,
+    pub rtl: bool,
+    pub inserted: bool,
+    pub invert: bool,
+}
+
+/// One page's overlay request in a batch. Kotlin: `BatchOverlayRequest`.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct BatchOverlayRequest {
+    pub bubbles: Vec<BubbleLayout>,
+    pub viewport_width_px: f32,
+    pub viewport_height_px: f32,
+    pub density: f32,
+    pub font_scale: f32,
+    pub min_width_dp: f32,
+    pub max_width_dp: f32,
+    pub min_font_sp: f32,
+    pub inset_px: f32,
+}
+
+/// One placed overlay returned by [`place_overlays_batch`]. Kotlin: `BatchPlacedOverlay`.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct BatchPlacedOverlay {
+    pub id: String,
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+    pub font_size_sp: f32,
+    pub text_scale: f32,
+    pub fits: bool,
+    pub clamped: bool,
+}
+
+/// One recognised OCR block in a batch merge request. Kotlin: `BatchOcrBlock`.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct BatchOcrBlock {
+    pub rect: RectF,
+    pub text: String,
+}
+
+/// One page's post-OCR merge request. Kotlin: `BatchOcrMergeRequest`.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct BatchOcrMergeRequest {
+    pub bubbles: Vec<RectF>,
+    pub blocks: Vec<BatchOcrBlock>,
+    pub rtl_reading_order: bool,
+}
+
+/// One merged OCR region returned by [`merge_regions_batch`]. Kotlin: `BatchOcrRegion`.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct BatchOcrRegion {
+    pub id: String,
+    pub rect: RectF,
+    pub text: String,
+}
+
 // ---------------------------------------------------------------------------
 // Batch records (wave BATCH): one call carries a whole list/document
 // ---------------------------------------------------------------------------
@@ -247,6 +324,20 @@ impl From<crate::layout::LaidOutBubble> for BubbleLayout {
     }
 }
 
+impl From<BubbleLayout> for crate::layout::LaidOutBubble {
+    fn from(value: BubbleLayout) -> Self {
+        Self {
+            id: value.id,
+            rect: value.rect.into(),
+            lines: value.lines,
+            font_size_sp: value.font_size_sp,
+            line_height_sp: value.line_height_sp,
+            horizontal_padding_dp: value.horizontal_padding_dp,
+            vertical_padding_dp: value.vertical_padding_dp,
+        }
+    }
+}
+
 impl From<TranslationJobSpec> for TranslationJob {
     fn from(value: TranslationJobSpec) -> Self {
         Self {
@@ -280,6 +371,41 @@ impl From<ChapterProgress> for TranslationProgress {
             failed: saturating_i32(value.failed),
             pending: saturating_i32(value.pending),
             in_flight: saturating_i32(value.in_flight),
+        }
+    }
+}
+
+impl From<crate::overlay::PlacedOverlay> for BatchPlacedOverlay {
+    fn from(value: crate::overlay::PlacedOverlay) -> Self {
+        Self {
+            id: value.id,
+            x: value.x,
+            y: value.y,
+            width: value.width,
+            height: value.height,
+            font_size_sp: value.font_size_sp,
+            text_scale: value.text_scale,
+            fits: value.fits,
+            clamped: value.clamped,
+        }
+    }
+}
+
+impl From<BatchOcrBlock> for crate::ocr_post::OcrBlock {
+    fn from(value: BatchOcrBlock) -> Self {
+        Self {
+            rect: value.rect.into(),
+            text: value.text,
+        }
+    }
+}
+
+impl From<crate::ocr_post::OcrRegion> for BatchOcrRegion {
+    fn from(value: crate::ocr_post::OcrRegion) -> Self {
+        Self {
+            id: value.id,
+            rect: value.rect.into(),
+            text: value.text,
         }
     }
 }
@@ -465,6 +591,23 @@ pub fn cache_keys_batch(requests: Vec<CacheKeyRequest>) -> Vec<String> {
                 &request.model_id,
                 request.prompt_version,
             )
+/// Plans a prefetch window for every request in one bridge call.
+#[uniffi::export]
+pub fn prefetch_plans_batch(requests: Vec<BatchPrefetchRequest>) -> Vec<BatchPrefetchPlan> {
+    let requests: Vec<crate::batch::PrefetchRequest> = requests
+        .into_iter()
+        .map(|req| crate::batch::PrefetchRequest {
+            current_index: req.current_index.max(0) as u32,
+            page_count: req.page_count.max(0) as u32,
+            forward: req.forward.max(0) as u32,
+            backward: req.backward.max(0) as u32,
+        })
+        .collect();
+    crate::batch::prefetch_plans(&requests)
+        .into_iter()
+        .map(|plan| BatchPrefetchPlan {
+            indices: plan.indices,
+            forward_len: saturating_i32(plan.forward_len),
         })
         .collect()
 }
@@ -729,6 +872,87 @@ pub fn batch_parse_manga_details(inputs: Vec<Vec<u8>>) -> Vec<MangaDetailsBatchI
         .collect()
 }
 // KMK <--
+
+/// Orders every page of a chapter for prefetching, nearest-first around `current_index`.
+#[uniffi::export]
+pub fn chapter_prefetch_order(
+    current_index: i32,
+    page_count: i32,
+    forward: i32,
+    backward: i32,
+) -> Vec<u32> {
+    crate::batch::chapter_prefetch_order(
+        current_index.max(0) as u32,
+        page_count.max(0) as u32,
+        forward.max(0) as u32,
+        backward.max(0) as u32,
+    )
+}
+
+/// Computes the crop offset for every split request in one bridge call.
+#[uniffi::export]
+pub fn half_starts_batch(requests: Vec<BatchSplitRequest>) -> Vec<u32> {
+    let requests: Vec<crate::batch::SplitRequest> = requests
+        .into_iter()
+        .map(|req| crate::batch::SplitRequest {
+            width: req.width.max(0) as u32,
+            rtl: req.rtl,
+            inserted: req.inserted,
+            invert: req.invert,
+        })
+        .collect();
+    crate::batch::half_starts(&requests)
+}
+
+/// Places every page's translated overlays in one bridge call.
+#[uniffi::export]
+pub fn place_overlays_batch(
+    requests: Vec<BatchOverlayRequest>,
+) -> Vec<Vec<BatchPlacedOverlay>> {
+    let requests: Vec<crate::overlay::OverlayRequest> = requests
+        .into_iter()
+        .map(|req| crate::overlay::OverlayRequest {
+            bubbles: req.bubbles.into_iter().map(Into::into).collect(),
+            viewport_width_px: req.viewport_width_px,
+            viewport_height_px: req.viewport_height_px,
+            density: req.density,
+            font_scale: req.font_scale,
+            min_width_dp: req.min_width_dp,
+            max_width_dp: req.max_width_dp,
+            min_font_sp: req.min_font_sp,
+            inset_px: req.inset_px,
+        })
+        .collect();
+    crate::batch::place_overlays_batch(&requests)
+        .into_iter()
+        .map(|page| page.into_iter().map(BatchPlacedOverlay::from).collect())
+        .collect()
+}
+
+/// Merges post-OCR regions for every page in one bridge call.
+#[uniffi::export]
+pub fn merge_regions_batch(
+    requests: Vec<BatchOcrMergeRequest>,
+) -> Vec<Vec<BatchOcrRegion>> {
+    let requests: Vec<crate::ocr_post::OcrMergeRequest> = requests
+        .into_iter()
+        .map(|req| crate::ocr_post::OcrMergeRequest {
+            bubbles: req.bubbles.into_iter().map(Into::into).collect(),
+            blocks: req.blocks.into_iter().map(Into::into).collect(),
+            rtl_reading_order: req.rtl_reading_order,
+        })
+        .collect();
+    crate::batch::merge_regions_batch(&requests)
+        .into_iter()
+        .map(|page| page.into_iter().map(BatchOcrRegion::from).collect())
+        .collect()
+}
+
+/// Computes the dominant ARGB colour for every pixel buffer in one bridge call.
+#[uniffi::export]
+pub fn dominant_colors_batch(pages: Vec<Vec<u32>>) -> Vec<Option<u32>> {
+    crate::batch::dominant_colors_batch(&pages)
+}
 
 #[cfg(test)]
 mod tests {
@@ -1835,6 +2059,159 @@ mod backup_tests {
         assert!(ok.ok);
         assert_eq!(ok.code, 0);
         assert_eq!(ffi_decompress_backup(ok.bytes).bytes, b"payload".to_vec());
+    }
+
+    #[test]
+    fn batch_exports_match_single_item_functions() {
+        assert!(prefetch_plans_batch(Vec::new()).is_empty());
+        assert!(half_starts_batch(Vec::new()).is_empty());
+        assert!(place_overlays_batch(Vec::new()).is_empty());
+        assert!(merge_regions_batch(Vec::new()).is_empty());
+        assert!(dominant_colors_batch(Vec::new()).is_empty());
+
+        let prefetch = prefetch_plans_batch(vec![
+            BatchPrefetchRequest {
+                current_index: 5,
+                page_count: 9,
+                forward: 2,
+                backward: 2,
+            },
+            BatchPrefetchRequest {
+                current_index: -3,
+                page_count: -1,
+                forward: -2,
+                backward: -1,
+            },
+        ]);
+        assert_eq!(
+            prefetch[0].indices,
+            crate::prefetch::plan_prefetch(5, 9, 2, 2).indices
+        );
+        assert_eq!(prefetch[0].forward_len, 2);
+        assert!(prefetch[1].indices.is_empty());
+        assert_eq!(
+            chapter_prefetch_order(5, 9, 2, 2),
+            crate::batch::chapter_prefetch_order(5, 9, 2, 2)
+        );
+        assert_eq!(
+            chapter_prefetch_order(-1, 9, 2, 2),
+            chapter_prefetch_order(0, 9, 2, 2)
+        );
+        assert!(chapter_prefetch_order(0, 0, 2, 2).is_empty());
+
+        let starts = half_starts_batch(vec![
+            BatchSplitRequest {
+                width: 1081,
+                rtl: true,
+                inserted: false,
+                invert: false,
+            },
+            BatchSplitRequest {
+                width: -10,
+                rtl: false,
+                inserted: false,
+                invert: false,
+            },
+        ]);
+        assert_eq!(starts, vec![541, 0]);
+        assert_eq!(starts[0], crate::prefetch::reader_half_start(1081, true, false, false));
+
+        let bubbles = vec![BubbleLayout {
+            id: "b".to_string(),
+            rect: RectF {
+                left: 0.1,
+                top: 0.2,
+                right: 0.8,
+                bottom: 0.5,
+            },
+            lines: vec!["Halo dunia".to_string()],
+            font_size_sp: 16.0,
+            line_height_sp: 20.0,
+            horizontal_padding_dp: 6.0,
+            vertical_padding_dp: 5.0,
+        }];
+        let overlay_req = BatchOverlayRequest {
+            bubbles: bubbles.clone(),
+            viewport_width_px: 360.0,
+            viewport_height_px: 640.0,
+            density: 1.0,
+            font_scale: 1.0,
+            min_width_dp: 76.0,
+            max_width_dp: 260.0,
+            min_font_sp: 10.0,
+            inset_px: 0.0,
+        };
+        let placed = place_overlays_batch(vec![overlay_req.clone()]);
+        let single = crate::overlay::place_overlays(&crate::overlay::OverlayRequest {
+            bubbles: bubbles
+                .iter()
+                .cloned()
+                .map(crate::layout::LaidOutBubble::from)
+                .collect(),
+            viewport_width_px: 360.0,
+            viewport_height_px: 640.0,
+            ..Default::default()
+        });
+        assert_eq!(placed.len(), 1);
+        assert_eq!(
+            placed[0][0],
+            BatchPlacedOverlay::from(single[0].clone())
+        );
+
+        let merge_req = BatchOcrMergeRequest {
+            bubbles: vec![RectF {
+                left: 0.1,
+                top: 0.2,
+                right: 0.8,
+                bottom: 0.5,
+            }],
+            blocks: vec![BatchOcrBlock {
+                rect: RectF {
+                    left: 0.1,
+                    top: 0.2,
+                    right: 0.8,
+                    bottom: 0.5,
+                },
+                text: "Halo dunia".to_string(),
+            }],
+            rtl_reading_order: false,
+        };
+        let merged = merge_regions_batch(vec![merge_req]);
+        let single_merged = crate::ocr_post::merge_regions(
+            &[NormalizedRect {
+                left: 0.1,
+                top: 0.2,
+                right: 0.8,
+                bottom: 0.5,
+            }],
+            &[crate::ocr_post::OcrBlock {
+                rect: NormalizedRect {
+                    left: 0.1,
+                    top: 0.2,
+                    right: 0.8,
+                    bottom: 0.5,
+                },
+                text: "Halo dunia".to_string(),
+            }],
+            false,
+        );
+        assert_eq!(
+            merged[0],
+            single_merged
+                .into_iter()
+                .map(BatchOcrRegion::from)
+                .collect::<Vec<_>>()
+        );
+
+        let pages = vec![
+            vec![0xff123456u32; 16],
+            Vec::new(),
+            vec![0x00123456u32; 16],
+        ];
+        let colors = dominant_colors_batch(pages.clone());
+        assert_eq!(colors[0], crate::palette::dominant_color_argb(&pages[0]));
+        assert_eq!(colors[1], None);
+        assert_eq!(colors[2], None);
     }
 
     #[test]

@@ -17,19 +17,19 @@ package eu.kanade.tachiyomi.core.rust.uniffi
 // compile the Rust component. The easiest way to ensure this is to bundle the Kotlin
 // helpers directly inline like we're doing here.
 
-import com.sun.jna.Callback
-import com.sun.jna.IntegerType
 import com.sun.jna.Library
+import com.sun.jna.IntegerType
 import com.sun.jna.Native
 import com.sun.jna.Pointer
 import com.sun.jna.Structure
+import com.sun.jna.Callback
 import com.sun.jna.ptr.*
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.ConcurrentHashMap
 
 // This is a helper for safely working with byte buffers returned from the Rust code.
 // A rust-owned buffer is represented by its capacity, its current length, and a
@@ -43,28 +43,26 @@ open class RustBuffer : Structure() {
     // Note: `capacity` and `len` are actually `ULong` values, but JVM only supports signed values.
     // When dealing with these fields, make sure to call `toULong()`.
     @JvmField var capacity: Long = 0
-
     @JvmField var len: Long = 0
-
     @JvmField var data: Pointer? = null
 
-    class ByValue : RustBuffer(), Structure.ByValue
-    class ByReference : RustBuffer(), Structure.ByReference
+    class ByValue: RustBuffer(), Structure.ByValue
+    class ByReference: RustBuffer(), Structure.ByReference
 
-    internal fun setValue(other: RustBuffer) {
+   internal fun setValue(other: RustBuffer) {
         capacity = other.capacity
         len = other.len
         data = other.data
     }
 
     companion object {
-        internal fun alloc(size: ULong = 0UL) = uniffiRustCall { status ->
+        internal fun alloc(size: ULong = 0UL) = uniffiRustCall() { status ->
             // Note: need to convert the size to a `Long` value to make this work with JVM.
             UniffiLib.ffi_komikku_rust_core_rustbuffer_alloc(size.toLong(), status)
         }.also {
-            if (it.data == null) {
-                throw RuntimeException("RustBuffer.alloc() returned null data pointer (size=$size)")
-            }
+            if(it.data == null) {
+               throw RuntimeException("RustBuffer.alloc() returned null data pointer (size=${size})")
+           }
         }
 
         internal fun create(capacity: ULong, len: ULong, data: Pointer?): RustBuffer.ByValue {
@@ -75,7 +73,7 @@ open class RustBuffer : Structure() {
             return buf
         }
 
-        internal fun free(buf: RustBuffer.ByValue) = uniffiRustCall { status ->
+        internal fun free(buf: RustBuffer.ByValue) = uniffiRustCall() { status ->
             UniffiLib.ffi_komikku_rust_core_rustbuffer_free(buf, status)
         }
     }
@@ -96,7 +94,6 @@ open class RustBuffer : Structure() {
 @Structure.FieldOrder("len", "data")
 internal open class ForeignBytes : Structure() {
     @JvmField var len: Int = 0
-
     @JvmField var data: Pointer? = null
 
     class ByValue : ForeignBytes(), Structure.ByValue
@@ -207,11 +204,11 @@ public interface FfiConverter<KotlinType, FfiType> {
     fun liftFromRustBuffer(rbuf: RustBuffer.ByValue): KotlinType {
         val byteBuf = rbuf.asByteBuffer()!!
         try {
-            val item = read(byteBuf)
-            if (byteBuf.hasRemaining()) {
-                throw RuntimeException("junk remaining in buffer after lifting, something is very wrong!!")
-            }
-            return item
+           val item = read(byteBuf)
+           if (byteBuf.hasRemaining()) {
+               throw RuntimeException("junk remaining in buffer after lifting, something is very wrong!!")
+           }
+           return item
         } finally {
             RustBuffer.free(rbuf)
         }
@@ -223,7 +220,7 @@ public interface FfiConverter<KotlinType, FfiType> {
  *
  * @suppress
  */
-public interface FfiConverterRustBuffer<KotlinType> : FfiConverter<KotlinType, RustBuffer.ByValue> {
+public interface FfiConverterRustBuffer<KotlinType>: FfiConverter<KotlinType, RustBuffer.ByValue> {
     override fun lift(value: RustBuffer.ByValue) = liftFromRustBuffer(value)
     override fun lower(value: KotlinType) = lowerIntoRustBuffer(value)
 }
@@ -237,10 +234,9 @@ internal const val UNIFFI_CALL_UNEXPECTED_ERROR = 2.toByte()
 @Structure.FieldOrder("code", "error_buf")
 internal open class UniffiRustCallStatus : Structure() {
     @JvmField var code: Byte = 0
-
     @JvmField var error_buf: RustBuffer.ByValue = RustBuffer.ByValue()
 
-    class ByValue : UniffiRustCallStatus(), Structure.ByValue
+    class ByValue: UniffiRustCallStatus(), Structure.ByValue
 
     fun isSuccess(): Boolean {
         return code == UNIFFI_CALL_SUCCESS
@@ -272,7 +268,7 @@ class InternalException(message: String) : kotlin.Exception(message)
  * @suppress
  */
 interface UniffiRustCallStatusErrorHandler<E> {
-    fun lift(error_buf: RustBuffer.ByValue): E
+    fun lift(error_buf: RustBuffer.ByValue): E;
 }
 
 /**
@@ -327,7 +323,7 @@ internal object UniffiRustCallStatusBuffer {
 // Call a rust function that returns a Result<>.  Pass in the Error class companion that corresponds to the Err
 //
 // `callback` receives a pointer to the `RustCallStatus` to pass to the FFI function.
-private inline fun <U, E : kotlin.Exception> uniffiRustCallWithError(errorHandler: UniffiRustCallStatusErrorHandler<E>, callback: (Pointer) -> U): U {
+private inline fun <U, E: kotlin.Exception> uniffiRustCallWithError(errorHandler: UniffiRustCallStatusErrorHandler<E>, callback: (Pointer) -> U): U {
     val status = UniffiRustCallStatusBuffer.get()
     val return_value = callback(status)
     // `code` is the first field, a single byte.
@@ -338,7 +334,7 @@ private inline fun <U, E : kotlin.Exception> uniffiRustCallWithError(errorHandle
 }
 
 // Throw the exception for a failed call's UniffiRustCallStatus
-private fun <E : kotlin.Exception> uniffiHandleCallError(errorHandler: UniffiRustCallStatusErrorHandler<E>, status: UniffiRustCallStatus): Nothing {
+private fun<E: kotlin.Exception> uniffiHandleCallError(errorHandler: UniffiRustCallStatusErrorHandler<E>, status: UniffiRustCallStatus): Nothing {
     if (status.isError()) {
         throw errorHandler.lift(status.error_buf)
     } else if (status.isPanic()) {
@@ -360,7 +356,7 @@ private fun <E : kotlin.Exception> uniffiHandleCallError(errorHandler: UniffiRus
  *
  * @suppress
  */
-object UniffiNullRustCallStatusErrorHandler : UniffiRustCallStatusErrorHandler<InternalException> {
+object UniffiNullRustCallStatusErrorHandler: UniffiRustCallStatusErrorHandler<InternalException> {
     override fun lift(error_buf: RustBuffer.ByValue): InternalException {
         RustBuffer.free(error_buf)
         return InternalException("Unexpected CALL_ERROR")
@@ -372,48 +368,40 @@ private inline fun <U> uniffiRustCall(callback: (Pointer) -> U): U {
     return uniffiRustCallWithError(UniffiNullRustCallStatusErrorHandler, callback)
 }
 
-internal inline fun <T> uniffiTraitInterfaceCall(
+internal inline fun<T> uniffiTraitInterfaceCall(
     callStatus: UniffiRustCallStatus,
     makeCall: () -> T,
     writeReturn: (T) -> Unit,
 ) {
     try {
         writeReturn(makeCall())
-    } catch (e: kotlin.Throwable) {
-        val err = try {
-            e.stackTraceToString()
-        } catch (_: Throwable) {
-            ""
-        }
+    } catch(e: kotlin.Throwable) {
+        val err = try { e.stackTraceToString() } catch(_: Throwable) { "" }
         callStatus.code = UNIFFI_CALL_UNEXPECTED_ERROR
         callStatus.error_buf = FfiConverterString.lower(err)
     }
 }
 
-internal inline fun <T, reified E : Throwable> uniffiTraitInterfaceCallWithError(
+internal inline fun<T, reified E: Throwable> uniffiTraitInterfaceCallWithError(
     callStatus: UniffiRustCallStatus,
     makeCall: () -> T,
     writeReturn: (T) -> Unit,
-    lowerError: (E) -> RustBuffer.ByValue,
+    lowerError: (E) -> RustBuffer.ByValue
 ) {
     try {
         writeReturn(makeCall())
-    } catch (e: kotlin.Throwable) {
+    } catch(e: kotlin.Throwable) {
         if (e is E) {
             callStatus.code = UNIFFI_CALL_ERROR
             callStatus.error_buf = lowerError(e)
         } else {
-            val err = try {
-                e.stackTraceToString()
-            } catch (_: Throwable) {
-                ""
-            }
+            val err = try { e.stackTraceToString() } catch(_: Throwable) { "" }
             callStatus.code = UNIFFI_CALL_UNEXPECTED_ERROR
             callStatus.error_buf = FfiConverterString.lower(err)
         }
     }
 }
-// Initial value and increment amount for handles.
+// Initial value and increment amount for handles. 
 // These ensure that Kotlin-generated handles always have the lowest bit set
 private const val UNIFFI_HANDLEMAP_INITIAL = 1.toLong()
 private const val UNIFFI_HANDLEMAP_DELTA = 2.toLong()
@@ -421,9 +409,9 @@ private const val UNIFFI_HANDLEMAP_DELTA = 2.toLong()
 // Map handles to objects
 //
 // This is used pass an opaque 64-bit handle representing a foreign object to the Rust code.
-internal class UniffiHandleMap<T : Any> {
+internal class UniffiHandleMap<T: Any> {
     private val map = ConcurrentHashMap<Long, T>()
-    // Start
+    // Start 
     private val counter = java.util.concurrent.atomic.AtomicLong(UNIFFI_HANDLEMAP_INITIAL)
 
     val size: Int
@@ -466,18 +454,18 @@ private fun findLibraryName(componentName: String): String {
 
 // Define FFI callback types
 internal interface UniffiRustFutureContinuationCallback : com.sun.jna.Callback {
-    fun callback(`data`: Long, `pollResult`: Byte)
+    fun callback(`data`: Long,`pollResult`: Byte,)
 }
 internal interface UniffiForeignFutureDroppedCallback : com.sun.jna.Callback {
-    fun callback(`handle`: Long)
+    fun callback(`handle`: Long,)
 }
 internal interface UniffiCallbackInterfaceFree : com.sun.jna.Callback {
-    fun callback(`handle`: Long)
+    fun callback(`handle`: Long,)
 }
 internal interface UniffiCallbackInterfaceClone : com.sun.jna.Callback {
-    fun callback(`handle`: Long): Long
+    fun callback(`handle`: Long,)
+    : Long
 }
-
 @Structure.FieldOrder("handle", "free")
 internal open class UniffiForeignFutureDroppedCallbackStruct(
     @JvmField internal var `handle`: Long = 0.toLong(),
@@ -486,14 +474,14 @@ internal open class UniffiForeignFutureDroppedCallbackStruct(
     class UniffiByValue(
         `handle`: Long = 0.toLong(),
         `free`: UniffiForeignFutureDroppedCallback? = null,
-    ) : UniffiForeignFutureDroppedCallbackStruct(`handle`, `free`), Structure.ByValue
+    ): UniffiForeignFutureDroppedCallbackStruct(`handle`,`free`,), Structure.ByValue
 
-    internal fun uniffiSetValue(other: UniffiForeignFutureDroppedCallbackStruct) {
+   internal fun uniffiSetValue(other: UniffiForeignFutureDroppedCallbackStruct) {
         `handle` = other.`handle`
         `free` = other.`free`
     }
-}
 
+}
 @Structure.FieldOrder("returnValue", "callStatus")
 internal open class UniffiForeignFutureResultU8(
     @JvmField internal var `returnValue`: Byte = 0.toByte(),
@@ -502,17 +490,17 @@ internal open class UniffiForeignFutureResultU8(
     class UniffiByValue(
         `returnValue`: Byte = 0.toByte(),
         `callStatus`: UniffiRustCallStatus.ByValue = UniffiRustCallStatus.ByValue(),
-    ) : UniffiForeignFutureResultU8(`returnValue`, `callStatus`), Structure.ByValue
+    ): UniffiForeignFutureResultU8(`returnValue`,`callStatus`,), Structure.ByValue
 
-    internal fun uniffiSetValue(other: UniffiForeignFutureResultU8) {
+   internal fun uniffiSetValue(other: UniffiForeignFutureResultU8) {
         `returnValue` = other.`returnValue`
         `callStatus` = other.`callStatus`
     }
+
 }
 internal interface UniffiForeignFutureCompleteU8 : com.sun.jna.Callback {
-    fun callback(`callbackData`: Long, `result`: UniffiForeignFutureResultU8.UniffiByValue)
+    fun callback(`callbackData`: Long,`result`: UniffiForeignFutureResultU8.UniffiByValue,)
 }
-
 @Structure.FieldOrder("returnValue", "callStatus")
 internal open class UniffiForeignFutureResultI8(
     @JvmField internal var `returnValue`: Byte = 0.toByte(),
@@ -521,17 +509,17 @@ internal open class UniffiForeignFutureResultI8(
     class UniffiByValue(
         `returnValue`: Byte = 0.toByte(),
         `callStatus`: UniffiRustCallStatus.ByValue = UniffiRustCallStatus.ByValue(),
-    ) : UniffiForeignFutureResultI8(`returnValue`, `callStatus`), Structure.ByValue
+    ): UniffiForeignFutureResultI8(`returnValue`,`callStatus`,), Structure.ByValue
 
-    internal fun uniffiSetValue(other: UniffiForeignFutureResultI8) {
+   internal fun uniffiSetValue(other: UniffiForeignFutureResultI8) {
         `returnValue` = other.`returnValue`
         `callStatus` = other.`callStatus`
     }
+
 }
 internal interface UniffiForeignFutureCompleteI8 : com.sun.jna.Callback {
-    fun callback(`callbackData`: Long, `result`: UniffiForeignFutureResultI8.UniffiByValue)
+    fun callback(`callbackData`: Long,`result`: UniffiForeignFutureResultI8.UniffiByValue,)
 }
-
 @Structure.FieldOrder("returnValue", "callStatus")
 internal open class UniffiForeignFutureResultU16(
     @JvmField internal var `returnValue`: Short = 0.toShort(),
@@ -540,17 +528,17 @@ internal open class UniffiForeignFutureResultU16(
     class UniffiByValue(
         `returnValue`: Short = 0.toShort(),
         `callStatus`: UniffiRustCallStatus.ByValue = UniffiRustCallStatus.ByValue(),
-    ) : UniffiForeignFutureResultU16(`returnValue`, `callStatus`), Structure.ByValue
+    ): UniffiForeignFutureResultU16(`returnValue`,`callStatus`,), Structure.ByValue
 
-    internal fun uniffiSetValue(other: UniffiForeignFutureResultU16) {
+   internal fun uniffiSetValue(other: UniffiForeignFutureResultU16) {
         `returnValue` = other.`returnValue`
         `callStatus` = other.`callStatus`
     }
+
 }
 internal interface UniffiForeignFutureCompleteU16 : com.sun.jna.Callback {
-    fun callback(`callbackData`: Long, `result`: UniffiForeignFutureResultU16.UniffiByValue)
+    fun callback(`callbackData`: Long,`result`: UniffiForeignFutureResultU16.UniffiByValue,)
 }
-
 @Structure.FieldOrder("returnValue", "callStatus")
 internal open class UniffiForeignFutureResultI16(
     @JvmField internal var `returnValue`: Short = 0.toShort(),
@@ -559,17 +547,17 @@ internal open class UniffiForeignFutureResultI16(
     class UniffiByValue(
         `returnValue`: Short = 0.toShort(),
         `callStatus`: UniffiRustCallStatus.ByValue = UniffiRustCallStatus.ByValue(),
-    ) : UniffiForeignFutureResultI16(`returnValue`, `callStatus`), Structure.ByValue
+    ): UniffiForeignFutureResultI16(`returnValue`,`callStatus`,), Structure.ByValue
 
-    internal fun uniffiSetValue(other: UniffiForeignFutureResultI16) {
+   internal fun uniffiSetValue(other: UniffiForeignFutureResultI16) {
         `returnValue` = other.`returnValue`
         `callStatus` = other.`callStatus`
     }
+
 }
 internal interface UniffiForeignFutureCompleteI16 : com.sun.jna.Callback {
-    fun callback(`callbackData`: Long, `result`: UniffiForeignFutureResultI16.UniffiByValue)
+    fun callback(`callbackData`: Long,`result`: UniffiForeignFutureResultI16.UniffiByValue,)
 }
-
 @Structure.FieldOrder("returnValue", "callStatus")
 internal open class UniffiForeignFutureResultU32(
     @JvmField internal var `returnValue`: Int = 0,
@@ -578,17 +566,17 @@ internal open class UniffiForeignFutureResultU32(
     class UniffiByValue(
         `returnValue`: Int = 0,
         `callStatus`: UniffiRustCallStatus.ByValue = UniffiRustCallStatus.ByValue(),
-    ) : UniffiForeignFutureResultU32(`returnValue`, `callStatus`), Structure.ByValue
+    ): UniffiForeignFutureResultU32(`returnValue`,`callStatus`,), Structure.ByValue
 
-    internal fun uniffiSetValue(other: UniffiForeignFutureResultU32) {
+   internal fun uniffiSetValue(other: UniffiForeignFutureResultU32) {
         `returnValue` = other.`returnValue`
         `callStatus` = other.`callStatus`
     }
+
 }
 internal interface UniffiForeignFutureCompleteU32 : com.sun.jna.Callback {
-    fun callback(`callbackData`: Long, `result`: UniffiForeignFutureResultU32.UniffiByValue)
+    fun callback(`callbackData`: Long,`result`: UniffiForeignFutureResultU32.UniffiByValue,)
 }
-
 @Structure.FieldOrder("returnValue", "callStatus")
 internal open class UniffiForeignFutureResultI32(
     @JvmField internal var `returnValue`: Int = 0,
@@ -597,17 +585,17 @@ internal open class UniffiForeignFutureResultI32(
     class UniffiByValue(
         `returnValue`: Int = 0,
         `callStatus`: UniffiRustCallStatus.ByValue = UniffiRustCallStatus.ByValue(),
-    ) : UniffiForeignFutureResultI32(`returnValue`, `callStatus`), Structure.ByValue
+    ): UniffiForeignFutureResultI32(`returnValue`,`callStatus`,), Structure.ByValue
 
-    internal fun uniffiSetValue(other: UniffiForeignFutureResultI32) {
+   internal fun uniffiSetValue(other: UniffiForeignFutureResultI32) {
         `returnValue` = other.`returnValue`
         `callStatus` = other.`callStatus`
     }
+
 }
 internal interface UniffiForeignFutureCompleteI32 : com.sun.jna.Callback {
-    fun callback(`callbackData`: Long, `result`: UniffiForeignFutureResultI32.UniffiByValue)
+    fun callback(`callbackData`: Long,`result`: UniffiForeignFutureResultI32.UniffiByValue,)
 }
-
 @Structure.FieldOrder("returnValue", "callStatus")
 internal open class UniffiForeignFutureResultU64(
     @JvmField internal var `returnValue`: Long = 0.toLong(),
@@ -616,17 +604,17 @@ internal open class UniffiForeignFutureResultU64(
     class UniffiByValue(
         `returnValue`: Long = 0.toLong(),
         `callStatus`: UniffiRustCallStatus.ByValue = UniffiRustCallStatus.ByValue(),
-    ) : UniffiForeignFutureResultU64(`returnValue`, `callStatus`), Structure.ByValue
+    ): UniffiForeignFutureResultU64(`returnValue`,`callStatus`,), Structure.ByValue
 
-    internal fun uniffiSetValue(other: UniffiForeignFutureResultU64) {
+   internal fun uniffiSetValue(other: UniffiForeignFutureResultU64) {
         `returnValue` = other.`returnValue`
         `callStatus` = other.`callStatus`
     }
+
 }
 internal interface UniffiForeignFutureCompleteU64 : com.sun.jna.Callback {
-    fun callback(`callbackData`: Long, `result`: UniffiForeignFutureResultU64.UniffiByValue)
+    fun callback(`callbackData`: Long,`result`: UniffiForeignFutureResultU64.UniffiByValue,)
 }
-
 @Structure.FieldOrder("returnValue", "callStatus")
 internal open class UniffiForeignFutureResultI64(
     @JvmField internal var `returnValue`: Long = 0.toLong(),
@@ -635,17 +623,17 @@ internal open class UniffiForeignFutureResultI64(
     class UniffiByValue(
         `returnValue`: Long = 0.toLong(),
         `callStatus`: UniffiRustCallStatus.ByValue = UniffiRustCallStatus.ByValue(),
-    ) : UniffiForeignFutureResultI64(`returnValue`, `callStatus`), Structure.ByValue
+    ): UniffiForeignFutureResultI64(`returnValue`,`callStatus`,), Structure.ByValue
 
-    internal fun uniffiSetValue(other: UniffiForeignFutureResultI64) {
+   internal fun uniffiSetValue(other: UniffiForeignFutureResultI64) {
         `returnValue` = other.`returnValue`
         `callStatus` = other.`callStatus`
     }
+
 }
 internal interface UniffiForeignFutureCompleteI64 : com.sun.jna.Callback {
-    fun callback(`callbackData`: Long, `result`: UniffiForeignFutureResultI64.UniffiByValue)
+    fun callback(`callbackData`: Long,`result`: UniffiForeignFutureResultI64.UniffiByValue,)
 }
-
 @Structure.FieldOrder("returnValue", "callStatus")
 internal open class UniffiForeignFutureResultF32(
     @JvmField internal var `returnValue`: Float = 0.0f,
@@ -654,17 +642,17 @@ internal open class UniffiForeignFutureResultF32(
     class UniffiByValue(
         `returnValue`: Float = 0.0f,
         `callStatus`: UniffiRustCallStatus.ByValue = UniffiRustCallStatus.ByValue(),
-    ) : UniffiForeignFutureResultF32(`returnValue`, `callStatus`), Structure.ByValue
+    ): UniffiForeignFutureResultF32(`returnValue`,`callStatus`,), Structure.ByValue
 
-    internal fun uniffiSetValue(other: UniffiForeignFutureResultF32) {
+   internal fun uniffiSetValue(other: UniffiForeignFutureResultF32) {
         `returnValue` = other.`returnValue`
         `callStatus` = other.`callStatus`
     }
+
 }
 internal interface UniffiForeignFutureCompleteF32 : com.sun.jna.Callback {
-    fun callback(`callbackData`: Long, `result`: UniffiForeignFutureResultF32.UniffiByValue)
+    fun callback(`callbackData`: Long,`result`: UniffiForeignFutureResultF32.UniffiByValue,)
 }
-
 @Structure.FieldOrder("returnValue", "callStatus")
 internal open class UniffiForeignFutureResultF64(
     @JvmField internal var `returnValue`: Double = 0.0,
@@ -673,17 +661,17 @@ internal open class UniffiForeignFutureResultF64(
     class UniffiByValue(
         `returnValue`: Double = 0.0,
         `callStatus`: UniffiRustCallStatus.ByValue = UniffiRustCallStatus.ByValue(),
-    ) : UniffiForeignFutureResultF64(`returnValue`, `callStatus`), Structure.ByValue
+    ): UniffiForeignFutureResultF64(`returnValue`,`callStatus`,), Structure.ByValue
 
-    internal fun uniffiSetValue(other: UniffiForeignFutureResultF64) {
+   internal fun uniffiSetValue(other: UniffiForeignFutureResultF64) {
         `returnValue` = other.`returnValue`
         `callStatus` = other.`callStatus`
     }
+
 }
 internal interface UniffiForeignFutureCompleteF64 : com.sun.jna.Callback {
-    fun callback(`callbackData`: Long, `result`: UniffiForeignFutureResultF64.UniffiByValue)
+    fun callback(`callbackData`: Long,`result`: UniffiForeignFutureResultF64.UniffiByValue,)
 }
-
 @Structure.FieldOrder("returnValue", "callStatus")
 internal open class UniffiForeignFutureResultRustBuffer(
     @JvmField internal var `returnValue`: RustBuffer.ByValue = RustBuffer.ByValue(),
@@ -692,31 +680,32 @@ internal open class UniffiForeignFutureResultRustBuffer(
     class UniffiByValue(
         `returnValue`: RustBuffer.ByValue = RustBuffer.ByValue(),
         `callStatus`: UniffiRustCallStatus.ByValue = UniffiRustCallStatus.ByValue(),
-    ) : UniffiForeignFutureResultRustBuffer(`returnValue`, `callStatus`), Structure.ByValue
+    ): UniffiForeignFutureResultRustBuffer(`returnValue`,`callStatus`,), Structure.ByValue
 
-    internal fun uniffiSetValue(other: UniffiForeignFutureResultRustBuffer) {
+   internal fun uniffiSetValue(other: UniffiForeignFutureResultRustBuffer) {
         `returnValue` = other.`returnValue`
         `callStatus` = other.`callStatus`
     }
+
 }
 internal interface UniffiForeignFutureCompleteRustBuffer : com.sun.jna.Callback {
-    fun callback(`callbackData`: Long, `result`: UniffiForeignFutureResultRustBuffer.UniffiByValue)
+    fun callback(`callbackData`: Long,`result`: UniffiForeignFutureResultRustBuffer.UniffiByValue,)
 }
-
 @Structure.FieldOrder("callStatus")
 internal open class UniffiForeignFutureResultVoid(
     @JvmField internal var `callStatus`: UniffiRustCallStatus.ByValue = UniffiRustCallStatus.ByValue(),
 ) : Structure() {
     class UniffiByValue(
         `callStatus`: UniffiRustCallStatus.ByValue = UniffiRustCallStatus.ByValue(),
-    ) : UniffiForeignFutureResultVoid(`callStatus`), Structure.ByValue
+    ): UniffiForeignFutureResultVoid(`callStatus`,), Structure.ByValue
 
-    internal fun uniffiSetValue(other: UniffiForeignFutureResultVoid) {
+   internal fun uniffiSetValue(other: UniffiForeignFutureResultVoid) {
         `callStatus` = other.`callStatus`
     }
+
 }
 internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
-    fun callback(`callbackData`: Long, `result`: UniffiForeignFutureResultVoid.UniffiByValue)
+    fun callback(`callbackData`: Long,`result`: UniffiForeignFutureResultVoid.UniffiByValue,)
 }
 
 // A JNA Library to expose the extern-C FFI definitions.
@@ -743,414 +732,268 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
-    external fun uniffi_komikku_rust_core_checksum_func_aggregate_library_chapters(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_aggregate_reading_stats(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_normalize_search_text(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_rank_recommendation_urls(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_rank_search_candidates(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_core_version(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_decode_and_resize(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_detect_bubble_candidates(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_ffi_backup_digest_batch(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_ffi_backup_digest_hex(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_ffi_backup_pack_batch(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_ffi_backup_unpack_batch(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_ffi_classify_backup(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_ffi_compress_backup(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_ffi_decompress_backup(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_ffi_dhash_luma(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_ffi_dhash_luma_batch(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_ffi_dhash_rgb(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_ffi_duplicate_groups(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_ffi_duplicate_groups_from_luma_batch(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_ffi_hash_distance(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_ffi_luma_from_rgb(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_ffi_open_backup(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_ffi_seal_backup(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_ffi_verify_backup_digest(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_layout_bubbles(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_page_bytes_hash(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_queue_cancel_chapter(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_queue_enqueue_chapter(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_queue_mark_done(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_queue_next_job(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_queue_progress(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_queue_reprioritize(): Int
-    external fun uniffi_komikku_rust_core_checksum_func_translation_cache_key(): Int
-    external fun ffi_komikku_rust_core_uniffi_contract_version(): Int
+    external fun uniffi_komikku_rust_core_checksum_func_aggregate_library_chapters(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_aggregate_reading_stats(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_normalize_search_text(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_rank_recommendation_urls(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_rank_search_candidates(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_chapter_prefetch_order(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_core_version(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_decode_and_resize(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_detect_bubble_candidates(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_dominant_colors_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_backup_digest_hex(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_classify_backup(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_compress_backup(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_decompress_backup(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_dhash_luma(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_dhash_rgb(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_duplicate_groups(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_hash_distance(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_luma_from_rgb(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_open_backup(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_seal_backup(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_verify_backup_digest(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_half_starts_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_layout_bubbles(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_merge_regions_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_page_bytes_hash(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_place_overlays_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_prefetch_plans_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_queue_cancel_chapter(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_queue_enqueue_chapter(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_queue_mark_done(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_queue_next_job(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_queue_progress(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_queue_reprioritize(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_translation_cache_key(
+    ): Int
+    external fun ffi_komikku_rust_core_uniffi_contract_version(
+    ): Int
+
+        
 }
 
 internal object UniffiLib {
+    
 
     init {
         Native.register(UniffiLib::class.java, findLibraryName(componentName = "komikku_rust_core"))
         uniffiEnsureInitialized()
+        
     }
 
     internal fun ensureInitialized() = Unit
-    external fun uniffi_komikku_rust_core_fn_func_aggregate_library_chapters(
-        `rows`: RustBuffer.ByValue,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_aggregate_library_chapters(`rows`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_aggregate_reading_stats(
-        `days`: RustBuffer.ByValue,
-        `todayEpochDay`: Long,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_aggregate_reading_stats(`days`: RustBuffer.ByValue,`todayEpochDay`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_normalize_search_text(
-        `input`: RustBuffer.ByValue,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_normalize_search_text(`input`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_rank_recommendation_urls(
-        `urls`: RustBuffer.ByValue,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_rank_recommendation_urls(`urls`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_rank_search_candidates(
-        `query`: RustBuffer.ByValue,
-        `candidates`: RustBuffer.ByValue,
-        `minimumScore`: Double,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_rank_search_candidates(`query`: RustBuffer.ByValue,`candidates`: RustBuffer.ByValue,`minimumScore`: Double,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_core_version(
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_chapter_prefetch_order(`currentIndex`: Int,`pageCount`: Int,`forward`: Int,`backward`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_decode_and_resize(
-        `bytes`: RustBuffer.ByValue,
-        `maxWidth`: Int,
-        `maxHeight`: Int,
-        `jpegQuality`: Int,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_core_version(uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_detect_bubble_candidates(
-        `bytes`: RustBuffer.ByValue,
-        `maxRegions`: Int,
-        `rtlReadingOrder`: Byte,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_decode_and_resize(`bytes`: RustBuffer.ByValue,`maxWidth`: Int,`maxHeight`: Int,`jpegQuality`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_ffi_backup_digest_batch(
-        `payloads`: RustBuffer.ByValue,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_detect_bubble_candidates(`bytes`: RustBuffer.ByValue,`maxRegions`: Int,`rtlReadingOrder`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_ffi_backup_digest_hex(
-        `raw`: RustBuffer.ByValue,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_dominant_colors_batch(`pages`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_ffi_backup_pack_batch(
-        `payloads`: RustBuffer.ByValue,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_ffi_backup_digest_hex(`raw`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_ffi_backup_unpack_batch(
-        `blobs`: RustBuffer.ByValue,
-        uniffi_out_err: Pointer,
-    ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_ffi_classify_backup(
-        `blob`: RustBuffer.ByValue,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_ffi_classify_backup(`blob`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Int
-    external fun uniffi_komikku_rust_core_fn_func_ffi_compress_backup(
-        `raw`: RustBuffer.ByValue,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_ffi_compress_backup(`raw`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_ffi_decompress_backup(
-        `blob`: RustBuffer.ByValue,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_ffi_decompress_backup(`blob`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_ffi_dhash_luma(
-        `luma`: RustBuffer.ByValue,
-        `width`: Int,
-        `height`: Int,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_ffi_dhash_luma(`luma`: RustBuffer.ByValue,`width`: Int,`height`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_ffi_dhash_luma_batch(
-        `images`: RustBuffer.ByValue,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_ffi_dhash_rgb(`rgb`: RustBuffer.ByValue,`width`: Int,`height`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_ffi_dhash_rgb(
-        `rgb`: RustBuffer.ByValue,
-        `width`: Int,
-        `height`: Int,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_ffi_duplicate_groups(`hashes`: RustBuffer.ByValue,`maxDistance`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_ffi_duplicate_groups(
-        `hashes`: RustBuffer.ByValue,
-        `maxDistance`: Int,
-        uniffi_out_err: Pointer,
-    ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_ffi_duplicate_groups_from_luma_batch(
-        `images`: RustBuffer.ByValue,
-        `maxDistance`: Int,
-        uniffi_out_err: Pointer,
-    ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_ffi_hash_distance(
-        `a`: Long,
-        `b`: Long,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_ffi_hash_distance(`a`: Long,`b`: Long,uniffi_out_err: Pointer, 
     ): Int
-    external fun uniffi_komikku_rust_core_fn_func_ffi_luma_from_rgb(
-        `rgb`: RustBuffer.ByValue,
-        `width`: Int,
-        `height`: Int,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_ffi_luma_from_rgb(`rgb`: RustBuffer.ByValue,`width`: Int,`height`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_ffi_open_backup(
-        `password`: RustBuffer.ByValue,
-        `blob`: RustBuffer.ByValue,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_ffi_open_backup(`password`: RustBuffer.ByValue,`blob`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_ffi_seal_backup(
-        `password`: RustBuffer.ByValue,
-        `raw`: RustBuffer.ByValue,
-        `mCostKib`: Int,
-        `tCost`: Int,
-        `pCost`: Int,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_ffi_seal_backup(`password`: RustBuffer.ByValue,`raw`: RustBuffer.ByValue,`mCostKib`: Int,`tCost`: Int,`pCost`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_ffi_verify_backup_digest(
-        `raw`: RustBuffer.ByValue,
-        `expectedHex`: RustBuffer.ByValue,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_ffi_verify_backup_digest(`raw`: RustBuffer.ByValue,`expectedHex`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Byte
-    external fun uniffi_komikku_rust_core_fn_func_layout_bubbles(
-        `bubbles`: RustBuffer.ByValue,
-        `viewportWidthDp`: Int,
-        `viewportHeightDp`: Int,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_half_starts_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_page_bytes_hash(
-        `bytes`: RustBuffer.ByValue,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_layout_bubbles(`bubbles`: RustBuffer.ByValue,`viewportWidthDp`: Int,`viewportHeightDp`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_queue_cancel_chapter(
-        `chapterId`: Long,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_merge_regions_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_page_bytes_hash(`bytes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_place_overlays_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_prefetch_plans_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_queue_cancel_chapter(`chapterId`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_komikku_rust_core_fn_func_queue_enqueue_chapter(
-        `chapterId`: Long,
-        `jobs`: RustBuffer.ByValue,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_queue_enqueue_chapter(`chapterId`: Long,`jobs`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Int
-    external fun uniffi_komikku_rust_core_fn_func_queue_mark_done(
-        `chapterId`: Long,
-        `jobId`: RustBuffer.ByValue,
-        `success`: Byte,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_queue_mark_done(`chapterId`: Long,`jobId`: RustBuffer.ByValue,`success`: Byte,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_komikku_rust_core_fn_func_queue_next_job(
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_queue_next_job(uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_queue_progress(
-        `chapterId`: Long,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_queue_progress(`chapterId`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_komikku_rust_core_fn_func_queue_reprioritize(
-        `chapterId`: Long,
-        `currentPage`: Int,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_queue_reprioritize(`chapterId`: Long,`currentPage`: Int,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_komikku_rust_core_fn_func_translation_cache_key(
-        `pageHash`: RustBuffer.ByValue,
-        `targetLang`: RustBuffer.ByValue,
-        `modelId`: RustBuffer.ByValue,
-        `promptVersion`: Int,
-        uniffi_out_err: Pointer,
+    external fun uniffi_komikku_rust_core_fn_func_translation_cache_key(`pageHash`: RustBuffer.ByValue,`targetLang`: RustBuffer.ByValue,`modelId`: RustBuffer.ByValue,`promptVersion`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun ffi_komikku_rust_core_rustbuffer_alloc(
-        `size`: Long,
-        uniffi_out_err: Pointer,
+    external fun ffi_komikku_rust_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun ffi_komikku_rust_core_rustbuffer_from_bytes(
-        `bytes`: ForeignBytes.ByValue,
-        uniffi_out_err: Pointer,
+    external fun ffi_komikku_rust_core_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun ffi_komikku_rust_core_rustbuffer_free(
-        `buf`: RustBuffer.ByValue,
-        uniffi_out_err: Pointer,
+    external fun ffi_komikku_rust_core_rustbuffer_free(`buf`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
-    external fun ffi_komikku_rust_core_rustbuffer_reserve(
-        `buf`: RustBuffer.ByValue,
-        `additional`: Long,
-        uniffi_out_err: Pointer,
+    external fun ffi_komikku_rust_core_rustbuffer_reserve(`buf`: RustBuffer.ByValue,`additional`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun ffi_komikku_rust_core_rust_future_poll_u8(
-        `handle`: Long,
-        `callback`: UniffiRustFutureContinuationCallback,
-        `callbackData`: Long,
+    external fun ffi_komikku_rust_core_rust_future_poll_u8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_cancel_u8(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_cancel_u8(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_free_u8(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_free_u8(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_complete_u8(
-        `handle`: Long,
-        uniffi_out_err: Pointer,
+    external fun ffi_komikku_rust_core_rust_future_complete_u8(`handle`: Long,uniffi_out_err: Pointer, 
     ): Int
-    external fun ffi_komikku_rust_core_rust_future_poll_i8(
-        `handle`: Long,
-        `callback`: UniffiRustFutureContinuationCallback,
-        `callbackData`: Long,
+    external fun ffi_komikku_rust_core_rust_future_poll_i8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_cancel_i8(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_cancel_i8(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_free_i8(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_free_i8(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_complete_i8(
-        `handle`: Long,
-        uniffi_out_err: Pointer,
+    external fun ffi_komikku_rust_core_rust_future_complete_i8(`handle`: Long,uniffi_out_err: Pointer, 
     ): Byte
-    external fun ffi_komikku_rust_core_rust_future_poll_u16(
-        `handle`: Long,
-        `callback`: UniffiRustFutureContinuationCallback,
-        `callbackData`: Long,
+    external fun ffi_komikku_rust_core_rust_future_poll_u16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_cancel_u16(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_cancel_u16(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_free_u16(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_free_u16(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_complete_u16(
-        `handle`: Long,
-        uniffi_out_err: Pointer,
+    external fun ffi_komikku_rust_core_rust_future_complete_u16(`handle`: Long,uniffi_out_err: Pointer, 
     ): Int
-    external fun ffi_komikku_rust_core_rust_future_poll_i16(
-        `handle`: Long,
-        `callback`: UniffiRustFutureContinuationCallback,
-        `callbackData`: Long,
+    external fun ffi_komikku_rust_core_rust_future_poll_i16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_cancel_i16(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_cancel_i16(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_free_i16(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_free_i16(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_complete_i16(
-        `handle`: Long,
-        uniffi_out_err: Pointer,
+    external fun ffi_komikku_rust_core_rust_future_complete_i16(`handle`: Long,uniffi_out_err: Pointer, 
     ): Short
-    external fun ffi_komikku_rust_core_rust_future_poll_u32(
-        `handle`: Long,
-        `callback`: UniffiRustFutureContinuationCallback,
-        `callbackData`: Long,
+    external fun ffi_komikku_rust_core_rust_future_poll_u32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_cancel_u32(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_cancel_u32(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_free_u32(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_free_u32(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_complete_u32(
-        `handle`: Long,
-        uniffi_out_err: Pointer,
+    external fun ffi_komikku_rust_core_rust_future_complete_u32(`handle`: Long,uniffi_out_err: Pointer, 
     ): Int
-    external fun ffi_komikku_rust_core_rust_future_poll_i32(
-        `handle`: Long,
-        `callback`: UniffiRustFutureContinuationCallback,
-        `callbackData`: Long,
+    external fun ffi_komikku_rust_core_rust_future_poll_i32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_cancel_i32(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_cancel_i32(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_free_i32(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_free_i32(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_complete_i32(
-        `handle`: Long,
-        uniffi_out_err: Pointer,
+    external fun ffi_komikku_rust_core_rust_future_complete_i32(`handle`: Long,uniffi_out_err: Pointer, 
     ): Int
-    external fun ffi_komikku_rust_core_rust_future_poll_u64(
-        `handle`: Long,
-        `callback`: UniffiRustFutureContinuationCallback,
-        `callbackData`: Long,
+    external fun ffi_komikku_rust_core_rust_future_poll_u64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_cancel_u64(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_cancel_u64(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_free_u64(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_free_u64(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_complete_u64(
-        `handle`: Long,
-        uniffi_out_err: Pointer,
+    external fun ffi_komikku_rust_core_rust_future_complete_u64(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
-    external fun ffi_komikku_rust_core_rust_future_poll_i64(
-        `handle`: Long,
-        `callback`: UniffiRustFutureContinuationCallback,
-        `callbackData`: Long,
+    external fun ffi_komikku_rust_core_rust_future_poll_i64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_cancel_i64(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_cancel_i64(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_free_i64(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_free_i64(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_complete_i64(
-        `handle`: Long,
-        uniffi_out_err: Pointer,
+    external fun ffi_komikku_rust_core_rust_future_complete_i64(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
-    external fun ffi_komikku_rust_core_rust_future_poll_f32(
-        `handle`: Long,
-        `callback`: UniffiRustFutureContinuationCallback,
-        `callbackData`: Long,
+    external fun ffi_komikku_rust_core_rust_future_poll_f32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_cancel_f32(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_cancel_f32(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_free_f32(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_free_f32(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_complete_f32(
-        `handle`: Long,
-        uniffi_out_err: Pointer,
+    external fun ffi_komikku_rust_core_rust_future_complete_f32(`handle`: Long,uniffi_out_err: Pointer, 
     ): Float
-    external fun ffi_komikku_rust_core_rust_future_poll_f64(
-        `handle`: Long,
-        `callback`: UniffiRustFutureContinuationCallback,
-        `callbackData`: Long,
+    external fun ffi_komikku_rust_core_rust_future_poll_f64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_cancel_f64(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_cancel_f64(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_free_f64(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_free_f64(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_complete_f64(
-        `handle`: Long,
-        uniffi_out_err: Pointer,
+    external fun ffi_komikku_rust_core_rust_future_complete_f64(`handle`: Long,uniffi_out_err: Pointer, 
     ): Double
-    external fun ffi_komikku_rust_core_rust_future_poll_rust_buffer(
-        `handle`: Long,
-        `callback`: UniffiRustFutureContinuationCallback,
-        `callbackData`: Long,
+    external fun ffi_komikku_rust_core_rust_future_poll_rust_buffer(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_cancel_rust_buffer(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_cancel_rust_buffer(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_free_rust_buffer(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_free_rust_buffer(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_complete_rust_buffer(
-        `handle`: Long,
-        uniffi_out_err: Pointer,
+    external fun ffi_komikku_rust_core_rust_future_complete_rust_buffer(`handle`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun ffi_komikku_rust_core_rust_future_poll_void(
-        `handle`: Long,
-        `callback`: UniffiRustFutureContinuationCallback,
-        `callbackData`: Long,
+    external fun ffi_komikku_rust_core_rust_future_poll_void(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_cancel_void(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_cancel_void(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_free_void(
-        `handle`: Long,
+    external fun ffi_komikku_rust_core_rust_future_free_void(`handle`: Long,
     ): Unit
-    external fun ffi_komikku_rust_core_rust_future_complete_void(
-        `handle`: Long,
-        uniffi_out_err: Pointer,
+    external fun ffi_komikku_rust_core_rust_future_complete_void(`handle`: Long,uniffi_out_err: Pointer, 
     ): Unit
+
+        
 }
 
 private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
@@ -1162,7 +1005,6 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI contract version mismatch: try cleaning and rebuilding your project")
     }
 }
-
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_komikku_rust_core_checksum_func_aggregate_library_chapters() and 0xFFFF) != 54616) {
@@ -1180,6 +1022,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_komikku_rust_core_checksum_func_rank_search_candidates() and 0xFFFF) != 45858) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_chapter_prefetch_order() and 0xFFFF) != 21831) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_komikku_rust_core_checksum_func_core_version() and 0xFFFF) != 46179) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1189,16 +1034,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_komikku_rust_core_checksum_func_detect_bubble_candidates() and 0xFFFF) != 30350) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_backup_digest_batch() and 0xFFFF) != 43792) {
+    if ((lib.uniffi_komikku_rust_core_checksum_func_dominant_colors_batch() and 0xFFFF) != 10279) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_backup_digest_hex() and 0xFFFF) != 64429) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_backup_pack_batch() and 0xFFFF) != 47536) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_backup_unpack_batch() and 0xFFFF) != 43798) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_classify_backup() and 0xFFFF) != 21921) {
@@ -1213,16 +1052,10 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_dhash_luma() and 0xFFFF) != 4526) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_dhash_luma_batch() and 0xFFFF) != 59639) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_dhash_rgb() and 0xFFFF) != 2024) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_duplicate_groups() and 0xFFFF) != 45123) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_duplicate_groups_from_luma_batch() and 0xFFFF) != 39950) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_hash_distance() and 0xFFFF) != 55857) {
@@ -1240,10 +1073,22 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_verify_backup_digest() and 0xFFFF) != 25654) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_half_starts_batch() and 0xFFFF) != 13129) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_komikku_rust_core_checksum_func_layout_bubbles() and 0xFFFF) != 41550) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_merge_regions_batch() and 0xFFFF) != 40244) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_komikku_rust_core_checksum_func_page_bytes_hash() and 0xFFFF) != 64808) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_place_overlays_batch() and 0xFFFF) != 62227) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_prefetch_plans_batch() and 0xFFFF) != 17747) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_queue_cancel_chapter() and 0xFFFF) != 38019) {
@@ -1282,6 +1127,7 @@ public fun uniffiEnsureInitialized() {
 // Async support
 
 // Public interface members begin here.
+
 
 // Interface implemented by anything that can contain an object reference.
 //
@@ -1341,7 +1187,7 @@ inline fun <T : Disposable?, R> T.use(block: (T) -> R) =
         }
     }
 
-/**
+/** 
  * Placeholder object used to signal that we're constructing an interface with a FFI handle.
  *
  * This is the first argument for interface constructors that input a raw handle. It exists is that
@@ -1352,7 +1198,7 @@ inline fun <T : Disposable?, R> T.use(block: (T) -> R) =
  * */
 object UniffiWithHandle
 
-/**
+/** 
  * Used to instantiate an interface without an actual pointer, for fakes in tests, mostly.
  *
  * @suppress
@@ -1362,7 +1208,7 @@ object NoHandle
 /**
  * @suppress
  */
-public object FfiConverterUInt : FfiConverter<UInt, Int> {
+public object FfiConverterUInt: FfiConverter<UInt, Int> {
     override fun lift(value: Int): UInt {
         return value.toUInt()
     }
@@ -1385,7 +1231,7 @@ public object FfiConverterUInt : FfiConverter<UInt, Int> {
 /**
  * @suppress
  */
-public object FfiConverterInt : FfiConverter<Int, Int> {
+public object FfiConverterInt: FfiConverter<Int, Int> {
     override fun lift(value: Int): Int {
         return value
     }
@@ -1408,7 +1254,7 @@ public object FfiConverterInt : FfiConverter<Int, Int> {
 /**
  * @suppress
  */
-public object FfiConverterULong : FfiConverter<ULong, Long> {
+public object FfiConverterULong: FfiConverter<ULong, Long> {
     override fun lift(value: Long): ULong {
         return value.toULong()
     }
@@ -1431,7 +1277,7 @@ public object FfiConverterULong : FfiConverter<ULong, Long> {
 /**
  * @suppress
  */
-public object FfiConverterLong : FfiConverter<Long, Long> {
+public object FfiConverterLong: FfiConverter<Long, Long> {
     override fun lift(value: Long): Long {
         return value
     }
@@ -1454,7 +1300,7 @@ public object FfiConverterLong : FfiConverter<Long, Long> {
 /**
  * @suppress
  */
-public object FfiConverterFloat : FfiConverter<Float, Float> {
+public object FfiConverterFloat: FfiConverter<Float, Float> {
     override fun lift(value: Float): Float {
         return value
     }
@@ -1477,7 +1323,7 @@ public object FfiConverterFloat : FfiConverter<Float, Float> {
 /**
  * @suppress
  */
-public object FfiConverterDouble : FfiConverter<Double, Double> {
+public object FfiConverterDouble: FfiConverter<Double, Double> {
     override fun lift(value: Double): Double {
         return value
     }
@@ -1500,7 +1346,7 @@ public object FfiConverterDouble : FfiConverter<Double, Double> {
 /**
  * @suppress
  */
-public object FfiConverterBoolean : FfiConverter<Boolean, Byte> {
+public object FfiConverterBoolean: FfiConverter<Boolean, Byte> {
     override fun lift(value: Byte): Boolean {
         return value.toInt() != 0
     }
@@ -1523,7 +1369,7 @@ public object FfiConverterBoolean : FfiConverter<Boolean, Byte> {
 /**
  * @suppress
  */
-public object FfiConverterString : FfiConverter<String, RustBuffer.ByValue> {
+public object FfiConverterString: FfiConverter<String, RustBuffer.ByValue> {
     // Note: we don't inherit from FfiConverterRustBuffer, because we use a
     // special encoding when lowering/lifting.  We can use `RustBuffer.len` to
     // store our length and avoid writing it out to the buffer.
@@ -1580,7 +1426,7 @@ public object FfiConverterString : FfiConverter<String, RustBuffer.ByValue> {
 /**
  * @suppress
  */
-public object FfiConverterByteArray : FfiConverterRustBuffer<ByteArray> {
+public object FfiConverterByteArray: FfiConverterRustBuffer<ByteArray> {
     override fun read(buf: ByteBuffer): ByteArray {
         val len = buf.getInt()
         val byteArr = ByteArray(len)
@@ -1596,71 +1442,37 @@ public object FfiConverterByteArray : FfiConverterRustBuffer<ByteArray> {
     }
 }
 
-/**
- * One packed backup from the batch codec: gzip bytes plus payload digest.
- */
-data class BackupPackResult(
-    var `ok`: kotlin.Boolean,
-    var `code`: kotlin.Int,
-    var `gzip`: kotlin.ByteArray,
-    var `digestHex`: kotlin.String,
 
-) {
-
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeBackupPackResult : FfiConverterRustBuffer<BackupPackResult> {
-    override fun read(buf: ByteBuffer): BackupPackResult {
-        return BackupPackResult(
-            FfiConverterBoolean.read(buf),
-            FfiConverterInt.read(buf),
-            FfiConverterByteArray.read(buf),
-            FfiConverterString.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: BackupPackResult) = (
-        FfiConverterBoolean.allocationSize(value.`ok`) +
-            FfiConverterInt.allocationSize(value.`code`) +
-            FfiConverterByteArray.allocationSize(value.`gzip`) +
-            FfiConverterString.allocationSize(value.`digestHex`)
-        )
-
-    override fun write(value: BackupPackResult, buf: ByteBuffer) {
-        FfiConverterBoolean.write(value.`ok`, buf)
-        FfiConverterInt.write(value.`code`, buf)
-        FfiConverterByteArray.write(value.`gzip`, buf)
-        FfiConverterString.write(value.`digestHex`, buf)
-    }
-}
 
 /**
  * Outcome of a fallible codec call.
  */
-data class BackupResult(
+data class BackupResult (
     /**
      * `true` when `code == 0`.
      */
-    var `ok`: kotlin.Boolean,
+    var `ok`: kotlin.Boolean
+    , 
     /**
      * `0` on success, otherwise a stable `BackupError` code.
      */
-    var `code`: kotlin.Int,
-    var `bytes`: kotlin.ByteArray,
+    var `code`: kotlin.Int
+    , 
+    var `bytes`: kotlin.ByteArray
+    
+){
+    
 
-) {
+    
 
+    
     companion object
 }
 
 /**
  * @suppress
  */
-public object FfiConverterTypeBackupResult : FfiConverterRustBuffer<BackupResult> {
+public object FfiConverterTypeBackupResult: FfiConverterRustBuffer<BackupResult> {
     override fun read(buf: ByteBuffer): BackupResult {
         return BackupResult(
             FfiConverterBoolean.read(buf),
@@ -1670,78 +1482,474 @@ public object FfiConverterTypeBackupResult : FfiConverterRustBuffer<BackupResult
     }
 
     override fun allocationSize(value: BackupResult) = (
-        FfiConverterBoolean.allocationSize(value.`ok`) +
+            FfiConverterBoolean.allocationSize(value.`ok`) +
             FfiConverterInt.allocationSize(value.`code`) +
             FfiConverterByteArray.allocationSize(value.`bytes`)
-        )
+    )
 
     override fun write(value: BackupResult, buf: ByteBuffer) {
-        FfiConverterBoolean.write(value.`ok`, buf)
-        FfiConverterInt.write(value.`code`, buf)
-        FfiConverterByteArray.write(value.`bytes`, buf)
+            FfiConverterBoolean.write(value.`ok`, buf)
+            FfiConverterInt.write(value.`code`, buf)
+            FfiConverterByteArray.write(value.`bytes`, buf)
     }
 }
 
+
+
 /**
- * One unpacked backup from the batch codec: raw payload plus its digest.
+ * One recognised OCR block in a batch merge request. Kotlin: `BatchOcrBlock`.
  */
-data class BackupUnpackResult(
-    var `ok`: kotlin.Boolean,
-    var `code`: kotlin.Int,
-    var `raw`: kotlin.ByteArray,
-    var `digestHex`: kotlin.String,
+data class BatchOcrBlock (
+    var `rect`: RectF
+    , 
+    var `text`: kotlin.String
+    
+){
+    
 
-) {
+    
 
+    
     companion object
 }
 
 /**
  * @suppress
  */
-public object FfiConverterTypeBackupUnpackResult : FfiConverterRustBuffer<BackupUnpackResult> {
-    override fun read(buf: ByteBuffer): BackupUnpackResult {
-        return BackupUnpackResult(
-            FfiConverterBoolean.read(buf),
-            FfiConverterInt.read(buf),
-            FfiConverterByteArray.read(buf),
+public object FfiConverterTypeBatchOcrBlock: FfiConverterRustBuffer<BatchOcrBlock> {
+    override fun read(buf: ByteBuffer): BatchOcrBlock {
+        return BatchOcrBlock(
+            FfiConverterTypeRectF.read(buf),
             FfiConverterString.read(buf),
         )
     }
 
-    override fun allocationSize(value: BackupUnpackResult) = (
-        FfiConverterBoolean.allocationSize(value.`ok`) +
-            FfiConverterInt.allocationSize(value.`code`) +
-            FfiConverterByteArray.allocationSize(value.`raw`) +
-            FfiConverterString.allocationSize(value.`digestHex`)
-        )
+    override fun allocationSize(value: BatchOcrBlock) = (
+            FfiConverterTypeRectF.allocationSize(value.`rect`) +
+            FfiConverterString.allocationSize(value.`text`)
+    )
 
-    override fun write(value: BackupUnpackResult, buf: ByteBuffer) {
-        FfiConverterBoolean.write(value.`ok`, buf)
-        FfiConverterInt.write(value.`code`, buf)
-        FfiConverterByteArray.write(value.`raw`, buf)
-        FfiConverterString.write(value.`digestHex`, buf)
+    override fun write(value: BatchOcrBlock, buf: ByteBuffer) {
+            FfiConverterTypeRectF.write(value.`rect`, buf)
+            FfiConverterString.write(value.`text`, buf)
     }
 }
 
+
+
 /**
- * One OCR bubble handed to the layout engine. Kotlin: `BubbleInput`.
+ * One page's post-OCR merge request. Kotlin: `BatchOcrMergeRequest`.
  */
-data class BubbleInput(
-    var `id`: kotlin.String,
-    var `rect`: RectF,
-    var `text`: kotlin.String,
-    var `fontScale`: kotlin.Float,
+data class BatchOcrMergeRequest (
+    var `bubbles`: List<RectF>
+    , 
+    var `blocks`: List<BatchOcrBlock>
+    , 
+    var `rtlReadingOrder`: kotlin.Boolean
+    
+){
+    
 
-) {
+    
 
+    
     companion object
 }
 
 /**
  * @suppress
  */
-public object FfiConverterTypeBubbleInput : FfiConverterRustBuffer<BubbleInput> {
+public object FfiConverterTypeBatchOcrMergeRequest: FfiConverterRustBuffer<BatchOcrMergeRequest> {
+    override fun read(buf: ByteBuffer): BatchOcrMergeRequest {
+        return BatchOcrMergeRequest(
+            FfiConverterSequenceTypeRectF.read(buf),
+            FfiConverterSequenceTypeBatchOcrBlock.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: BatchOcrMergeRequest) = (
+            FfiConverterSequenceTypeRectF.allocationSize(value.`bubbles`) +
+            FfiConverterSequenceTypeBatchOcrBlock.allocationSize(value.`blocks`) +
+            FfiConverterBoolean.allocationSize(value.`rtlReadingOrder`)
+    )
+
+    override fun write(value: BatchOcrMergeRequest, buf: ByteBuffer) {
+            FfiConverterSequenceTypeRectF.write(value.`bubbles`, buf)
+            FfiConverterSequenceTypeBatchOcrBlock.write(value.`blocks`, buf)
+            FfiConverterBoolean.write(value.`rtlReadingOrder`, buf)
+    }
+}
+
+
+
+/**
+ * One merged OCR region returned by [`merge_regions_batch`]. Kotlin: `BatchOcrRegion`.
+ */
+data class BatchOcrRegion (
+    var `id`: kotlin.String
+    , 
+    var `rect`: RectF
+    , 
+    var `text`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBatchOcrRegion: FfiConverterRustBuffer<BatchOcrRegion> {
+    override fun read(buf: ByteBuffer): BatchOcrRegion {
+        return BatchOcrRegion(
+            FfiConverterString.read(buf),
+            FfiConverterTypeRectF.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: BatchOcrRegion) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterTypeRectF.allocationSize(value.`rect`) +
+            FfiConverterString.allocationSize(value.`text`)
+    )
+
+    override fun write(value: BatchOcrRegion, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterTypeRectF.write(value.`rect`, buf)
+            FfiConverterString.write(value.`text`, buf)
+    }
+}
+
+
+
+/**
+ * One page's overlay request in a batch. Kotlin: `BatchOverlayRequest`.
+ */
+data class BatchOverlayRequest (
+    var `bubbles`: List<BubbleLayout>
+    , 
+    var `viewportWidthPx`: kotlin.Float
+    , 
+    var `viewportHeightPx`: kotlin.Float
+    , 
+    var `density`: kotlin.Float
+    , 
+    var `fontScale`: kotlin.Float
+    , 
+    var `minWidthDp`: kotlin.Float
+    , 
+    var `maxWidthDp`: kotlin.Float
+    , 
+    var `minFontSp`: kotlin.Float
+    , 
+    var `insetPx`: kotlin.Float
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBatchOverlayRequest: FfiConverterRustBuffer<BatchOverlayRequest> {
+    override fun read(buf: ByteBuffer): BatchOverlayRequest {
+        return BatchOverlayRequest(
+            FfiConverterSequenceTypeBubbleLayout.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: BatchOverlayRequest) = (
+            FfiConverterSequenceTypeBubbleLayout.allocationSize(value.`bubbles`) +
+            FfiConverterFloat.allocationSize(value.`viewportWidthPx`) +
+            FfiConverterFloat.allocationSize(value.`viewportHeightPx`) +
+            FfiConverterFloat.allocationSize(value.`density`) +
+            FfiConverterFloat.allocationSize(value.`fontScale`) +
+            FfiConverterFloat.allocationSize(value.`minWidthDp`) +
+            FfiConverterFloat.allocationSize(value.`maxWidthDp`) +
+            FfiConverterFloat.allocationSize(value.`minFontSp`) +
+            FfiConverterFloat.allocationSize(value.`insetPx`)
+    )
+
+    override fun write(value: BatchOverlayRequest, buf: ByteBuffer) {
+            FfiConverterSequenceTypeBubbleLayout.write(value.`bubbles`, buf)
+            FfiConverterFloat.write(value.`viewportWidthPx`, buf)
+            FfiConverterFloat.write(value.`viewportHeightPx`, buf)
+            FfiConverterFloat.write(value.`density`, buf)
+            FfiConverterFloat.write(value.`fontScale`, buf)
+            FfiConverterFloat.write(value.`minWidthDp`, buf)
+            FfiConverterFloat.write(value.`maxWidthDp`, buf)
+            FfiConverterFloat.write(value.`minFontSp`, buf)
+            FfiConverterFloat.write(value.`insetPx`, buf)
+    }
+}
+
+
+
+/**
+ * One placed overlay returned by [`place_overlays_batch`]. Kotlin: `BatchPlacedOverlay`.
+ */
+data class BatchPlacedOverlay (
+    var `id`: kotlin.String
+    , 
+    var `x`: kotlin.Int
+    , 
+    var `y`: kotlin.Int
+    , 
+    var `width`: kotlin.Int
+    , 
+    var `height`: kotlin.Int
+    , 
+    var `fontSizeSp`: kotlin.Float
+    , 
+    var `textScale`: kotlin.Float
+    , 
+    var `fits`: kotlin.Boolean
+    , 
+    var `clamped`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBatchPlacedOverlay: FfiConverterRustBuffer<BatchPlacedOverlay> {
+    override fun read(buf: ByteBuffer): BatchPlacedOverlay {
+        return BatchPlacedOverlay(
+            FfiConverterString.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: BatchPlacedOverlay) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterInt.allocationSize(value.`x`) +
+            FfiConverterInt.allocationSize(value.`y`) +
+            FfiConverterInt.allocationSize(value.`width`) +
+            FfiConverterInt.allocationSize(value.`height`) +
+            FfiConverterFloat.allocationSize(value.`fontSizeSp`) +
+            FfiConverterFloat.allocationSize(value.`textScale`) +
+            FfiConverterBoolean.allocationSize(value.`fits`) +
+            FfiConverterBoolean.allocationSize(value.`clamped`)
+    )
+
+    override fun write(value: BatchPlacedOverlay, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterInt.write(value.`x`, buf)
+            FfiConverterInt.write(value.`y`, buf)
+            FfiConverterInt.write(value.`width`, buf)
+            FfiConverterInt.write(value.`height`, buf)
+            FfiConverterFloat.write(value.`fontSizeSp`, buf)
+            FfiConverterFloat.write(value.`textScale`, buf)
+            FfiConverterBoolean.write(value.`fits`, buf)
+            FfiConverterBoolean.write(value.`clamped`, buf)
+    }
+}
+
+
+
+/**
+ * One prefetch plan returned by [`prefetch_plans_batch`]. Kotlin: `BatchPrefetchPlan`.
+ */
+data class BatchPrefetchPlan (
+    var `indices`: List<kotlin.UInt>
+    , 
+    var `forwardLen`: kotlin.Int
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBatchPrefetchPlan: FfiConverterRustBuffer<BatchPrefetchPlan> {
+    override fun read(buf: ByteBuffer): BatchPrefetchPlan {
+        return BatchPrefetchPlan(
+            FfiConverterSequenceUInt.read(buf),
+            FfiConverterInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: BatchPrefetchPlan) = (
+            FfiConverterSequenceUInt.allocationSize(value.`indices`) +
+            FfiConverterInt.allocationSize(value.`forwardLen`)
+    )
+
+    override fun write(value: BatchPrefetchPlan, buf: ByteBuffer) {
+            FfiConverterSequenceUInt.write(value.`indices`, buf)
+            FfiConverterInt.write(value.`forwardLen`, buf)
+    }
+}
+
+
+
+/**
+ * One prefetch request in a whole-chapter batch. Kotlin: `BatchPrefetchRequest`.
+ * Signed on the wire so Kotlin `Int` maps 1:1; negative values are clamped to 0.
+ */
+data class BatchPrefetchRequest (
+    var `currentIndex`: kotlin.Int
+    , 
+    var `pageCount`: kotlin.Int
+    , 
+    var `forward`: kotlin.Int
+    , 
+    var `backward`: kotlin.Int
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBatchPrefetchRequest: FfiConverterRustBuffer<BatchPrefetchRequest> {
+    override fun read(buf: ByteBuffer): BatchPrefetchRequest {
+        return BatchPrefetchRequest(
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: BatchPrefetchRequest) = (
+            FfiConverterInt.allocationSize(value.`currentIndex`) +
+            FfiConverterInt.allocationSize(value.`pageCount`) +
+            FfiConverterInt.allocationSize(value.`forward`) +
+            FfiConverterInt.allocationSize(value.`backward`)
+    )
+
+    override fun write(value: BatchPrefetchRequest, buf: ByteBuffer) {
+            FfiConverterInt.write(value.`currentIndex`, buf)
+            FfiConverterInt.write(value.`pageCount`, buf)
+            FfiConverterInt.write(value.`forward`, buf)
+            FfiConverterInt.write(value.`backward`, buf)
+    }
+}
+
+
+
+/**
+ * One double-page split request in a batch. Kotlin: `BatchSplitRequest`.
+ */
+data class BatchSplitRequest (
+    var `width`: kotlin.Int
+    , 
+    var `rtl`: kotlin.Boolean
+    , 
+    var `inserted`: kotlin.Boolean
+    , 
+    var `invert`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBatchSplitRequest: FfiConverterRustBuffer<BatchSplitRequest> {
+    override fun read(buf: ByteBuffer): BatchSplitRequest {
+        return BatchSplitRequest(
+            FfiConverterInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: BatchSplitRequest) = (
+            FfiConverterInt.allocationSize(value.`width`) +
+            FfiConverterBoolean.allocationSize(value.`rtl`) +
+            FfiConverterBoolean.allocationSize(value.`inserted`) +
+            FfiConverterBoolean.allocationSize(value.`invert`)
+    )
+
+    override fun write(value: BatchSplitRequest, buf: ByteBuffer) {
+            FfiConverterInt.write(value.`width`, buf)
+            FfiConverterBoolean.write(value.`rtl`, buf)
+            FfiConverterBoolean.write(value.`inserted`, buf)
+            FfiConverterBoolean.write(value.`invert`, buf)
+    }
+}
+
+
+
+/**
+ * One OCR bubble handed to the layout engine. Kotlin: `BubbleInput`.
+ */
+data class BubbleInput (
+    var `id`: kotlin.String
+    , 
+    var `rect`: RectF
+    , 
+    var `text`: kotlin.String
+    , 
+    var `fontScale`: kotlin.Float
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBubbleInput: FfiConverterRustBuffer<BubbleInput> {
     override fun read(buf: ByteBuffer): BubbleInput {
         return BubbleInput(
             FfiConverterString.read(buf),
@@ -1752,41 +1960,53 @@ public object FfiConverterTypeBubbleInput : FfiConverterRustBuffer<BubbleInput> 
     }
 
     override fun allocationSize(value: BubbleInput) = (
-        FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`id`) +
             FfiConverterTypeRectF.allocationSize(value.`rect`) +
             FfiConverterString.allocationSize(value.`text`) +
             FfiConverterFloat.allocationSize(value.`fontScale`)
-        )
+    )
 
     override fun write(value: BubbleInput, buf: ByteBuffer) {
-        FfiConverterString.write(value.`id`, buf)
-        FfiConverterTypeRectF.write(value.`rect`, buf)
-        FfiConverterString.write(value.`text`, buf)
-        FfiConverterFloat.write(value.`fontScale`, buf)
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterTypeRectF.write(value.`rect`, buf)
+            FfiConverterString.write(value.`text`, buf)
+            FfiConverterFloat.write(value.`fontScale`, buf)
     }
 }
+
+
 
 /**
  * One laid-out bubble produced by the layout engine. Kotlin: `BubbleLayout`.
  */
-data class BubbleLayout(
-    var `id`: kotlin.String,
-    var `rect`: RectF,
-    var `lines`: List<kotlin.String>,
-    var `fontSizeSp`: kotlin.Float,
-    var `lineHeightSp`: kotlin.Float,
-    var `horizontalPaddingDp`: kotlin.Float,
-    var `verticalPaddingDp`: kotlin.Float,
+data class BubbleLayout (
+    var `id`: kotlin.String
+    , 
+    var `rect`: RectF
+    , 
+    var `lines`: List<kotlin.String>
+    , 
+    var `fontSizeSp`: kotlin.Float
+    , 
+    var `lineHeightSp`: kotlin.Float
+    , 
+    var `horizontalPaddingDp`: kotlin.Float
+    , 
+    var `verticalPaddingDp`: kotlin.Float
+    
+){
+    
 
-) {
+    
 
+    
     companion object
 }
 
 /**
  * @suppress
  */
-public object FfiConverterTypeBubbleLayout : FfiConverterRustBuffer<BubbleLayout> {
+public object FfiConverterTypeBubbleLayout: FfiConverterRustBuffer<BubbleLayout> {
     override fun read(buf: ByteBuffer): BubbleLayout {
         return BubbleLayout(
             FfiConverterString.read(buf),
@@ -1800,39 +2020,46 @@ public object FfiConverterTypeBubbleLayout : FfiConverterRustBuffer<BubbleLayout
     }
 
     override fun allocationSize(value: BubbleLayout) = (
-        FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`id`) +
             FfiConverterTypeRectF.allocationSize(value.`rect`) +
             FfiConverterSequenceString.allocationSize(value.`lines`) +
             FfiConverterFloat.allocationSize(value.`fontSizeSp`) +
             FfiConverterFloat.allocationSize(value.`lineHeightSp`) +
             FfiConverterFloat.allocationSize(value.`horizontalPaddingDp`) +
             FfiConverterFloat.allocationSize(value.`verticalPaddingDp`)
-        )
+    )
 
     override fun write(value: BubbleLayout, buf: ByteBuffer) {
-        FfiConverterString.write(value.`id`, buf)
-        FfiConverterTypeRectF.write(value.`rect`, buf)
-        FfiConverterSequenceString.write(value.`lines`, buf)
-        FfiConverterFloat.write(value.`fontSizeSp`, buf)
-        FfiConverterFloat.write(value.`lineHeightSp`, buf)
-        FfiConverterFloat.write(value.`horizontalPaddingDp`, buf)
-        FfiConverterFloat.write(value.`verticalPaddingDp`, buf)
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterTypeRectF.write(value.`rect`, buf)
+            FfiConverterSequenceString.write(value.`lines`, buf)
+            FfiConverterFloat.write(value.`fontSizeSp`, buf)
+            FfiConverterFloat.write(value.`lineHeightSp`, buf)
+            FfiConverterFloat.write(value.`horizontalPaddingDp`, buf)
+            FfiConverterFloat.write(value.`verticalPaddingDp`, buf)
     }
 }
 
-data class LibraryChapterCount(
-    var `total`: kotlin.Long,
-    var `read`: kotlin.Long,
 
-) {
 
+data class LibraryChapterCount (
+    var `total`: kotlin.Long
+    , 
+    var `read`: kotlin.Long
+    
+){
+    
+
+    
+
+    
     companion object
 }
 
 /**
  * @suppress
  */
-public object FfiConverterTypeLibraryChapterCount : FfiConverterRustBuffer<LibraryChapterCount> {
+public object FfiConverterTypeLibraryChapterCount: FfiConverterRustBuffer<LibraryChapterCount> {
     override fun read(buf: ByteBuffer): LibraryChapterCount {
         return LibraryChapterCount(
             FfiConverterLong.read(buf),
@@ -1841,30 +2068,38 @@ public object FfiConverterTypeLibraryChapterCount : FfiConverterRustBuffer<Libra
     }
 
     override fun allocationSize(value: LibraryChapterCount) = (
-        FfiConverterLong.allocationSize(value.`total`) +
+            FfiConverterLong.allocationSize(value.`total`) +
             FfiConverterLong.allocationSize(value.`read`)
-        )
+    )
 
     override fun write(value: LibraryChapterCount, buf: ByteBuffer) {
-        FfiConverterLong.write(value.`total`, buf)
-        FfiConverterLong.write(value.`read`, buf)
+            FfiConverterLong.write(value.`total`, buf)
+            FfiConverterLong.write(value.`read`, buf)
     }
 }
 
-data class LibraryChapterStats(
-    var `total`: kotlin.Long,
-    var `read`: kotlin.Long,
-    var `unread`: kotlin.Long,
 
-) {
 
+data class LibraryChapterStats (
+    var `total`: kotlin.Long
+    , 
+    var `read`: kotlin.Long
+    , 
+    var `unread`: kotlin.Long
+    
+){
+    
+
+    
+
+    
     companion object
 }
 
 /**
  * @suppress
  */
-public object FfiConverterTypeLibraryChapterStats : FfiConverterRustBuffer<LibraryChapterStats> {
+public object FfiConverterTypeLibraryChapterStats: FfiConverterRustBuffer<LibraryChapterStats> {
     override fun read(buf: ByteBuffer): LibraryChapterStats {
         return LibraryChapterStats(
             FfiConverterLong.read(buf),
@@ -1874,71 +2109,42 @@ public object FfiConverterTypeLibraryChapterStats : FfiConverterRustBuffer<Libra
     }
 
     override fun allocationSize(value: LibraryChapterStats) = (
-        FfiConverterLong.allocationSize(value.`total`) +
+            FfiConverterLong.allocationSize(value.`total`) +
             FfiConverterLong.allocationSize(value.`read`) +
             FfiConverterLong.allocationSize(value.`unread`)
-        )
+    )
 
     override fun write(value: LibraryChapterStats, buf: ByteBuffer) {
-        FfiConverterLong.write(value.`total`, buf)
-        FfiConverterLong.write(value.`read`, buf)
-        FfiConverterLong.write(value.`unread`, buf)
+            FfiConverterLong.write(value.`total`, buf)
+            FfiConverterLong.write(value.`read`, buf)
+            FfiConverterLong.write(value.`unread`, buf)
     }
 }
 
-/**
- * One luma image for the batch perceptual hash.
- */
-data class LumaImageInput(
-    var `luma`: kotlin.ByteArray,
-    var `width`: kotlin.UInt,
-    var `height`: kotlin.UInt,
 
-) {
 
+data class RankedCandidate (
+    var `id`: kotlin.String
+    , 
+    var `title`: kotlin.String
+    , 
+    var `score`: kotlin.Double
+    , 
+    var `inputIndex`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
     companion object
 }
 
 /**
  * @suppress
  */
-public object FfiConverterTypeLumaImageInput : FfiConverterRustBuffer<LumaImageInput> {
-    override fun read(buf: ByteBuffer): LumaImageInput {
-        return LumaImageInput(
-            FfiConverterByteArray.read(buf),
-            FfiConverterUInt.read(buf),
-            FfiConverterUInt.read(buf),
-        )
-    }
-
-    override fun allocationSize(value: LumaImageInput) = (
-        FfiConverterByteArray.allocationSize(value.`luma`) +
-            FfiConverterUInt.allocationSize(value.`width`) +
-            FfiConverterUInt.allocationSize(value.`height`)
-        )
-
-    override fun write(value: LumaImageInput, buf: ByteBuffer) {
-        FfiConverterByteArray.write(value.`luma`, buf)
-        FfiConverterUInt.write(value.`width`, buf)
-        FfiConverterUInt.write(value.`height`, buf)
-    }
-}
-
-data class RankedCandidate(
-    var `id`: kotlin.String,
-    var `title`: kotlin.String,
-    var `score`: kotlin.Double,
-    var `inputIndex`: kotlin.ULong,
-
-) {
-
-    companion object
-}
-
-/**
- * @suppress
- */
-public object FfiConverterTypeRankedCandidate : FfiConverterRustBuffer<RankedCandidate> {
+public object FfiConverterTypeRankedCandidate: FfiConverterRustBuffer<RankedCandidate> {
     override fun read(buf: ByteBuffer): RankedCandidate {
         return RankedCandidate(
             FfiConverterString.read(buf),
@@ -1949,34 +2155,42 @@ public object FfiConverterTypeRankedCandidate : FfiConverterRustBuffer<RankedCan
     }
 
     override fun allocationSize(value: RankedCandidate) = (
-        FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`id`) +
             FfiConverterString.allocationSize(value.`title`) +
             FfiConverterDouble.allocationSize(value.`score`) +
             FfiConverterULong.allocationSize(value.`inputIndex`)
-        )
+    )
 
     override fun write(value: RankedCandidate, buf: ByteBuffer) {
-        FfiConverterString.write(value.`id`, buf)
-        FfiConverterString.write(value.`title`, buf)
-        FfiConverterDouble.write(value.`score`, buf)
-        FfiConverterULong.write(value.`inputIndex`, buf)
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterDouble.write(value.`score`, buf)
+            FfiConverterULong.write(value.`inputIndex`, buf)
     }
 }
 
-data class ReadDay(
-    var `epochDay`: kotlin.Long,
-    var `chapterCount`: kotlin.Long,
-    var `durationSeconds`: kotlin.Long,
 
-) {
 
+data class ReadDay (
+    var `epochDay`: kotlin.Long
+    , 
+    var `chapterCount`: kotlin.Long
+    , 
+    var `durationSeconds`: kotlin.Long
+    
+){
+    
+
+    
+
+    
     companion object
 }
 
 /**
  * @suppress
  */
-public object FfiConverterTypeReadDay : FfiConverterRustBuffer<ReadDay> {
+public object FfiConverterTypeReadDay: FfiConverterRustBuffer<ReadDay> {
     override fun read(buf: ByteBuffer): ReadDay {
         return ReadDay(
             FfiConverterLong.read(buf),
@@ -1986,35 +2200,46 @@ public object FfiConverterTypeReadDay : FfiConverterRustBuffer<ReadDay> {
     }
 
     override fun allocationSize(value: ReadDay) = (
-        FfiConverterLong.allocationSize(value.`epochDay`) +
+            FfiConverterLong.allocationSize(value.`epochDay`) +
             FfiConverterLong.allocationSize(value.`chapterCount`) +
             FfiConverterLong.allocationSize(value.`durationSeconds`)
-        )
+    )
 
     override fun write(value: ReadDay, buf: ByteBuffer) {
-        FfiConverterLong.write(value.`epochDay`, buf)
-        FfiConverterLong.write(value.`chapterCount`, buf)
-        FfiConverterLong.write(value.`durationSeconds`, buf)
+            FfiConverterLong.write(value.`epochDay`, buf)
+            FfiConverterLong.write(value.`chapterCount`, buf)
+            FfiConverterLong.write(value.`durationSeconds`, buf)
     }
 }
 
-data class ReadingStats(
-    var `totalChapters`: kotlin.Long,
-    var `totalDurationSeconds`: kotlin.Long,
-    var `activeDays`: kotlin.Long,
-    var `currentStreakDays`: kotlin.Long,
-    var `longestStreakDays`: kotlin.Long,
-    var `averageChaptersPerActiveDay`: kotlin.Double,
 
-) {
 
+data class ReadingStats (
+    var `totalChapters`: kotlin.Long
+    , 
+    var `totalDurationSeconds`: kotlin.Long
+    , 
+    var `activeDays`: kotlin.Long
+    , 
+    var `currentStreakDays`: kotlin.Long
+    , 
+    var `longestStreakDays`: kotlin.Long
+    , 
+    var `averageChaptersPerActiveDay`: kotlin.Double
+    
+){
+    
+
+    
+
+    
     companion object
 }
 
 /**
  * @suppress
  */
-public object FfiConverterTypeReadingStats : FfiConverterRustBuffer<ReadingStats> {
+public object FfiConverterTypeReadingStats: FfiConverterRustBuffer<ReadingStats> {
     override fun read(buf: ByteBuffer): ReadingStats {
         return ReadingStats(
             FfiConverterLong.read(buf),
@@ -2027,38 +2252,46 @@ public object FfiConverterTypeReadingStats : FfiConverterRustBuffer<ReadingStats
     }
 
     override fun allocationSize(value: ReadingStats) = (
-        FfiConverterLong.allocationSize(value.`totalChapters`) +
+            FfiConverterLong.allocationSize(value.`totalChapters`) +
             FfiConverterLong.allocationSize(value.`totalDurationSeconds`) +
             FfiConverterLong.allocationSize(value.`activeDays`) +
             FfiConverterLong.allocationSize(value.`currentStreakDays`) +
             FfiConverterLong.allocationSize(value.`longestStreakDays`) +
             FfiConverterDouble.allocationSize(value.`averageChaptersPerActiveDay`)
-        )
+    )
 
     override fun write(value: ReadingStats, buf: ByteBuffer) {
-        FfiConverterLong.write(value.`totalChapters`, buf)
-        FfiConverterLong.write(value.`totalDurationSeconds`, buf)
-        FfiConverterLong.write(value.`activeDays`, buf)
-        FfiConverterLong.write(value.`currentStreakDays`, buf)
-        FfiConverterLong.write(value.`longestStreakDays`, buf)
-        FfiConverterDouble.write(value.`averageChaptersPerActiveDay`, buf)
+            FfiConverterLong.write(value.`totalChapters`, buf)
+            FfiConverterLong.write(value.`totalDurationSeconds`, buf)
+            FfiConverterLong.write(value.`activeDays`, buf)
+            FfiConverterLong.write(value.`currentStreakDays`, buf)
+            FfiConverterLong.write(value.`longestStreakDays`, buf)
+            FfiConverterDouble.write(value.`averageChaptersPerActiveDay`, buf)
     }
 }
 
-data class RecommendationCount(
-    var `url`: kotlin.String,
-    var `count`: kotlin.ULong,
-    var `firstIndex`: kotlin.ULong,
 
-) {
 
+data class RecommendationCount (
+    var `url`: kotlin.String
+    , 
+    var `count`: kotlin.ULong
+    , 
+    var `firstIndex`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
     companion object
 }
 
 /**
  * @suppress
  */
-public object FfiConverterTypeRecommendationCount : FfiConverterRustBuffer<RecommendationCount> {
+public object FfiConverterTypeRecommendationCount: FfiConverterRustBuffer<RecommendationCount> {
     override fun read(buf: ByteBuffer): RecommendationCount {
         return RecommendationCount(
             FfiConverterString.read(buf),
@@ -2068,36 +2301,45 @@ public object FfiConverterTypeRecommendationCount : FfiConverterRustBuffer<Recom
     }
 
     override fun allocationSize(value: RecommendationCount) = (
-        FfiConverterString.allocationSize(value.`url`) +
+            FfiConverterString.allocationSize(value.`url`) +
             FfiConverterULong.allocationSize(value.`count`) +
             FfiConverterULong.allocationSize(value.`firstIndex`)
-        )
+    )
 
     override fun write(value: RecommendationCount, buf: ByteBuffer) {
-        FfiConverterString.write(value.`url`, buf)
-        FfiConverterULong.write(value.`count`, buf)
-        FfiConverterULong.write(value.`firstIndex`, buf)
+            FfiConverterString.write(value.`url`, buf)
+            FfiConverterULong.write(value.`count`, buf)
+            FfiConverterULong.write(value.`firstIndex`, buf)
     }
 }
+
+
 
 /**
  * Normalized (0..1) rectangle. Kotlin: `RectF`.
  */
-data class RectF(
-    var `left`: kotlin.Float,
-    var `top`: kotlin.Float,
-    var `right`: kotlin.Float,
-    var `bottom`: kotlin.Float,
+data class RectF (
+    var `left`: kotlin.Float
+    , 
+    var `top`: kotlin.Float
+    , 
+    var `right`: kotlin.Float
+    , 
+    var `bottom`: kotlin.Float
+    
+){
+    
 
-) {
+    
 
+    
     companion object
 }
 
 /**
  * @suppress
  */
-public object FfiConverterTypeRectF : FfiConverterRustBuffer<RectF> {
+public object FfiConverterTypeRectF: FfiConverterRustBuffer<RectF> {
     override fun read(buf: ByteBuffer): RectF {
         return RectF(
             FfiConverterFloat.read(buf),
@@ -2108,33 +2350,40 @@ public object FfiConverterTypeRectF : FfiConverterRustBuffer<RectF> {
     }
 
     override fun allocationSize(value: RectF) = (
-        FfiConverterFloat.allocationSize(value.`left`) +
+            FfiConverterFloat.allocationSize(value.`left`) +
             FfiConverterFloat.allocationSize(value.`top`) +
             FfiConverterFloat.allocationSize(value.`right`) +
             FfiConverterFloat.allocationSize(value.`bottom`)
-        )
+    )
 
     override fun write(value: RectF, buf: ByteBuffer) {
-        FfiConverterFloat.write(value.`left`, buf)
-        FfiConverterFloat.write(value.`top`, buf)
-        FfiConverterFloat.write(value.`right`, buf)
-        FfiConverterFloat.write(value.`bottom`, buf)
+            FfiConverterFloat.write(value.`left`, buf)
+            FfiConverterFloat.write(value.`top`, buf)
+            FfiConverterFloat.write(value.`right`, buf)
+            FfiConverterFloat.write(value.`bottom`, buf)
     }
 }
 
-data class SearchCandidate(
-    var `id`: kotlin.String,
-    var `title`: kotlin.String,
 
-) {
 
+data class SearchCandidate (
+    var `id`: kotlin.String
+    , 
+    var `title`: kotlin.String
+    
+){
+    
+
+    
+
+    
     companion object
 }
 
 /**
  * @suppress
  */
-public object FfiConverterTypeSearchCandidate : FfiConverterRustBuffer<SearchCandidate> {
+public object FfiConverterTypeSearchCandidate: FfiConverterRustBuffer<SearchCandidate> {
     override fun read(buf: ByteBuffer): SearchCandidate {
         return SearchCandidate(
             FfiConverterString.read(buf),
@@ -2143,38 +2392,48 @@ public object FfiConverterTypeSearchCandidate : FfiConverterRustBuffer<SearchCan
     }
 
     override fun allocationSize(value: SearchCandidate) = (
-        FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`id`) +
             FfiConverterString.allocationSize(value.`title`)
-        )
+    )
 
     override fun write(value: SearchCandidate, buf: ByteBuffer) {
-        FfiConverterString.write(value.`id`, buf)
-        FfiConverterString.write(value.`title`, buf)
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterString.write(value.`title`, buf)
     }
 }
+
+
 
 /**
  * Translation queue job as exchanged with Kotlin. Kotlin: `TranslationJobSpec`.
  */
-data class TranslationJobSpec(
-    var `jobId`: kotlin.String,
-    var `chapterId`: kotlin.Long,
+data class TranslationJobSpec (
+    var `jobId`: kotlin.String
+    , 
+    var `chapterId`: kotlin.Long
+    , 
     /**
      * Signed on the wire so Kotlin `Int` maps 1:1; clamped with `max(0)`.
      */
-    var `pageIndex`: kotlin.Int,
-    var `cacheKey`: kotlin.String,
-    var `priority`: kotlin.Int,
+    var `pageIndex`: kotlin.Int
+    , 
+    var `cacheKey`: kotlin.String
+    , 
+    var `priority`: kotlin.Int
+    
+){
+    
 
-) {
+    
 
+    
     companion object
 }
 
 /**
  * @suppress
  */
-public object FfiConverterTypeTranslationJobSpec : FfiConverterRustBuffer<TranslationJobSpec> {
+public object FfiConverterTypeTranslationJobSpec: FfiConverterRustBuffer<TranslationJobSpec> {
     override fun read(buf: ByteBuffer): TranslationJobSpec {
         return TranslationJobSpec(
             FfiConverterString.read(buf),
@@ -2186,42 +2445,53 @@ public object FfiConverterTypeTranslationJobSpec : FfiConverterRustBuffer<Transl
     }
 
     override fun allocationSize(value: TranslationJobSpec) = (
-        FfiConverterString.allocationSize(value.`jobId`) +
+            FfiConverterString.allocationSize(value.`jobId`) +
             FfiConverterLong.allocationSize(value.`chapterId`) +
             FfiConverterInt.allocationSize(value.`pageIndex`) +
             FfiConverterString.allocationSize(value.`cacheKey`) +
             FfiConverterInt.allocationSize(value.`priority`)
-        )
+    )
 
     override fun write(value: TranslationJobSpec, buf: ByteBuffer) {
-        FfiConverterString.write(value.`jobId`, buf)
-        FfiConverterLong.write(value.`chapterId`, buf)
-        FfiConverterInt.write(value.`pageIndex`, buf)
-        FfiConverterString.write(value.`cacheKey`, buf)
-        FfiConverterInt.write(value.`priority`, buf)
+            FfiConverterString.write(value.`jobId`, buf)
+            FfiConverterLong.write(value.`chapterId`, buf)
+            FfiConverterInt.write(value.`pageIndex`, buf)
+            FfiConverterString.write(value.`cacheKey`, buf)
+            FfiConverterInt.write(value.`priority`, buf)
     }
 }
+
+
 
 /**
  * Per-chapter progress snapshot. Kotlin: `TranslationProgress`.
  */
-data class TranslationProgress(
-    var `chapterId`: kotlin.Long,
-    var `total`: kotlin.Int,
-    var `completed`: kotlin.Int,
-    var `failed`: kotlin.Int,
-    var `pending`: kotlin.Int,
-    var `inFlight`: kotlin.Int,
+data class TranslationProgress (
+    var `chapterId`: kotlin.Long
+    , 
+    var `total`: kotlin.Int
+    , 
+    var `completed`: kotlin.Int
+    , 
+    var `failed`: kotlin.Int
+    , 
+    var `pending`: kotlin.Int
+    , 
+    var `inFlight`: kotlin.Int
+    
+){
+    
 
-) {
+    
 
+    
     companion object
 }
 
 /**
  * @suppress
  */
-public object FfiConverterTypeTranslationProgress : FfiConverterRustBuffer<TranslationProgress> {
+public object FfiConverterTypeTranslationProgress: FfiConverterRustBuffer<TranslationProgress> {
     override fun read(buf: ByteBuffer): TranslationProgress {
         return TranslationProgress(
             FfiConverterLong.read(buf),
@@ -2234,28 +2504,63 @@ public object FfiConverterTypeTranslationProgress : FfiConverterRustBuffer<Trans
     }
 
     override fun allocationSize(value: TranslationProgress) = (
-        FfiConverterLong.allocationSize(value.`chapterId`) +
+            FfiConverterLong.allocationSize(value.`chapterId`) +
             FfiConverterInt.allocationSize(value.`total`) +
             FfiConverterInt.allocationSize(value.`completed`) +
             FfiConverterInt.allocationSize(value.`failed`) +
             FfiConverterInt.allocationSize(value.`pending`) +
             FfiConverterInt.allocationSize(value.`inFlight`)
-        )
+    )
 
     override fun write(value: TranslationProgress, buf: ByteBuffer) {
-        FfiConverterLong.write(value.`chapterId`, buf)
-        FfiConverterInt.write(value.`total`, buf)
-        FfiConverterInt.write(value.`completed`, buf)
-        FfiConverterInt.write(value.`failed`, buf)
-        FfiConverterInt.write(value.`pending`, buf)
-        FfiConverterInt.write(value.`inFlight`, buf)
+            FfiConverterLong.write(value.`chapterId`, buf)
+            FfiConverterInt.write(value.`total`, buf)
+            FfiConverterInt.write(value.`completed`, buf)
+            FfiConverterInt.write(value.`failed`, buf)
+            FfiConverterInt.write(value.`pending`, buf)
+            FfiConverterInt.write(value.`inFlight`, buf)
     }
 }
+
+
+
 
 /**
  * @suppress
  */
-public object FfiConverterOptionalULong : FfiConverterRustBuffer<kotlin.ULong?> {
+public object FfiConverterOptionalUInt: FfiConverterRustBuffer<kotlin.UInt?> {
+    override fun read(buf: ByteBuffer): kotlin.UInt? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterUInt.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.UInt?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterUInt.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.UInt?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterUInt.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalULong: FfiConverterRustBuffer<kotlin.ULong?> {
     override fun read(buf: ByteBuffer): kotlin.ULong? {
         if (buf.get().toInt() == 0) {
             return null
@@ -2281,10 +2586,13 @@ public object FfiConverterOptionalULong : FfiConverterRustBuffer<kotlin.ULong?> 
     }
 }
 
+
+
+
 /**
  * @suppress
  */
-public object FfiConverterOptionalTypeTranslationJobSpec : FfiConverterRustBuffer<TranslationJobSpec?> {
+public object FfiConverterOptionalTypeTranslationJobSpec: FfiConverterRustBuffer<TranslationJobSpec?> {
     override fun read(buf: ByteBuffer): TranslationJobSpec? {
         if (buf.get().toInt() == 0) {
             return null
@@ -2310,10 +2618,13 @@ public object FfiConverterOptionalTypeTranslationJobSpec : FfiConverterRustBuffe
     }
 }
 
+
+
+
 /**
  * @suppress
  */
-public object FfiConverterSequenceUInt : FfiConverterRustBuffer<List<kotlin.UInt>> {
+public object FfiConverterSequenceUInt: FfiConverterRustBuffer<List<kotlin.UInt>> {
     override fun read(buf: ByteBuffer): List<kotlin.UInt> {
         val len = buf.getInt()
         return List<kotlin.UInt>(len) {
@@ -2335,10 +2646,13 @@ public object FfiConverterSequenceUInt : FfiConverterRustBuffer<List<kotlin.UInt
     }
 }
 
+
+
+
 /**
  * @suppress
  */
-public object FfiConverterSequenceULong : FfiConverterRustBuffer<List<kotlin.ULong>> {
+public object FfiConverterSequenceULong: FfiConverterRustBuffer<List<kotlin.ULong>> {
     override fun read(buf: ByteBuffer): List<kotlin.ULong> {
         val len = buf.getInt()
         return List<kotlin.ULong>(len) {
@@ -2360,10 +2674,13 @@ public object FfiConverterSequenceULong : FfiConverterRustBuffer<List<kotlin.ULo
     }
 }
 
+
+
+
 /**
  * @suppress
  */
-public object FfiConverterSequenceString : FfiConverterRustBuffer<List<kotlin.String>> {
+public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
     override fun read(buf: ByteBuffer): List<kotlin.String> {
         val len = buf.getInt()
         return List<kotlin.String>(len) {
@@ -2385,85 +2702,237 @@ public object FfiConverterSequenceString : FfiConverterRustBuffer<List<kotlin.St
     }
 }
 
+
+
+
 /**
  * @suppress
  */
-public object FfiConverterSequenceByteArray : FfiConverterRustBuffer<List<kotlin.ByteArray>> {
-    override fun read(buf: ByteBuffer): List<kotlin.ByteArray> {
+public object FfiConverterSequenceTypeBatchOcrBlock: FfiConverterRustBuffer<List<BatchOcrBlock>> {
+    override fun read(buf: ByteBuffer): List<BatchOcrBlock> {
         val len = buf.getInt()
-        return List<kotlin.ByteArray>(len) {
-            FfiConverterByteArray.read(buf)
+        return List<BatchOcrBlock>(len) {
+            FfiConverterTypeBatchOcrBlock.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<kotlin.ByteArray>): ULong {
+    override fun allocationSize(value: List<BatchOcrBlock>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterByteArray.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypeBatchOcrBlock.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<kotlin.ByteArray>, buf: ByteBuffer) {
+    override fun write(value: List<BatchOcrBlock>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterByteArray.write(it, buf)
+            FfiConverterTypeBatchOcrBlock.write(it, buf)
         }
     }
 }
 
+
+
+
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeBackupPackResult : FfiConverterRustBuffer<List<BackupPackResult>> {
-    override fun read(buf: ByteBuffer): List<BackupPackResult> {
+public object FfiConverterSequenceTypeBatchOcrMergeRequest: FfiConverterRustBuffer<List<BatchOcrMergeRequest>> {
+    override fun read(buf: ByteBuffer): List<BatchOcrMergeRequest> {
         val len = buf.getInt()
-        return List<BackupPackResult>(len) {
-            FfiConverterTypeBackupPackResult.read(buf)
+        return List<BatchOcrMergeRequest>(len) {
+            FfiConverterTypeBatchOcrMergeRequest.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<BackupPackResult>): ULong {
+    override fun allocationSize(value: List<BatchOcrMergeRequest>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeBackupPackResult.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypeBatchOcrMergeRequest.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<BackupPackResult>, buf: ByteBuffer) {
+    override fun write(value: List<BatchOcrMergeRequest>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterTypeBackupPackResult.write(it, buf)
+            FfiConverterTypeBatchOcrMergeRequest.write(it, buf)
         }
     }
 }
 
+
+
+
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeBackupUnpackResult : FfiConverterRustBuffer<List<BackupUnpackResult>> {
-    override fun read(buf: ByteBuffer): List<BackupUnpackResult> {
+public object FfiConverterSequenceTypeBatchOcrRegion: FfiConverterRustBuffer<List<BatchOcrRegion>> {
+    override fun read(buf: ByteBuffer): List<BatchOcrRegion> {
         val len = buf.getInt()
-        return List<BackupUnpackResult>(len) {
-            FfiConverterTypeBackupUnpackResult.read(buf)
+        return List<BatchOcrRegion>(len) {
+            FfiConverterTypeBatchOcrRegion.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<BackupUnpackResult>): ULong {
+    override fun allocationSize(value: List<BatchOcrRegion>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeBackupUnpackResult.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypeBatchOcrRegion.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<BackupUnpackResult>, buf: ByteBuffer) {
+    override fun write(value: List<BatchOcrRegion>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterTypeBackupUnpackResult.write(it, buf)
+            FfiConverterTypeBatchOcrRegion.write(it, buf)
         }
     }
 }
 
+
+
+
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeBubbleInput : FfiConverterRustBuffer<List<BubbleInput>> {
+public object FfiConverterSequenceTypeBatchOverlayRequest: FfiConverterRustBuffer<List<BatchOverlayRequest>> {
+    override fun read(buf: ByteBuffer): List<BatchOverlayRequest> {
+        val len = buf.getInt()
+        return List<BatchOverlayRequest>(len) {
+            FfiConverterTypeBatchOverlayRequest.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<BatchOverlayRequest>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeBatchOverlayRequest.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<BatchOverlayRequest>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeBatchOverlayRequest.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeBatchPlacedOverlay: FfiConverterRustBuffer<List<BatchPlacedOverlay>> {
+    override fun read(buf: ByteBuffer): List<BatchPlacedOverlay> {
+        val len = buf.getInt()
+        return List<BatchPlacedOverlay>(len) {
+            FfiConverterTypeBatchPlacedOverlay.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<BatchPlacedOverlay>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeBatchPlacedOverlay.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<BatchPlacedOverlay>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeBatchPlacedOverlay.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeBatchPrefetchPlan: FfiConverterRustBuffer<List<BatchPrefetchPlan>> {
+    override fun read(buf: ByteBuffer): List<BatchPrefetchPlan> {
+        val len = buf.getInt()
+        return List<BatchPrefetchPlan>(len) {
+            FfiConverterTypeBatchPrefetchPlan.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<BatchPrefetchPlan>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeBatchPrefetchPlan.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<BatchPrefetchPlan>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeBatchPrefetchPlan.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeBatchPrefetchRequest: FfiConverterRustBuffer<List<BatchPrefetchRequest>> {
+    override fun read(buf: ByteBuffer): List<BatchPrefetchRequest> {
+        val len = buf.getInt()
+        return List<BatchPrefetchRequest>(len) {
+            FfiConverterTypeBatchPrefetchRequest.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<BatchPrefetchRequest>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeBatchPrefetchRequest.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<BatchPrefetchRequest>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeBatchPrefetchRequest.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeBatchSplitRequest: FfiConverterRustBuffer<List<BatchSplitRequest>> {
+    override fun read(buf: ByteBuffer): List<BatchSplitRequest> {
+        val len = buf.getInt()
+        return List<BatchSplitRequest>(len) {
+            FfiConverterTypeBatchSplitRequest.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<BatchSplitRequest>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeBatchSplitRequest.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<BatchSplitRequest>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeBatchSplitRequest.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeBubbleInput: FfiConverterRustBuffer<List<BubbleInput>> {
     override fun read(buf: ByteBuffer): List<BubbleInput> {
         val len = buf.getInt()
         return List<BubbleInput>(len) {
@@ -2485,10 +2954,13 @@ public object FfiConverterSequenceTypeBubbleInput : FfiConverterRustBuffer<List<
     }
 }
 
+
+
+
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeBubbleLayout : FfiConverterRustBuffer<List<BubbleLayout>> {
+public object FfiConverterSequenceTypeBubbleLayout: FfiConverterRustBuffer<List<BubbleLayout>> {
     override fun read(buf: ByteBuffer): List<BubbleLayout> {
         val len = buf.getInt()
         return List<BubbleLayout>(len) {
@@ -2510,10 +2982,13 @@ public object FfiConverterSequenceTypeBubbleLayout : FfiConverterRustBuffer<List
     }
 }
 
+
+
+
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeLibraryChapterCount : FfiConverterRustBuffer<List<LibraryChapterCount>> {
+public object FfiConverterSequenceTypeLibraryChapterCount: FfiConverterRustBuffer<List<LibraryChapterCount>> {
     override fun read(buf: ByteBuffer): List<LibraryChapterCount> {
         val len = buf.getInt()
         return List<LibraryChapterCount>(len) {
@@ -2535,35 +3010,13 @@ public object FfiConverterSequenceTypeLibraryChapterCount : FfiConverterRustBuff
     }
 }
 
-/**
- * @suppress
- */
-public object FfiConverterSequenceTypeLumaImageInput : FfiConverterRustBuffer<List<LumaImageInput>> {
-    override fun read(buf: ByteBuffer): List<LumaImageInput> {
-        val len = buf.getInt()
-        return List<LumaImageInput>(len) {
-            FfiConverterTypeLumaImageInput.read(buf)
-        }
-    }
 
-    override fun allocationSize(value: List<LumaImageInput>): ULong {
-        val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterTypeLumaImageInput.allocationSize(it) }.sum()
-        return sizeForLength + sizeForItems
-    }
 
-    override fun write(value: List<LumaImageInput>, buf: ByteBuffer) {
-        buf.putInt(value.size)
-        value.iterator().forEach {
-            FfiConverterTypeLumaImageInput.write(it, buf)
-        }
-    }
-}
 
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeRankedCandidate : FfiConverterRustBuffer<List<RankedCandidate>> {
+public object FfiConverterSequenceTypeRankedCandidate: FfiConverterRustBuffer<List<RankedCandidate>> {
     override fun read(buf: ByteBuffer): List<RankedCandidate> {
         val len = buf.getInt()
         return List<RankedCandidate>(len) {
@@ -2585,10 +3038,13 @@ public object FfiConverterSequenceTypeRankedCandidate : FfiConverterRustBuffer<L
     }
 }
 
+
+
+
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeReadDay : FfiConverterRustBuffer<List<ReadDay>> {
+public object FfiConverterSequenceTypeReadDay: FfiConverterRustBuffer<List<ReadDay>> {
     override fun read(buf: ByteBuffer): List<ReadDay> {
         val len = buf.getInt()
         return List<ReadDay>(len) {
@@ -2610,10 +3066,13 @@ public object FfiConverterSequenceTypeReadDay : FfiConverterRustBuffer<List<Read
     }
 }
 
+
+
+
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeRecommendationCount : FfiConverterRustBuffer<List<RecommendationCount>> {
+public object FfiConverterSequenceTypeRecommendationCount: FfiConverterRustBuffer<List<RecommendationCount>> {
     override fun read(buf: ByteBuffer): List<RecommendationCount> {
         val len = buf.getInt()
         return List<RecommendationCount>(len) {
@@ -2635,10 +3094,13 @@ public object FfiConverterSequenceTypeRecommendationCount : FfiConverterRustBuff
     }
 }
 
+
+
+
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeRectF : FfiConverterRustBuffer<List<RectF>> {
+public object FfiConverterSequenceTypeRectF: FfiConverterRustBuffer<List<RectF>> {
     override fun read(buf: ByteBuffer): List<RectF> {
         val len = buf.getInt()
         return List<RectF>(len) {
@@ -2660,10 +3122,13 @@ public object FfiConverterSequenceTypeRectF : FfiConverterRustBuffer<List<RectF>
     }
 }
 
+
+
+
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeSearchCandidate : FfiConverterRustBuffer<List<SearchCandidate>> {
+public object FfiConverterSequenceTypeSearchCandidate: FfiConverterRustBuffer<List<SearchCandidate>> {
     override fun read(buf: ByteBuffer): List<SearchCandidate> {
         val len = buf.getInt()
         return List<SearchCandidate>(len) {
@@ -2685,10 +3150,13 @@ public object FfiConverterSequenceTypeSearchCandidate : FfiConverterRustBuffer<L
     }
 }
 
+
+
+
 /**
  * @suppress
  */
-public object FfiConverterSequenceTypeTranslationJobSpec : FfiConverterRustBuffer<List<TranslationJobSpec>> {
+public object FfiConverterSequenceTypeTranslationJobSpec: FfiConverterRustBuffer<List<TranslationJobSpec>> {
     override fun read(buf: ByteBuffer): List<TranslationJobSpec> {
         val len = buf.getInt()
         return List<TranslationJobSpec>(len) {
@@ -2710,35 +3178,41 @@ public object FfiConverterSequenceTypeTranslationJobSpec : FfiConverterRustBuffe
     }
 }
 
+
+
+
 /**
  * @suppress
  */
-public object FfiConverterSequenceOptionalULong : FfiConverterRustBuffer<List<kotlin.ULong?>> {
-    override fun read(buf: ByteBuffer): List<kotlin.ULong?> {
+public object FfiConverterSequenceOptionalUInt: FfiConverterRustBuffer<List<kotlin.UInt?>> {
+    override fun read(buf: ByteBuffer): List<kotlin.UInt?> {
         val len = buf.getInt()
-        return List<kotlin.ULong?>(len) {
-            FfiConverterOptionalULong.read(buf)
+        return List<kotlin.UInt?>(len) {
+            FfiConverterOptionalUInt.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<kotlin.ULong?>): ULong {
+    override fun allocationSize(value: List<kotlin.UInt?>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterOptionalULong.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterOptionalUInt.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<kotlin.ULong?>, buf: ByteBuffer) {
+    override fun write(value: List<kotlin.UInt?>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterOptionalULong.write(it, buf)
+            FfiConverterOptionalUInt.write(it, buf)
         }
     }
 }
 
+
+
+
 /**
  * @suppress
  */
-public object FfiConverterSequenceSequenceUInt : FfiConverterRustBuffer<List<List<kotlin.UInt>>> {
+public object FfiConverterSequenceSequenceUInt: FfiConverterRustBuffer<List<List<kotlin.UInt>>> {
     override fun read(buf: ByteBuffer): List<List<kotlin.UInt>> {
         val len = buf.getInt()
         return List<List<kotlin.UInt>>(len) {
@@ -2759,475 +3233,581 @@ public object FfiConverterSequenceSequenceUInt : FfiConverterRustBuffer<List<Lis
         }
     }
 }
-/**
- * Aggregate per-title chapter counts without database or UI dependencies.
- */
-fun `aggregateLibraryChapters`(`rows`: List<LibraryChapterCount>): LibraryChapterStats {
-    return FfiConverterTypeLibraryChapterStats.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_aggregate_library_chapters(FfiConverterSequenceTypeLibraryChapterCount.lower(`rows`), _status)
-        },
-    )
-}
+
+
+
 
 /**
- * Aggregate history rows by UTC epoch day and compute active-day/streak statistics.
+ * @suppress
  */
-fun `aggregateReadingStats`(`days`: List<ReadDay>, `todayEpochDay`: kotlin.Long): ReadingStats {
-    return FfiConverterTypeReadingStats.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_aggregate_reading_stats(
-
-                FfiConverterSequenceTypeReadDay.lower(`days`),
-                FfiConverterLong.lower(`todayEpochDay`),
-                _status,
-            )
-        },
-    )
-}
-
-/**
- * Canonical query normalization: replace typographic punctuation, then trim edge
- * separators. Applying it more than once produces the same string.
- */
-fun `normalizeSearchText`(`input`: kotlin.String): kotlin.String {
-    return FfiConverterString.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_normalize_search_text(FfiConverterString.lower(`input`), _status)
-        },
-    )
-}
-
-/**
- * Count recommendation occurrences per URL and keep stable first-seen ordering on ties.
- */
-fun `rankRecommendationUrls`(`urls`: List<kotlin.String>): List<RecommendationCount> {
-    return FfiConverterSequenceTypeRecommendationCount.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_rank_recommendation_urls(FfiConverterSequenceString.lower(`urls`), _status)
-        },
-    )
-}
-
-/**
- * Rank candidates by normalized Levenshtein similarity, preserving input order for ties.
- */
-fun `rankSearchCandidates`(`query`: kotlin.String, `candidates`: List<SearchCandidate>, `minimumScore`: kotlin.Double): List<RankedCandidate> {
-    return FfiConverterSequenceTypeRankedCandidate.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_rank_search_candidates(
-
-                FfiConverterString.lower(`query`),
-                FfiConverterSequenceTypeSearchCandidate.lower(`candidates`),
-                FfiConverterDouble.lower(`minimumScore`),
-                _status,
-            )
-        },
-    )
-}
-
-/**
- * Version of the Rust core, surfaced in `RustCoreBridge.engineSummary()`.
- */
-fun `coreVersion`(): kotlin.String {
-    return FfiConverterString.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_core_version(_status)
-        },
-    )
-}
-
-/**
- * Decode + downscale + re-encode a page image. Returns an empty buffer when the
- * payload cannot be decoded (Kotlin then falls back to `BitmapFactory`).
- */
-fun `decodeAndResize`(`bytes`: kotlin.ByteArray, `maxWidth`: kotlin.Int, `maxHeight`: kotlin.Int, `jpegQuality`: kotlin.Int): kotlin.ByteArray {
-    return FfiConverterByteArray.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_decode_and_resize(
-
-                FfiConverterByteArray.lower(`bytes`),
-                FfiConverterInt.lower(`maxWidth`),
-                FfiConverterInt.lower(`maxHeight`),
-                FfiConverterInt.lower(`jpegQuality`),
-                _status,
-            )
-        },
-    )
-}
-
-/**
- * Detects speech-bubble candidates (bright, connected, text-dense blobs).
- */
-fun `detectBubbleCandidates`(`bytes`: kotlin.ByteArray, `maxRegions`: kotlin.Int, `rtlReadingOrder`: kotlin.Boolean): List<RectF> {
-    return FfiConverterSequenceTypeRectF.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_detect_bubble_candidates(
-
-                FfiConverterByteArray.lower(`bytes`),
-                FfiConverterInt.lower(`maxRegions`),
-                FfiConverterBoolean.lower(`rtlReadingOrder`),
-                _status,
-            )
-        },
-    )
-}
-
-/**
- * BLAKE3 digest of every payload in a single bridge crossing.
- */
-fun `ffiBackupDigestBatch`(`payloads`: List<kotlin.ByteArray>): List<kotlin.String> {
-    return FfiConverterSequenceString.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_backup_digest_batch(FfiConverterSequenceByteArray.lower(`payloads`), _status)
-        },
-    )
-}
-
-/**
- * BLAKE3 hex digest of the decompressed payload.
- */
-fun `ffiBackupDigestHex`(`raw`: kotlin.ByteArray): kotlin.String {
-    return FfiConverterString.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_backup_digest_hex(FfiConverterByteArray.lower(`raw`), _status)
-        },
-    )
-}
-
-/**
- * Packs every payload (gzip + BLAKE3 digest) in a single bridge crossing.
- */
-fun `ffiBackupPackBatch`(`payloads`: List<kotlin.ByteArray>): List<BackupPackResult> {
-    return FfiConverterSequenceTypeBackupPackResult.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_backup_pack_batch(FfiConverterSequenceByteArray.lower(`payloads`), _status)
-        },
-    )
-}
-
-/**
- * Unpacks every blob (gzip or raw protobuf) in a single bridge crossing,
- * returning each payload with its digest for integrity verification.
- */
-fun `ffiBackupUnpackBatch`(`blobs`: List<kotlin.ByteArray>): List<BackupUnpackResult> {
-    return FfiConverterSequenceTypeBackupUnpackResult.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_backup_unpack_batch(FfiConverterSequenceByteArray.lower(`blobs`), _status)
-        },
-    )
-}
-
-/**
- * Format code of a blob: 0 empty, 1 protobuf, 2 gzip, 3 sealed, 4 json, 5 unknown.
- */
-fun `ffiClassifyBackup`(`blob`: kotlin.ByteArray): kotlin.Int {
-    return FfiConverterInt.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_classify_backup(FfiConverterByteArray.lower(`blob`), _status)
-        },
-    )
-}
-
-/**
- * Deterministic gzip compression of a protobuf payload.
- */
-fun `ffiCompressBackup`(`raw`: kotlin.ByteArray): BackupResult {
-    return FfiConverterTypeBackupResult.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_compress_backup(FfiConverterByteArray.lower(`raw`), _status)
-        },
-    )
-}
-
-/**
- * Decompresses a legacy gzip backup or passes raw protobuf through.
- */
-fun `ffiDecompressBackup`(`blob`: kotlin.ByteArray): BackupResult {
-    return FfiConverterTypeBackupResult.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_decompress_backup(FfiConverterByteArray.lower(`blob`), _status)
-        },
-    )
-}
-
-/**
- * 64-bit difference hash of a single-channel image, or null on bad input.
- */
-fun `ffiDhashLuma`(`luma`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt): kotlin.ULong? {
-    return FfiConverterOptionalULong.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_dhash_luma(
-
-                FfiConverterByteArray.lower(`luma`),
-                FfiConverterUInt.lower(`width`),
-                FfiConverterUInt.lower(`height`),
-                _status,
-            )
-        },
-    )
-}
-
-/**
- * dHash of every image in a single bridge crossing; null per bad image.
- */
-fun `ffiDhashLumaBatch`(`images`: List<LumaImageInput>): List<kotlin.ULong?> {
-    return FfiConverterSequenceOptionalULong.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_dhash_luma_batch(FfiConverterSequenceTypeLumaImageInput.lower(`images`), _status)
-        },
-    )
-}
-
-/**
- * 64-bit difference hash of a packed RGB8 image, or null on bad input.
- */
-fun `ffiDhashRgb`(`rgb`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt): kotlin.ULong? {
-    return FfiConverterOptionalULong.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_dhash_rgb(
-
-                FfiConverterByteArray.lower(`rgb`),
-                FfiConverterUInt.lower(`width`),
-                FfiConverterUInt.lower(`height`),
-                _status,
-            )
-        },
-    )
-}
-
-/**
- * Connected components of the "distance <= max_distance" graph, as index lists.
- */
-fun `ffiDuplicateGroups`(`hashes`: List<kotlin.ULong>, `maxDistance`: kotlin.UInt): List<List<kotlin.UInt>> {
-    return FfiConverterSequenceSequenceUInt.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_duplicate_groups(
-
-                FfiConverterSequenceULong.lower(`hashes`),
-                FfiConverterUInt.lower(`maxDistance`),
-                _status,
-            )
-        },
-    )
-}
-
-/**
- * Hash-then-group duplicate scan over a whole cover list in one crossing.
- * Group indices refer to positions in `images`.
- */
-fun `ffiDuplicateGroupsFromLumaBatch`(`images`: List<LumaImageInput>, `maxDistance`: kotlin.UInt): List<List<kotlin.UInt>> {
-    return FfiConverterSequenceSequenceUInt.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_duplicate_groups_from_luma_batch(
-
-                FfiConverterSequenceTypeLumaImageInput.lower(`images`),
-                FfiConverterUInt.lower(`maxDistance`),
-                _status,
-            )
-        },
-    )
-}
-
-/**
- * Hamming distance between two 64-bit hashes.
- */
-fun `ffiHashDistance`(`a`: kotlin.ULong, `b`: kotlin.ULong): kotlin.UInt {
-    return FfiConverterUInt.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_hash_distance(
-
-                FfiConverterULong.lower(`a`),
-                FfiConverterULong.lower(`b`),
-                _status,
-            )
-        },
-    )
-}
-
-/**
- * Luma plane of a packed RGB8 image; empty when the buffer size is wrong.
- */
-fun `ffiLumaFromRgb`(`rgb`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt): kotlin.ByteArray {
-    return FfiConverterByteArray.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_luma_from_rgb(
-
-                FfiConverterByteArray.lower(`rgb`),
-                FfiConverterUInt.lower(`width`),
-                FfiConverterUInt.lower(`height`),
-                _status,
-            )
-        },
-    )
-}
-
-/**
- * Requires an authenticated envelope. Use ffi_decompress_backup for legacy files.
- */
-fun `ffiOpenBackup`(`password`: kotlin.String, `blob`: kotlin.ByteArray): BackupResult {
-    return FfiConverterTypeBackupResult.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_open_backup(
-
-                FfiConverterString.lower(`password`),
-                FfiConverterByteArray.lower(`blob`),
-                _status,
-            )
-        },
-    )
-}
-
-/**
- * Seals `raw` with AES-256-GCM under an Argon2id key derived from `password`.
- */
-fun `ffiSealBackup`(`password`: kotlin.String, `raw`: kotlin.ByteArray, `mCostKib`: kotlin.UInt, `tCost`: kotlin.UInt, `pCost`: kotlin.UInt): BackupResult {
-    return FfiConverterTypeBackupResult.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_seal_backup(
-
-                FfiConverterString.lower(`password`),
-                FfiConverterByteArray.lower(`raw`),
-                FfiConverterUInt.lower(`mCostKib`),
-                FfiConverterUInt.lower(`tCost`),
-                FfiConverterUInt.lower(`pCost`),
-                _status,
-            )
-        },
-    )
-}
-
-/**
- * Constant-time digest check.
- */
-fun `ffiVerifyBackupDigest`(`raw`: kotlin.ByteArray, `expectedHex`: kotlin.String): kotlin.Boolean {
-    return FfiConverterBoolean.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_verify_backup_digest(
-
-                FfiConverterByteArray.lower(`raw`),
-                FfiConverterString.lower(`expectedHex`),
-                _status,
-            )
-        },
-    )
-}
-
-/**
- * Wraps text into bubbles and resolves overlaps for the given viewport.
- */
-fun `layoutBubbles`(`bubbles`: List<BubbleInput>, `viewportWidthDp`: kotlin.Int, `viewportHeightDp`: kotlin.Int): List<BubbleLayout> {
-    return FfiConverterSequenceTypeBubbleLayout.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_layout_bubbles(
-
-                FfiConverterSequenceTypeBubbleInput.lower(`bubbles`),
-                FfiConverterInt.lower(`viewportWidthDp`),
-                FfiConverterInt.lower(`viewportHeightDp`),
-                _status,
-            )
-        },
-    )
-}
-
-/**
- * BLAKE3 hex digest of the raw page bytes.
- */
-fun `pageBytesHash`(`bytes`: kotlin.ByteArray): kotlin.String {
-    return FfiConverterString.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_page_bytes_hash(FfiConverterByteArray.lower(`bytes`), _status)
-        },
-    )
-}
-
-/**
- * Drops every pending job of a chapter.
- */
-fun `queueCancelChapter`(`chapterId`: kotlin.Long) =
-    uniffiRustCall { _status ->
-        UniffiLib.uniffi_komikku_rust_core_fn_func_queue_cancel_chapter(FfiConverterLong.lower(`chapterId`), _status)
+public object FfiConverterSequenceSequenceTypeBatchOcrRegion: FfiConverterRustBuffer<List<List<BatchOcrRegion>>> {
+    override fun read(buf: ByteBuffer): List<List<BatchOcrRegion>> {
+        val len = buf.getInt()
+        return List<List<BatchOcrRegion>>(len) {
+            FfiConverterSequenceTypeBatchOcrRegion.read(buf)
+        }
     }
 
-/**
- * Enqueues a chapter's jobs, returning how many were actually accepted.
- */
-fun `queueEnqueueChapter`(`chapterId`: kotlin.Long, `jobs`: List<TranslationJobSpec>): kotlin.Int {
-    return FfiConverterInt.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_queue_enqueue_chapter(
-
-                FfiConverterLong.lower(`chapterId`),
-                FfiConverterSequenceTypeTranslationJobSpec.lower(`jobs`),
-                _status,
-            )
-        },
-    )
-}
-
-/**
- * Reports a job as finished.
- */
-fun `queueMarkDone`(`chapterId`: kotlin.Long, `jobId`: kotlin.String, `success`: kotlin.Boolean) =
-    uniffiRustCall { _status ->
-        UniffiLib.uniffi_komikku_rust_core_fn_func_queue_mark_done(
-
-            FfiConverterLong.lower(`chapterId`),
-            FfiConverterString.lower(`jobId`),
-            FfiConverterBoolean.lower(`success`),
-            _status,
-        )
+    override fun allocationSize(value: List<List<BatchOcrRegion>>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterSequenceTypeBatchOcrRegion.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
     }
 
-/**
- * Pops the next job to translate, or `None` when the queue is empty.
- */
-fun `queueNextJob`(): TranslationJobSpec? {
-    return FfiConverterOptionalTypeTranslationJobSpec.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_queue_next_job(_status)
-        },
-    )
+    override fun write(value: List<List<BatchOcrRegion>>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterSequenceTypeBatchOcrRegion.write(it, buf)
+        }
+    }
 }
 
-/**
- * Progress snapshot for a chapter.
- */
-fun `queueProgress`(`chapterId`: kotlin.Long): TranslationProgress {
-    return FfiConverterTypeTranslationProgress.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_queue_progress(FfiConverterLong.lower(`chapterId`), _status)
-        },
-    )
-}
+
+
 
 /**
- * Re-scores pending jobs so `current_page` runs first.
+ * @suppress
  */
-fun `queueReprioritize`(`chapterId`: kotlin.Long, `currentPage`: kotlin.Int) =
-    uniffiRustCall { _status ->
-        UniffiLib.uniffi_komikku_rust_core_fn_func_queue_reprioritize(
-
-            FfiConverterLong.lower(`chapterId`),
-            FfiConverterInt.lower(`currentPage`),
-            _status,
-        )
+public object FfiConverterSequenceSequenceTypeBatchPlacedOverlay: FfiConverterRustBuffer<List<List<BatchPlacedOverlay>>> {
+    override fun read(buf: ByteBuffer): List<List<BatchPlacedOverlay>> {
+        val len = buf.getInt()
+        return List<List<BatchPlacedOverlay>>(len) {
+            FfiConverterSequenceTypeBatchPlacedOverlay.read(buf)
+        }
     }
 
-/**
- * Cache key for a translated page. `prompt_version` is clamped with `max(0)`.
- */
-fun `translationCacheKey`(`pageHash`: kotlin.String, `targetLang`: kotlin.String, `modelId`: kotlin.String, `promptVersion`: kotlin.Int): kotlin.String {
-    return FfiConverterString.lift(
-        uniffiRustCall { _status ->
-            UniffiLib.uniffi_komikku_rust_core_fn_func_translation_cache_key(
+    override fun allocationSize(value: List<List<BatchPlacedOverlay>>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterSequenceTypeBatchPlacedOverlay.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
 
-                FfiConverterString.lower(`pageHash`),
-                FfiConverterString.lower(`targetLang`),
-                FfiConverterString.lower(`modelId`),
-                FfiConverterInt.lower(`promptVersion`),
-                _status,
-            )
-        },
-    )
+    override fun write(value: List<List<BatchPlacedOverlay>>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterSequenceTypeBatchPlacedOverlay.write(it, buf)
+        }
+    }
 }
+        /**
+         * Aggregate per-title chapter counts without database or UI dependencies.
+         */ fun `aggregateLibraryChapters`(`rows`: List<LibraryChapterCount>): LibraryChapterStats {
+            return FfiConverterTypeLibraryChapterStats.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_aggregate_library_chapters(
+    
+        
+        FfiConverterSequenceTypeLibraryChapterCount.lower(`rows`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Aggregate history rows by UTC epoch day and compute active-day/streak statistics.
+         */ fun `aggregateReadingStats`(`days`: List<ReadDay>, `todayEpochDay`: kotlin.Long): ReadingStats {
+            return FfiConverterTypeReadingStats.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_aggregate_reading_stats(
+    
+        
+        FfiConverterSequenceTypeReadDay.lower(`days`),
+        FfiConverterLong.lower(`todayEpochDay`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Canonical query normalization: replace typographic punctuation, then trim edge
+         * separators. Applying it more than once produces the same string.
+         */ fun `normalizeSearchText`(`input`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_normalize_search_text(
+    
+        
+        FfiConverterString.lower(`input`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Count recommendation occurrences per URL and keep stable first-seen ordering on ties.
+         */ fun `rankRecommendationUrls`(`urls`: List<kotlin.String>): List<RecommendationCount> {
+            return FfiConverterSequenceTypeRecommendationCount.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_rank_recommendation_urls(
+    
+        
+        FfiConverterSequenceString.lower(`urls`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Rank candidates by normalized Levenshtein similarity, preserving input order for ties.
+         */ fun `rankSearchCandidates`(`query`: kotlin.String, `candidates`: List<SearchCandidate>, `minimumScore`: kotlin.Double): List<RankedCandidate> {
+            return FfiConverterSequenceTypeRankedCandidate.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_rank_search_candidates(
+    
+        
+        FfiConverterString.lower(`query`),
+        FfiConverterSequenceTypeSearchCandidate.lower(`candidates`),
+        FfiConverterDouble.lower(`minimumScore`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Orders every page of a chapter for prefetching, nearest-first around `current_index`.
+         */ fun `chapterPrefetchOrder`(`currentIndex`: kotlin.Int, `pageCount`: kotlin.Int, `forward`: kotlin.Int, `backward`: kotlin.Int): List<kotlin.UInt> {
+            return FfiConverterSequenceUInt.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_chapter_prefetch_order(
+    
+        
+        FfiConverterInt.lower(`currentIndex`),
+        FfiConverterInt.lower(`pageCount`),
+        FfiConverterInt.lower(`forward`),
+        FfiConverterInt.lower(`backward`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Version of the Rust core, surfaced in `RustCoreBridge.engineSummary()`.
+         */ fun `coreVersion`(): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_core_version(
+    
+        _status)
+}
+    )
+    }
+    
+
+        /**
+         * Decode + downscale + re-encode a page image. Returns an empty buffer when the
+         * payload cannot be decoded (Kotlin then falls back to `BitmapFactory`).
+         */ fun `decodeAndResize`(`bytes`: kotlin.ByteArray, `maxWidth`: kotlin.Int, `maxHeight`: kotlin.Int, `jpegQuality`: kotlin.Int): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_decode_and_resize(
+    
+        
+        FfiConverterByteArray.lower(`bytes`),
+        FfiConverterInt.lower(`maxWidth`),
+        FfiConverterInt.lower(`maxHeight`),
+        FfiConverterInt.lower(`jpegQuality`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Detects speech-bubble candidates (bright, connected, text-dense blobs).
+         */ fun `detectBubbleCandidates`(`bytes`: kotlin.ByteArray, `maxRegions`: kotlin.Int, `rtlReadingOrder`: kotlin.Boolean): List<RectF> {
+            return FfiConverterSequenceTypeRectF.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_detect_bubble_candidates(
+    
+        
+        FfiConverterByteArray.lower(`bytes`),
+        FfiConverterInt.lower(`maxRegions`),
+        FfiConverterBoolean.lower(`rtlReadingOrder`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Computes the dominant ARGB colour for every pixel buffer in one bridge call.
+         */ fun `dominantColorsBatch`(`pages`: List<List<kotlin.UInt>>): List<kotlin.UInt?> {
+            return FfiConverterSequenceOptionalUInt.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_dominant_colors_batch(
+    
+        
+        FfiConverterSequenceSequenceUInt.lower(`pages`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * BLAKE3 hex digest of the decompressed payload.
+         */ fun `ffiBackupDigestHex`(`raw`: kotlin.ByteArray): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_backup_digest_hex(
+    
+        
+        FfiConverterByteArray.lower(`raw`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Format code of a blob: 0 empty, 1 protobuf, 2 gzip, 3 sealed, 4 json, 5 unknown.
+         */ fun `ffiClassifyBackup`(`blob`: kotlin.ByteArray): kotlin.Int {
+            return FfiConverterInt.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_classify_backup(
+    
+        
+        FfiConverterByteArray.lower(`blob`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Deterministic gzip compression of a protobuf payload.
+         */ fun `ffiCompressBackup`(`raw`: kotlin.ByteArray): BackupResult {
+            return FfiConverterTypeBackupResult.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_compress_backup(
+    
+        
+        FfiConverterByteArray.lower(`raw`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Decompresses a legacy gzip backup or passes raw protobuf through.
+         */ fun `ffiDecompressBackup`(`blob`: kotlin.ByteArray): BackupResult {
+            return FfiConverterTypeBackupResult.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_decompress_backup(
+    
+        
+        FfiConverterByteArray.lower(`blob`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * 64-bit difference hash of a single-channel image, or null on bad input.
+         */ fun `ffiDhashLuma`(`luma`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt): kotlin.ULong? {
+            return FfiConverterOptionalULong.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_dhash_luma(
+    
+        
+        FfiConverterByteArray.lower(`luma`),
+        FfiConverterUInt.lower(`width`),
+        FfiConverterUInt.lower(`height`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * 64-bit difference hash of a packed RGB8 image, or null on bad input.
+         */ fun `ffiDhashRgb`(`rgb`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt): kotlin.ULong? {
+            return FfiConverterOptionalULong.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_dhash_rgb(
+    
+        
+        FfiConverterByteArray.lower(`rgb`),
+        FfiConverterUInt.lower(`width`),
+        FfiConverterUInt.lower(`height`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Connected components of the "distance <= max_distance" graph, as index lists.
+         */ fun `ffiDuplicateGroups`(`hashes`: List<kotlin.ULong>, `maxDistance`: kotlin.UInt): List<List<kotlin.UInt>> {
+            return FfiConverterSequenceSequenceUInt.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_duplicate_groups(
+    
+        
+        FfiConverterSequenceULong.lower(`hashes`),
+        FfiConverterUInt.lower(`maxDistance`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Hamming distance between two 64-bit hashes.
+         */ fun `ffiHashDistance`(`a`: kotlin.ULong, `b`: kotlin.ULong): kotlin.UInt {
+            return FfiConverterUInt.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_hash_distance(
+    
+        
+        FfiConverterULong.lower(`a`),
+        FfiConverterULong.lower(`b`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Luma plane of a packed RGB8 image; empty when the buffer size is wrong.
+         */ fun `ffiLumaFromRgb`(`rgb`: kotlin.ByteArray, `width`: kotlin.UInt, `height`: kotlin.UInt): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_luma_from_rgb(
+    
+        
+        FfiConverterByteArray.lower(`rgb`),
+        FfiConverterUInt.lower(`width`),
+        FfiConverterUInt.lower(`height`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Requires an authenticated envelope. Use ffi_decompress_backup for legacy files.
+         */ fun `ffiOpenBackup`(`password`: kotlin.String, `blob`: kotlin.ByteArray): BackupResult {
+            return FfiConverterTypeBackupResult.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_open_backup(
+    
+        
+        FfiConverterString.lower(`password`),
+        FfiConverterByteArray.lower(`blob`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Seals `raw` with AES-256-GCM under an Argon2id key derived from `password`.
+         */ fun `ffiSealBackup`(`password`: kotlin.String, `raw`: kotlin.ByteArray, `mCostKib`: kotlin.UInt, `tCost`: kotlin.UInt, `pCost`: kotlin.UInt): BackupResult {
+            return FfiConverterTypeBackupResult.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_seal_backup(
+    
+        
+        FfiConverterString.lower(`password`),
+        FfiConverterByteArray.lower(`raw`),
+        FfiConverterUInt.lower(`mCostKib`),
+        FfiConverterUInt.lower(`tCost`),
+        FfiConverterUInt.lower(`pCost`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Constant-time digest check.
+         */ fun `ffiVerifyBackupDigest`(`raw`: kotlin.ByteArray, `expectedHex`: kotlin.String): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_verify_backup_digest(
+    
+        
+        FfiConverterByteArray.lower(`raw`),
+        FfiConverterString.lower(`expectedHex`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Computes the crop offset for every split request in one bridge call.
+         */ fun `halfStartsBatch`(`requests`: List<BatchSplitRequest>): List<kotlin.UInt> {
+            return FfiConverterSequenceUInt.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_half_starts_batch(
+    
+        
+        FfiConverterSequenceTypeBatchSplitRequest.lower(`requests`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Wraps text into bubbles and resolves overlaps for the given viewport.
+         */ fun `layoutBubbles`(`bubbles`: List<BubbleInput>, `viewportWidthDp`: kotlin.Int, `viewportHeightDp`: kotlin.Int): List<BubbleLayout> {
+            return FfiConverterSequenceTypeBubbleLayout.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_layout_bubbles(
+    
+        
+        FfiConverterSequenceTypeBubbleInput.lower(`bubbles`),
+        FfiConverterInt.lower(`viewportWidthDp`),
+        FfiConverterInt.lower(`viewportHeightDp`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Merges post-OCR regions for every page in one bridge call.
+         */ fun `mergeRegionsBatch`(`requests`: List<BatchOcrMergeRequest>): List<List<BatchOcrRegion>> {
+            return FfiConverterSequenceSequenceTypeBatchOcrRegion.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_merge_regions_batch(
+    
+        
+        FfiConverterSequenceTypeBatchOcrMergeRequest.lower(`requests`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * BLAKE3 hex digest of the raw page bytes.
+         */ fun `pageBytesHash`(`bytes`: kotlin.ByteArray): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_page_bytes_hash(
+    
+        
+        FfiConverterByteArray.lower(`bytes`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Places every page's translated overlays in one bridge call.
+         */ fun `placeOverlaysBatch`(`requests`: List<BatchOverlayRequest>): List<List<BatchPlacedOverlay>> {
+            return FfiConverterSequenceSequenceTypeBatchPlacedOverlay.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_place_overlays_batch(
+    
+        
+        FfiConverterSequenceTypeBatchOverlayRequest.lower(`requests`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Plans a prefetch window for every request in one bridge call.
+         */ fun `prefetchPlansBatch`(`requests`: List<BatchPrefetchRequest>): List<BatchPrefetchPlan> {
+            return FfiConverterSequenceTypeBatchPrefetchPlan.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_prefetch_plans_batch(
+    
+        
+        FfiConverterSequenceTypeBatchPrefetchRequest.lower(`requests`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Drops every pending job of a chapter.
+         */ fun `queueCancelChapter`(`chapterId`: kotlin.Long)
+        = 
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_queue_cancel_chapter(
+    
+        
+        FfiConverterLong.lower(`chapterId`),_status)
+}
+    
+    
+
+        /**
+         * Enqueues a chapter's jobs, returning how many were actually accepted.
+         */ fun `queueEnqueueChapter`(`chapterId`: kotlin.Long, `jobs`: List<TranslationJobSpec>): kotlin.Int {
+            return FfiConverterInt.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_queue_enqueue_chapter(
+    
+        
+        FfiConverterLong.lower(`chapterId`),
+        FfiConverterSequenceTypeTranslationJobSpec.lower(`jobs`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Reports a job as finished.
+         */ fun `queueMarkDone`(`chapterId`: kotlin.Long, `jobId`: kotlin.String, `success`: kotlin.Boolean)
+        = 
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_queue_mark_done(
+    
+        
+        FfiConverterLong.lower(`chapterId`),
+        FfiConverterString.lower(`jobId`),
+        FfiConverterBoolean.lower(`success`),_status)
+}
+    
+    
+
+        /**
+         * Pops the next job to translate, or `None` when the queue is empty.
+         */ fun `queueNextJob`(): TranslationJobSpec? {
+            return FfiConverterOptionalTypeTranslationJobSpec.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_queue_next_job(
+    
+        _status)
+}
+    )
+    }
+    
+
+        /**
+         * Progress snapshot for a chapter.
+         */ fun `queueProgress`(`chapterId`: kotlin.Long): TranslationProgress {
+            return FfiConverterTypeTranslationProgress.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_queue_progress(
+    
+        
+        FfiConverterLong.lower(`chapterId`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Re-scores pending jobs so `current_page` runs first.
+         */ fun `queueReprioritize`(`chapterId`: kotlin.Long, `currentPage`: kotlin.Int)
+        = 
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_queue_reprioritize(
+    
+        
+        FfiConverterLong.lower(`chapterId`),
+        FfiConverterInt.lower(`currentPage`),_status)
+}
+    
+    
+
+        /**
+         * Cache key for a translated page. `prompt_version` is clamped with `max(0)`.
+         */ fun `translationCacheKey`(`pageHash`: kotlin.String, `targetLang`: kotlin.String, `modelId`: kotlin.String, `promptVersion`: kotlin.Int): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_translation_cache_key(
+    
+        
+        FfiConverterString.lower(`pageHash`),
+        FfiConverterString.lower(`targetLang`),
+        FfiConverterString.lower(`modelId`),
+        FfiConverterInt.lower(`promptVersion`),_status)
+}
+    )
+    }
+    
+
+
