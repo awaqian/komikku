@@ -114,3 +114,111 @@ fn rejects_large_html() {
         Err(MetadataError::HtmlTooLarge)
     );
 }
+
+#[test]
+fn batch_parse_preserves_per_item_results() {
+    let inputs = vec![
+        br#"{"title":"first"}"#.to_vec(),
+        b"[]".to_vec(),
+        vec![0xff],
+        br#"{"status":2,"genre":["x"]}"#.to_vec(),
+    ];
+    let expected: Vec<_> = inputs.iter().cloned().map(parse_manga_details).collect();
+    let batch = batch_parse_manga_details(inputs);
+    assert_eq!(batch.len(), expected.len());
+    for (index, (item, single)) in batch.iter().zip(expected).enumerate() {
+        assert_eq!(item.index, index as u32);
+        match single {
+            Ok(details) => {
+                assert_eq!(item.details.as_ref(), Some(&details));
+                assert_eq!(item.error, None);
+            }
+            Err(error) => {
+                let message = error.to_string();
+                assert_eq!(item.details, None);
+                assert_eq!(item.error.as_deref(), Some(message.as_str()));
+            }
+        }
+    }
+}
+
+proptest! {
+    #[test]
+    fn batch_parse_matches_single_parse_for_arbitrary_inputs(
+        inputs in proptest::collection::vec(
+            proptest::collection::vec(any::<u8>(), 0..512),
+            0..12,
+        )
+    ) {
+        let expected: Vec<_> = inputs.iter().cloned().map(parse_manga_details).collect();
+        let batch = batch_parse_manga_details(inputs);
+        prop_assert_eq!(batch.len(), expected.len());
+        for (item, single) in batch.iter().zip(expected) {
+            match single {
+                Ok(details) => prop_assert_eq!(item.details.as_ref(), Some(&details)),
+                Err(error) => {
+                    let message = error.to_string();
+                    prop_assert_eq!(item.error.as_deref(), Some(message.as_str()))
+                }
+            }
+        }
+    }
+}
+
+proptest! {
+    #[test]
+    fn batch_normalize_matches_single(
+        inputs in proptest::collection::vec(
+            (
+                any::<Option<String>>(),
+                any::<Option<String>>(),
+                any::<Option<String>>(),
+                proptest::option::of(proptest::sample::select(vec![
+                    "Ongoing", "Completed", "Licensed", "Publishing finished",
+                    "Cancelled", "On hiatus", "Unknown",
+                ])),
+            ),
+            0..12,
+        )
+    ) {
+        let expected: Vec<_> = inputs
+            .iter()
+            .map(|(g, t, c, s)| {
+                normalize_comic(g.clone(), t.clone(), c.clone(), s.map(str::to_owned))
+            })
+            .collect();
+        let batch = batch_normalize_comic(
+            inputs
+                .into_iter()
+                .map(|(genre, tags, categories, status)| ComicFieldsInput {
+                    genre,
+                    tags,
+                    categories,
+                    status: status.map(str::to_owned),
+                })
+                .collect(),
+        );
+        prop_assert_eq!(batch, expected);
+    }
+
+    #[test]
+    fn batch_og_url_matches_single(
+        inputs in proptest::collection::vec(".{0,200}", 0..12)
+    ) {
+        let expected: Vec<_> = inputs.iter().cloned().map(extract_og_url).collect();
+        let batch = batch_extract_og_url(inputs);
+        prop_assert_eq!(batch.len(), expected.len());
+        for (item, single) in batch.iter().zip(expected) {
+            match single {
+                Ok(url) => {
+                    prop_assert_eq!(&item.url, &url);
+                    prop_assert_eq!(&item.error, &None);
+                }
+                Err(error) => {
+                    let message = error.to_string();
+                    prop_assert_eq!(item.error.as_deref(), Some(message.as_str()));
+                }
+            }
+        }
+    }
+}
