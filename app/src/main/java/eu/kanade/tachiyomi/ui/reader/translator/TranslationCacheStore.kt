@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader.translator
 
 import android.content.Context
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -93,7 +94,14 @@ class TranslationCacheStore(
         }
     }
 
-    private fun entryFile(cacheKey: String): File = File(cacheDir, "${TranslationCacheKeys.sanitize(cacheKey)}.json")
+    // KMK -->
+    private fun entryFile(cacheKey: String): File {
+        // Rust domain batch names the entry; the Kotlin sanitize rule is the fallback.
+        val name = RustCoreBridge.domainCacheNames(listOf(cacheKey))?.firstOrNull()
+            ?: TranslationCacheKeys.sanitize(cacheKey)
+        return File(cacheDir, "$name.json")
+    }
+    // KMK <--
 
     private fun trimIfNeeded() {
         val files = cacheDir.listFiles()?.filter { it.isFile && it.extension == "json" }

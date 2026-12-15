@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader.translator
 
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
+import eu.kanade.tachiyomi.core.rust.RustRetryAttempt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -253,7 +255,9 @@ class OpenAiCompatibleTranslator(
             } catch (e: RetryableHttpException) {
                 lastError = e.failure
                 if (attempt == maxAttempts - 1) throw e.failure
-                val backoffMs = e.retryAfterMs ?: computeBackoffMs(attempt)
+                // KMK -->
+                val backoffMs = computeBackoffMs(attempt, e.retryAfterMs)
+                // KMK <--
                 delay(backoffMs)
             } catch (e: IOException) {
                 val safeMsg = (e.message ?: "Koneksi terputus").replace(apiKey, "[REDACTED]")
@@ -322,7 +326,20 @@ class OpenAiCompatibleTranslator(
         }
     }
 
-    private fun computeBackoffMs(attempt: Int): Long = RetryBackoff.delayMs(attempt, Random.Default)
+    // KMK -->
+    /**
+     * Retry delay through the Rust domain batch (`batch_retry_delays`), which also
+     * applies the `Retry-After` selection. Jitter is sampled here so the random
+     * stream matches the Kotlin rule; on native failure the Kotlin rule decides.
+     */
+    private fun computeBackoffMs(attempt: Int, retryAfterMs: Long? = null): Long {
+        val jitterMs = Random.Default.nextLong(0L, 250L).toInt()
+        val native = RustCoreBridge.domainRetryDelays(
+            listOf(RustRetryAttempt(attempt, jitterMs, retryAfterMs)),
+        )?.firstOrNull()
+        return native ?: retryAfterMs ?: RetryBackoff.delayMs(attempt, Random.Default)
+    }
+    // KMK <--
 
     private class RetryableHttpException(
         val failure: TranslationFailure.ApiRejected,
@@ -354,6 +371,19 @@ class OpenAiCompatibleTranslator(
      * around the payload that happens to contain brackets cannot truncate it.
      */
     private fun extractJsonArraySlice(raw: String): String {
+        // KMK -->
+        // Rust domain batch slices first; the slice is only trusted once it passes
+        // the same array-of-objects predicate, otherwise the Kotlin parser decides
+        // (including its widest-range parse-error path).
+        val nativeSlice = RustCoreBridge.domainResponseSlices(listOf(raw))?.firstOrNull()
+        if (nativeSlice != null &&
+            runCatching {
+                json.parseToJsonElement(nativeSlice).jsonArray.all { it is JsonObject }
+            }.getOrDefault(false)
+        ) {
+            return nativeSlice
+        }
+        // KMK <--
         return TranslationResponseParser.extractJsonArraySlice(raw) { candidate ->
             // Require an array of objects, so a numeric reference in prose ("see [1]") is not mistaken
             // for the payload.

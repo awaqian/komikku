@@ -24,6 +24,7 @@ import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
 import eu.kanade.presentation.library.components.LibraryToolbarTitle
 import eu.kanade.presentation.manga.DownloadAction
 import eu.kanade.presentation.util.formattedMessage
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -1225,7 +1226,11 @@ class LibraryScreenModel(
             val removeSet = removeCategories.toSet()
             mangaList.forEach { manga ->
                 val existingIds = favoritesById[manga.id]?.libraryManga?.categories
-                    ?.fastFilterNot { it == UNCATEGORIZED_ID }
+                    ?.let { ids ->
+                        // Rust domain batch strips the system category; Kotlin rule is the fallback.
+                        RustCoreBridge.domainCategoryIds(ids)
+                            ?: ids.fastFilterNot { it == UNCATEGORIZED_ID }
+                    }
                     ?: getCategories.await(manga.id).map { it.id }
                 val categoryIds = existingIds
                     .subtract(removeSet)

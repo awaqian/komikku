@@ -14,12 +14,21 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import eu.kanade.tachiyomi.core.rust.uniffi.BubbleInput as UniFfiBubbleInput
+import eu.kanade.tachiyomi.core.rust.uniffi.DomainChapterReadFlag as UniFfiDomainChapterReadFlag
+import eu.kanade.tachiyomi.core.rust.uniffi.DomainRetryAttempt as UniFfiDomainRetryAttempt
+import eu.kanade.tachiyomi.core.rust.uniffi.DomainScheduleInput as UniFfiDomainScheduleInput
 import eu.kanade.tachiyomi.core.rust.uniffi.JobOutcome as UniFfiJobOutcome
 import eu.kanade.tachiyomi.core.rust.uniffi.LumaImageInput as UniFfiLumaImageInput
 import eu.kanade.tachiyomi.core.rust.uniffi.PageKeyRequest as UniFfiPageKeyRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.RectF as UniFfiRectF
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationJobSpec as UniFfiTranslationJobSpec
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationProgress as UniFfiTranslationProgress
+import eu.kanade.tachiyomi.core.rust.uniffi.batchCacheNames as rustBatchCacheNames
+import eu.kanade.tachiyomi.core.rust.uniffi.batchCategoryIds as rustBatchCategoryIds
+import eu.kanade.tachiyomi.core.rust.uniffi.batchReadIndices as rustBatchReadIndices
+import eu.kanade.tachiyomi.core.rust.uniffi.batchResponseSlices as rustBatchResponseSlices
+import eu.kanade.tachiyomi.core.rust.uniffi.batchRetryDelays as rustBatchRetryDelays
+import eu.kanade.tachiyomi.core.rust.uniffi.batchSchedule as rustBatchSchedule
 import eu.kanade.tachiyomi.core.rust.uniffi.cbzExtractMappedToFiles as rustCbzExtractMappedToFiles
 import eu.kanade.tachiyomi.core.rust.uniffi.coreVersion as rustCoreVersion
 import eu.kanade.tachiyomi.core.rust.uniffi.decodeAndResize as rustDecodeAndResize
@@ -141,6 +150,28 @@ data class RustJobOutcome(
 data class RustQueueTick(
     val jobs: List<RustTranslationJob>,
     val progress: Map<Long, RustChapterProgress>,
+)
+
+/** One manga row for [RustCoreBridge.domainSchedule]; mirrors `FetchInterval` inputs. */
+data class RustScheduleInput(
+    val nextUpdate: Long,
+    val timeSinceLatest: Int,
+    val computedInterval: Int,
+    val fetchInterval: Int,
+)
+
+/** Schedule verdict: keep [RustScheduleInput.nextUpdate] when [inWindow], else add [day] days. */
+data class RustScheduleOutput(
+    val inWindow: Boolean,
+    val day: Long?,
+    val interval: Int,
+)
+
+/** One retry slot for [RustCoreBridge.domainRetryDelays]; [jitterMs] is sampled by Kotlin. */
+data class RustRetryAttempt(
+    val attempt: Int,
+    val jitterMs: Int,
+    val retryAfterMs: Long?,
 )
 // KMK <--
 
@@ -514,6 +545,78 @@ object RustCoreBridge {
                 },
             )
         }.getOrNull()
+    }
+    // KMK <--
+
+    // KMK -->
+    /**
+     * Domain batch rules (schedule / retry / cache names / response slices / read
+     * filter / category ids) in one native crossing per list. Every function
+     * returns null when the native library is absent, the call fails, or the
+     * result shape does not match the input, so callers fall back to the exact
+     * Kotlin rule they used before.
+     */
+    fun domainSchedule(
+        inputs: List<RustScheduleInput>,
+        windowLower: Long,
+        windowUpper: Long,
+    ): List<RustScheduleOutput>? {
+        if (!isNativeLoaded || inputs.isEmpty()) return null
+        val result = runCatching {
+            rustBatchSchedule(
+                inputs.map {
+                    UniFfiDomainScheduleInput(it.nextUpdate, it.timeSinceLatest, it.computedInterval, it.fetchInterval)
+                },
+                windowLower,
+                windowUpper,
+            )
+        }.getOrNull() ?: return null
+        if (result.size != inputs.size) return null
+        return result.map { RustScheduleOutput(it.inWindow, it.day, it.interval) }
+    }
+
+    /** Delay per attempt; a null entry means the attempt budget is exhausted. */
+    fun domainRetryDelays(attempts: List<RustRetryAttempt>): List<Long?>? {
+        if (!isNativeLoaded || attempts.isEmpty()) return null
+        val result = runCatching {
+            rustBatchRetryDelays(attempts.map { UniFfiDomainRetryAttempt(it.attempt, it.jitterMs, it.retryAfterMs) })
+        }.getOrNull() ?: return null
+        if (result.size != attempts.size) return null
+        return result.map { it.delayMs }
+    }
+
+    fun domainCacheNames(keys: List<String>): List<String>? {
+        if (!isNativeLoaded || keys.isEmpty()) return null
+        val result = runCatching { rustBatchCacheNames(keys) }.getOrNull() ?: return null
+        return result.takeIf { it.size == keys.size && it.none(String::isBlank) }
+    }
+
+    fun domainResponseSlices(raws: List<String>): List<String>? {
+        if (!isNativeLoaded || raws.isEmpty()) return null
+        val result = runCatching { rustBatchResponseSlices(raws) }.getOrNull() ?: return null
+        return result.takeIf { it.size == raws.size }
+    }
+
+    /**
+     * Positions kept by the chapter read filter. [readMode]: 0 = keep all,
+     * 1 = keep unread, 2 = keep read (mirrors the Rust `READ_MODE_*` constants).
+     */
+    fun domainReadIndices(readFlags: List<Boolean>, readMode: Int): List<Int>? {
+        if (!isNativeLoaded || readFlags.isEmpty()) return null
+        val result = runCatching {
+            rustBatchReadIndices(
+                readFlags.mapIndexed { index, read -> UniFfiDomainChapterReadFlag(index.toLong(), read) },
+                readMode,
+            )
+        }.getOrNull() ?: return null
+        val indices = result.map { it.toInt() }
+        return indices.takeIf { list -> list.all { it in readFlags.indices } && list == list.sorted() }
+    }
+
+    fun domainCategoryIds(ids: List<Long>): List<Long>? {
+        if (!isNativeLoaded || ids.isEmpty()) return null
+        val result = runCatching { rustBatchCategoryIds(ids) }.getOrNull() ?: return null
+        return result.takeIf { it.size <= ids.size && 0L !in it }
     }
     // KMK <--
 
