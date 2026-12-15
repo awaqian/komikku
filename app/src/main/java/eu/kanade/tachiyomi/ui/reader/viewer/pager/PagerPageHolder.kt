@@ -3,10 +3,13 @@ package eu.kanade.tachiyomi.ui.reader.viewer.pager
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.view.LayoutInflater
 import androidx.annotation.ColorInt
 import androidx.core.view.isVisible
 import eu.kanade.presentation.util.formattedMessage
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
+import eu.kanade.tachiyomi.core.rust.RustSplitRequest
 import eu.kanade.tachiyomi.databinding.ReaderErrorBinding
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.model.InsertPage
@@ -412,6 +415,32 @@ class PagerPageHolder(
             0
         }
 
+        // KMK -->
+        // Crop offset from the Rust batch splitter; the side chosen above is
+        // the fallback and the cross-check, so a native failure or a
+        // disagreeing offset keeps the exact Kotlin split.
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeStream(imageSource.peek().inputStream(), null, bounds)
+        val halfStart = if (bounds.outWidth > 0) {
+            RustCoreBridge.halfStartsBatch(
+                listOf(
+                    RustSplitRequest(
+                        width = bounds.outWidth,
+                        rtl = viewer !is L2RPagerViewer,
+                        inserted = page is InsertPage,
+                        invert = viewer.config.dualPageInvert,
+                    ),
+                ),
+            )?.firstOrNull()?.takeIf { start ->
+                start == if (side == ImageUtil.Side.RIGHT) bounds.outWidth - bounds.outWidth / 2 else 0
+            }
+        } else {
+            null
+        }
+        if (halfStart != null) {
+            return ImageUtil.splitInHalf(imageSource, halfStart, sideMargin)
+        }
+        // KMK <--
         return ImageUtil.splitInHalf(imageSource, side, sideMargin)
     }
 

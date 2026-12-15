@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.core.rust.RustLayoutInputBubble
+import eu.kanade.tachiyomi.core.rust.RustOverlayRequest
 import tachiyomi.presentation.core.theme.Im0oTokens
 import kotlin.math.roundToInt
 
@@ -86,11 +87,32 @@ fun TranslationOverlayLayer(
             pageResult.bubbles.associateBy { it.id }
         }
 
+        // KMK -->
+        // Viewport-clamped placement from the Rust batch placer; null on
+        // native absence/failure keeps the Compose geometry below.
+        val placed = remember(pageResult.cacheKey, vwPx, vhPx, fontScale) {
+            RustCoreBridge.placeOverlaysBatch(
+                listOf(
+                    RustOverlayRequest(
+                        bubbles = laidOut,
+                        viewportWidthPx = vwPx,
+                        viewportHeightPx = vhPx,
+                        density = density.density,
+                    ),
+                ),
+            )?.firstOrNull()?.associateBy { it.id }
+        }
+        // KMK <--
+
         Box(modifier = Modifier.fillMaxSize()) {
             laidOut.forEach { laid ->
                 key(laid.id) {
                     val sourceBubble = bubbleMap[laid.id]
-                    val targetWidthDp = (laid.rect.width * vwDp).dp.coerceIn(76.dp, 260.dp)
+                    // KMK -->
+                    val placement = placed?.get(laid.id)
+                    val targetWidthDp = placement?.let { (it.width / density.density).dp }
+                        ?: (laid.rect.width * vwDp).dp.coerceIn(76.dp, 260.dp)
+                    // KMK <--
                     var drag by remember(laid.id) { mutableStateOf(Offset.Zero) }
                     var showSourcePeek by remember(laid.id) { mutableStateOf(false) }
                     val displayText = if (showSourcePeek && sourceBubble != null && sourceBubble.sourceText.isNotBlank()) {
@@ -102,10 +124,21 @@ fun TranslationOverlayLayer(
                     Surface(
                         modifier = Modifier
                             .offset {
-                                IntOffset(
-                                    (laid.rect.left * vwPx + drag.x).roundToInt(),
-                                    (laid.rect.top * vhPx + drag.y).roundToInt(),
-                                )
+                                // KMK -->
+                                if (placement != null) {
+                                    IntOffset(
+                                        (placement.x + drag.x).roundToInt(),
+                                        (placement.y + drag.y).roundToInt(),
+                                    )
+                                } else {
+                                    // KMK <--
+                                    IntOffset(
+                                        (laid.rect.left * vwPx + drag.x).roundToInt(),
+                                        (laid.rect.top * vhPx + drag.y).roundToInt(),
+                                    )
+                                    // KMK -->
+                                }
+                                // KMK <--
                             }
                             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .widthIn(min = 68.dp, max = targetWidthDp)
@@ -141,7 +174,9 @@ fun TranslationOverlayLayer(
                             Text(
                                 text = displayText,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                fontSize = laid.font_size_sp.sp,
+                                // KMK -->
+                                fontSize = (placement?.fontSizeSp ?: laid.font_size_sp).sp,
+                                // KMK <--
                                 lineHeight = laid.line_height_sp.sp,
                                 fontWeight = FontWeight.Medium,
                                 textAlign = TextAlign.Center,

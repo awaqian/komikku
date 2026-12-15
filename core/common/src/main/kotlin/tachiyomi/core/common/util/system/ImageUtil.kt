@@ -154,6 +154,31 @@ object ImageUtil {
         return output
     }
 
+    // KMK -->
+    /**
+     * [splitInHalf] with the crop x-offset already decided by the caller
+     * (Rust `half_starts_batch` via the reader); [halfStart] must be 0 or
+     * `width - width / 2`, matching [Side.LEFT] / [Side.RIGHT].
+     */
+    fun splitInHalf(imageSource: BufferedSource, halfStart: Int, sidePadding: Int): BufferedSource {
+        val imageBitmap = BitmapFactory.decodeStream(imageSource.inputStream())
+        val height = imageBitmap.height
+        val width = imageBitmap.width
+
+        val singlePage = Rect(0, 0, width / 2 + sidePadding, height)
+
+        val half = createBitmap(width / 2 + sidePadding, height)
+        val part = Rect(halfStart, 0, halfStart + width / 2, height)
+        half.applyCanvas {
+            drawBitmap(imageBitmap, part, singlePage, null)
+        }
+        val output = Buffer()
+        half.compress(Bitmap.CompressFormat.JPEG, 100, output.outputStream())
+
+        return output
+    }
+    // KMK <--
+
     fun rotateImage(imageSource: BufferedSource, degrees: Float): BufferedSource {
         val imageBitmap = BitmapFactory.decodeStream(imageSource.inputStream())
         val rotated = rotateBitMap(imageBitmap, degrees)

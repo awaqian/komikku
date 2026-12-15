@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader.loader
 
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.database.models.toDomainChapter
 import eu.kanade.tachiyomi.source.model.Page
@@ -323,7 +324,23 @@ internal class HttpPageLoader(
         if (pages.isEmpty() || count <= 0) return
         val from = startIndex.coerceIn(0, pages.lastIndex)
         val toExclusive = min(from + count, pages.size)
-        for (idx in from until toExclusive) {
+        // KMK -->
+        // Whole-chapter prefetch order from the Rust core; only its forward
+        // window is enqueued here, exactly the [from, toExclusive) range the
+        // Kotlin loop below walks. Null (native absent/failed, or a window
+        // starting at page 0 where there is no current page) keeps the loop.
+        val order = if (from > 0) {
+            RustCoreBridge.chapterPrefetchOrder(
+                currentIndex = from - 1,
+                pageCount = pages.size,
+                forward = toExclusive - from,
+                backward = 0,
+            )?.take(toExclusive - from)?.takeIf { it == (from until toExclusive).toList() }
+        } else {
+            null
+        }
+        for (idx in order ?: (from until toExclusive).toList()) {
+            // KMK <--
             val target = pages[idx]
             if (target.status == Page.State.Queue) {
                 queue.offer(PriorityPage(target, PriorityPage.ADJACENT))

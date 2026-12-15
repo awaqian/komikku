@@ -13,7 +13,12 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import eu.kanade.tachiyomi.core.rust.uniffi.BatchOcrBlock as UniFfiBatchOcrBlock
+import eu.kanade.tachiyomi.core.rust.uniffi.BatchOcrMergeRequest as UniFfiBatchOcrMergeRequest
+import eu.kanade.tachiyomi.core.rust.uniffi.BatchOverlayRequest as UniFfiBatchOverlayRequest
+import eu.kanade.tachiyomi.core.rust.uniffi.BatchSplitRequest as UniFfiBatchSplitRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.BubbleInput as UniFfiBubbleInput
+import eu.kanade.tachiyomi.core.rust.uniffi.BubbleLayout as UniFfiBubbleLayout
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainChapterReadFlag as UniFfiDomainChapterReadFlag
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainRetryAttempt as UniFfiDomainRetryAttempt
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainScheduleInput as UniFfiDomainScheduleInput
@@ -31,15 +36,20 @@ import eu.kanade.tachiyomi.core.rust.uniffi.batchResponseSlices as rustBatchResp
 import eu.kanade.tachiyomi.core.rust.uniffi.batchRetryDelays as rustBatchRetryDelays
 import eu.kanade.tachiyomi.core.rust.uniffi.batchSchedule as rustBatchSchedule
 import eu.kanade.tachiyomi.core.rust.uniffi.cbzExtractMappedToFiles as rustCbzExtractMappedToFiles
+import eu.kanade.tachiyomi.core.rust.uniffi.chapterPrefetchOrder as rustChapterPrefetchOrder
 import eu.kanade.tachiyomi.core.rust.uniffi.coreVersion as rustCoreVersion
 import eu.kanade.tachiyomi.core.rust.uniffi.decodeAndResize as rustDecodeAndResize
 import eu.kanade.tachiyomi.core.rust.uniffi.detectBubbleCandidates as rustDetectBubbleCandidates
+import eu.kanade.tachiyomi.core.rust.uniffi.dominantColorsBatch as rustDominantColorsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupDigestBatch as rustBackupDigestBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupPackBatch as rustBackupPackBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupUnpackBatch as rustBackupUnpackBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiDhashLumaBatch as rustDhashLumaBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.halfStartsBatch as rustHalfStartsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubbles as rustLayoutBubbles
+import eu.kanade.tachiyomi.core.rust.uniffi.mergeRegionsBatch as rustMergeRegionsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.pageBytesHash as rustPageBytesHash
+import eu.kanade.tachiyomi.core.rust.uniffi.placeOverlaysBatch as rustPlaceOverlaysBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.preparePageKeysBatch as rustPreparePageKeysBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.queueCancelChapter as rustQueueCancelChapter
 import eu.kanade.tachiyomi.core.rust.uniffi.queueEnqueueChapter as rustQueueEnqueueChapter
@@ -184,6 +194,47 @@ data class RustMangaDetails(
     val description: String?,
     val genre: List<String>?,
     val status: Int?,
+)
+/** One double-page split question for [RustCoreBridge.halfStartsBatch]. */
+data class RustSplitRequest(
+    val width: Int,
+    val rtl: Boolean,
+    val inserted: Boolean,
+    val invert: Boolean,
+)
+
+/** One page of laid-out bubbles for [RustCoreBridge.placeOverlaysBatch]. */
+data class RustOverlayRequest(
+    val bubbles: List<RustLaidOutBubble>,
+    val viewportWidthPx: Float,
+    val viewportHeightPx: Float,
+    val density: Float,
+)
+
+/** A bubble placed inside the viewport by [RustCoreBridge.placeOverlaysBatch]. */
+data class RustPlacedOverlay(
+    val id: String,
+    val x: Int,
+    val y: Int,
+    val width: Int,
+    val height: Int,
+    val fontSizeSp: Float,
+    val fits: Boolean,
+    val clamped: Boolean,
+)
+
+/** One page of OCR blocks for [RustCoreBridge.mergeRegionsBatch]. */
+data class RustOcrMergeRequest(
+    val bubbles: List<RustNormalizedRect>,
+    val blocks: List<Pair<RustNormalizedRect, String>>,
+    val rtlReadingOrder: Boolean,
+)
+
+/** One merged OCR region from [RustCoreBridge.mergeRegionsBatch]. */
+data class RustOcrRegion(
+    val id: String,
+    val rect: RustNormalizedRect,
+    val text: String,
 )
 // KMK <--
 
@@ -669,6 +720,136 @@ object RustCoreBridge {
             group.sumOf { it.second } == urls.size && group.all { it.second > 0 }
         }
         return ranked.takeIf { valid }
+    }
+    // KMK <--
+
+    // KMK -->
+    /**
+     * Reader batch rules (prefetch order / split offsets / overlay placement /
+     * OCR merge / dominant colours) in one native crossing per list. Every
+     * function returns null when the native library is absent, the call fails,
+     * or the result shape does not match the input, so callers fall back to
+     * the exact Kotlin rule they used before.
+     */
+    fun chapterPrefetchOrder(
+        currentIndex: Int,
+        pageCount: Int,
+        forward: Int,
+        backward: Int,
+    ): List<Int>? {
+        if (!isNativeLoaded || pageCount <= 1 || currentIndex !in 0 until pageCount) return null
+        val result = runCatching {
+            rustChapterPrefetchOrder(currentIndex, pageCount, forward, backward)
+        }.getOrNull() ?: return null
+        val order = result.map { it.toInt() }
+        val valid = order.size == pageCount - 1 &&
+            order.distinct().size == order.size &&
+            order.all { it in 0 until pageCount } &&
+            currentIndex !in order
+        return order.takeIf { valid }
+    }
+
+    /** Crop x-offset of every split request: 0 or `width - width / 2`. */
+    fun halfStartsBatch(requests: List<RustSplitRequest>): List<Int>? {
+        if (!isNativeLoaded || requests.isEmpty() || requests.any { it.width <= 0 }) return null
+        val result = runCatching {
+            rustHalfStartsBatch(
+                requests.map { UniFfiBatchSplitRequest(it.width, it.rtl, it.inserted, it.invert) },
+            )
+        }.getOrNull() ?: return null
+        if (result.size != requests.size) return null
+        val starts = result.map { it.toInt() }
+        val valid = starts.zip(requests).all { (start, request) ->
+            start == 0 || start == request.width - request.width / 2
+        }
+        return starts.takeIf { valid }
+    }
+
+    /**
+     * Places every page's bubbles inside its viewport (76..260dp width window,
+     * 10sp minimum font, no inset — the constants the Compose layer used).
+     * A page whose placement list does not line up with its bubbles makes the
+     * whole call null so the caller keeps the Compose geometry.
+     */
+    fun placeOverlaysBatch(requests: List<RustOverlayRequest>): List<List<RustPlacedOverlay>>? {
+        if (!isNativeLoaded || requests.isEmpty() || requests.any { it.bubbles.isEmpty() }) return null
+        val result = runCatching {
+            rustPlaceOverlaysBatch(
+                requests.map { request ->
+                    UniFfiBatchOverlayRequest(
+                        bubbles = request.bubbles.map { bubble ->
+                            UniFfiBubbleLayout(
+                                bubble.id,
+                                bubble.rect.toUniFfi(),
+                                bubble.lines,
+                                bubble.font_size_sp,
+                                bubble.line_height_sp,
+                                bubble.horizontal_padding_dp,
+                                bubble.vertical_padding_dp,
+                            )
+                        },
+                        viewportWidthPx = request.viewportWidthPx,
+                        viewportHeightPx = request.viewportHeightPx,
+                        density = request.density,
+                        fontScale = 1.0f,
+                        minWidthDp = 76.0f,
+                        maxWidthDp = 260.0f,
+                        minFontSp = 10.0f,
+                        insetPx = 0.0f,
+                    )
+                },
+            )
+        }.getOrNull() ?: return null
+        if (result.size != requests.size) return null
+        val placed = result.map { page ->
+            page.map {
+                RustPlacedOverlay(it.id, it.x, it.y, it.width, it.height, it.fontSizeSp, it.fits, it.clamped)
+            }
+        }
+        val valid = placed.zip(requests).all { (page, request) ->
+            page.size == request.bubbles.size &&
+                page.zip(request.bubbles).all { (overlay, bubble) ->
+                    overlay.id == bubble.id && overlay.width > 0 && overlay.height > 0 &&
+                        overlay.x >= 0 && overlay.y >= 0 && overlay.fontSizeSp > 0f
+                }
+        }
+        return placed.takeIf { valid }
+    }
+
+    /** Merges OCR blocks into bubble candidates for every page at once. */
+    fun mergeRegionsBatch(requests: List<RustOcrMergeRequest>): List<List<RustOcrRegion>>? {
+        if (!isNativeLoaded || requests.isEmpty()) return null
+        val result = runCatching {
+            rustMergeRegionsBatch(
+                requests.map { request ->
+                    UniFfiBatchOcrMergeRequest(
+                        bubbles = request.bubbles.map { it.toUniFfi() },
+                        blocks = request.blocks.map { (rect, text) ->
+                            UniFfiBatchOcrBlock(rect.toUniFfi(), text)
+                        },
+                        rtlReadingOrder = request.rtlReadingOrder,
+                    )
+                },
+            )
+        }.getOrNull() ?: return null
+        if (result.size != requests.size) return null
+        return result.map { page ->
+            page.map { RustOcrRegion(it.id, it.rect.toRust(), it.text) }
+        }
+    }
+
+    /**
+     * Dominant ARGB colour of every pixel buffer; a null entry means the
+     * buffer was empty or fully transparent, a null list means native is
+     * unavailable and the caller keeps AndroidX Palette.
+     */
+    fun dominantColorsBatch(pages: List<IntArray>): List<Int?>? {
+        if (!isNativeLoaded || pages.isEmpty() || pages.any { it.isEmpty() }) return null
+        val result = runCatching {
+            rustDominantColorsBatch(pages.map { pixels -> pixels.map { it.toUInt() } })
+        }.getOrNull() ?: return null
+        if (result.size != pages.size) return null
+        return result.map { it?.toInt() }
     }
     // KMK <--
 
