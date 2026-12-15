@@ -651,6 +651,84 @@ pub fn batch_category_ids(ids: Vec<i64>) -> Vec<i64> {
 pub fn batch_domain_plan(request: DomainBatchRequest) -> DomainBatchResponse {
     crate::domain_batch::batch_plan(request)
 }
+// KMK --> parsing sector batch exports
+/// One parsed legacy `details.json` document; mirrors
+/// `core-metadata/.../MangaDetails.kt`. `error` is set instead of `details`
+/// when that single document is rejected, so one bad file never fails a batch.
+#[derive(Debug, PartialEq, uniffi::Record)]
+pub struct MangaDetailsRecord {
+    pub title: Option<String>,
+    pub author: Option<String>,
+    pub artist: Option<String>,
+    pub description: Option<String>,
+    pub genre: Option<Vec<String>>,
+    pub status: Option<i32>,
+}
+
+#[derive(Debug, PartialEq, uniffi::Record)]
+pub struct MangaDetailsBatchItem {
+    pub index: u32,
+    pub details: Option<MangaDetailsRecord>,
+    pub error: Option<String>,
+}
+
+fn parse_manga_details_one(input: &[u8]) -> Result<MangaDetailsRecord, String> {
+    const LIMIT: usize = 256 * 1024;
+    if input.len() > LIMIT {
+        return Err("metadata exceeds 256 KiB".to_owned());
+    }
+    let text = std::str::from_utf8(input).map_err(|_| "invalid UTF-8".to_owned())?;
+    if !text
+        .trim_start_matches([' ', '\t', '\n', '\r'])
+        .starts_with('{')
+    {
+        return Err("expected a JSON object".to_owned());
+    }
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Raw {
+        title: Option<String>,
+        author: Option<String>,
+        artist: Option<String>,
+        description: Option<String>,
+        genre: Option<Vec<String>>,
+        status: Option<i32>,
+    }
+    let raw: Raw = serde_json::from_str(text)
+        .map_err(|e| format!("invalid manga JSON at {}:{}", e.line(), e.column()))?;
+    Ok(MangaDetailsRecord {
+        title: raw.title,
+        author: raw.author,
+        artist: raw.artist,
+        description: raw.description,
+        genre: raw.genre,
+        status: raw.status,
+    })
+}
+
+/// Batch-parse many legacy `details.json` documents in one bridge crossing.
+/// Order and indices are preserved; per-item results match parsing each
+/// document on its own (property-tested in `rust-core/parsing`).
+#[uniffi::export]
+pub fn batch_parse_manga_details(inputs: Vec<Vec<u8>>) -> Vec<MangaDetailsBatchItem> {
+    inputs
+        .iter()
+        .enumerate()
+        .map(|(index, input)| match parse_manga_details_one(input) {
+            Ok(details) => MangaDetailsBatchItem {
+                index: index as u32,
+                details: Some(details),
+                error: None,
+            },
+            Err(error) => MangaDetailsBatchItem {
+                index: index as u32,
+                details: None,
+                error: Some(error),
+            },
+        })
+        .collect()
+}
+// KMK <--
 
 #[cfg(test)]
 mod tests {

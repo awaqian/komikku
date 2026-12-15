@@ -43,6 +43,80 @@ pub fn parse_manga_details(input: Vec<u8>) -> Result<MangaDetails, MetadataError
 }
 #[cfg(test)]
 mod tests;
+
+// KMK --> batch parsing: satu panggilan untuk seluruh daftar dokumen.
+// Hasil per item identik dengan fungsi tunggal; error satu item tidak
+// menggagalkan item lain, urutan dan indeks dipertahankan.
+#[derive(Debug, PartialEq, uniffi::Record)]
+pub struct MangaDetailsBatchItem {
+    pub index: u32,
+    pub details: Option<MangaDetails>,
+    pub error: Option<String>,
+}
+
+#[uniffi::export]
+pub fn batch_parse_manga_details(inputs: Vec<Vec<u8>>) -> Vec<MangaDetailsBatchItem> {
+    inputs
+        .into_iter()
+        .enumerate()
+        .map(|(index, input)| match parse_manga_details(input) {
+            Ok(details) => MangaDetailsBatchItem {
+                index: index as u32,
+                details: Some(details),
+                error: None,
+            },
+            Err(error) => MangaDetailsBatchItem {
+                index: index as u32,
+                details: None,
+                error: Some(error.to_string()),
+            },
+        })
+        .collect()
+}
+
+#[derive(Debug, PartialEq, uniffi::Record)]
+pub struct ComicFieldsInput {
+    pub genre: Option<String>,
+    pub tags: Option<String>,
+    pub categories: Option<String>,
+    pub status: Option<String>,
+}
+
+#[uniffi::export]
+pub fn batch_normalize_comic(inputs: Vec<ComicFieldsInput>) -> Vec<ComicFields> {
+    inputs
+        .into_iter()
+        .map(|input| normalize_comic(input.genre, input.tags, input.categories, input.status))
+        .collect()
+}
+
+#[derive(Debug, PartialEq, uniffi::Record)]
+pub struct OgUrlBatchItem {
+    pub index: u32,
+    pub url: Option<String>,
+    pub error: Option<String>,
+}
+
+#[uniffi::export]
+pub fn batch_extract_og_url(inputs: Vec<String>) -> Vec<OgUrlBatchItem> {
+    inputs
+        .into_iter()
+        .enumerate()
+        .map(|(index, html)| match extract_og_url(html) {
+            Ok(url) => OgUrlBatchItem {
+                index: index as u32,
+                url,
+                error: None,
+            },
+            Err(error) => OgUrlBatchItem {
+                index: index as u32,
+                url: None,
+                error: Some(error.to_string()),
+            },
+        })
+        .collect()
+}
+// KMK <--
 #[derive(Debug, PartialEq, uniffi::Record)]
 pub struct ComicFields {
     pub genre: Option<String>,
