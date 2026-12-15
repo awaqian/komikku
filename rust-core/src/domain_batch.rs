@@ -674,6 +674,66 @@ mod tests {
         }
 
         #[test]
+        fn plan_matches_the_individual_batches(
+            schedule in prop::collection::vec(
+                (any::<i64>(), 0i32..5_000, 1i32..=28, prop_oneof![0i32..=28, -28i32..=-1]),
+                0..32,
+            ),
+            retries in prop::collection::vec(
+                (0i32..8, any::<i32>(), prop::option::of(500i64..10_000)),
+                0..16,
+            ),
+            keys in prop::collection::vec("\\PC*", 0..16),
+            raws in prop::collection::vec(".{0,120}", 0..8),
+            flags in prop::collection::vec((any::<i64>(), any::<bool>()), 0..64),
+            mode in 0i32..3,
+            ids in prop::collection::vec(-8i64..8, 0..32),
+        ) {
+            let request = DomainBatchRequest {
+                schedule: schedule
+                    .into_iter()
+                    .map(|(next_update, since, computed, manual)| {
+                        schedule_input(next_update, since, computed, manual)
+                    })
+                    .collect(),
+                window_lower: 1_000,
+                window_upper: 5_000,
+                retries: retries
+                    .into_iter()
+                    .map(|(attempt, jitter_ms, retry_after_ms)| DomainRetryAttempt {
+                        attempt,
+                        jitter_ms,
+                        retry_after_ms,
+                    })
+                    .collect(),
+                cache_keys: keys,
+                raw_responses: raws,
+                read_flags: flags
+                    .into_iter()
+                    .map(|(index, read)| DomainChapterReadFlag { index, read })
+                    .collect(),
+                read_mode: mode,
+                category_ids: ids,
+            };
+            let plan = batch_plan(request.clone());
+            prop_assert_eq!(
+                plan.schedule,
+                batch_schedule(request.schedule, request.window_lower, request.window_upper)
+            );
+            prop_assert_eq!(plan.retries, batch_retry_delays(request.retries));
+            prop_assert_eq!(plan.cache_names, batch_cache_names(request.cache_keys));
+            prop_assert_eq!(
+                plan.response_slices,
+                batch_response_slices(request.raw_responses)
+            );
+            prop_assert_eq!(
+                plan.read_indices,
+                batch_read_indices(request.read_flags, request.read_mode)
+            );
+            prop_assert_eq!(plan.category_ids, batch_category_ids(request.category_ids));
+        }
+
+        #[test]
         fn read_and_category_batches_match_per_item(
             flags in prop::collection::vec((any::<i64>(), any::<bool>()), 0..256),
             mode in 0i32..3,
