@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.reader.loader
 
 import android.app.Application
 import com.hippo.unifile.UniFile
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
@@ -39,19 +40,34 @@ internal class ArchivePageLoader(private val reader: ArchiveReader) : PageLoader
         if (readerPreferences.archiveReaderMode.get() == ReaderPreferences.ArchiveReaderMode.CACHE_TO_DISK) {
             tmpDir.mkdirs()
             reader.useEntries { entries ->
-                entries
+                // KMK -->
+                val images = entries
                     .filter { it.isFile && ImageUtil.isImage(it.name) { reader.getInputStream(it.name)!! } }
                     .sortedWith { f1, f2 -> f1.name.compareToCaseInsensitiveNaturalOrder(f2.name) }
-                    .forEach { entry ->
-                        File(tmpDir, entry.name.substringAfterLast("/"))
-                            .also { it.createNewFile() }
-                            .outputStream()
-                            .use { output ->
-                                reader.getInputStream(entry.name)?.use { input ->
-                                    input.copyTo(output)
-                                }
+                    .toList()
+                val outputs = images.map { File(tmpDir, it.name.substringAfterLast("/")) }
+                // One native pass over the mapped zip writes the leading pages, then the rest are copied as before
+                val written = if (reader.encrypted) {
+                    0
+                } else {
+                    RustCoreBridge.extractMappedArchiveToFiles(
+                        reader.address,
+                        reader.size,
+                        images.map { it.name },
+                        outputs.map { it.path },
+                    )
+                }
+                images.zip(outputs).drop(written).forEach { (entry, file) ->
+                    file
+                        .also { it.createNewFile() }
+                        .outputStream()
+                        .use { output ->
+                            reader.getInputStream(entry.name)?.use { input ->
+                                input.copyTo(output)
                             }
-                    }
+                        }
+                }
+                // KMK <--
             }
         }
     }
