@@ -2852,3 +2852,115 @@ mod archive_batch_tests {
     }
 }
 // KMK <--
+
+// KMK --> download sector batch exports
+use crate::download_batch::{
+    plan_mass_download, MassCandidate, MassDownloadInput, MassQueuedEntry,
+};
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DownloadMassCandidate {
+    pub chapter_id: i64,
+    pub manga_id: i64,
+    pub source_id: i64,
+    pub source_order: i64,
+    pub priority: i64,
+    pub downloaded: bool,
+    pub unmetered: bool,
+    pub est_bytes: i64,
+    pub est_pages: i64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DownloadMassQueued {
+    pub chapter_id: i64,
+    pub source_id: i64,
+    pub unmetered: bool,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DownloadMassInput {
+    pub candidates: Vec<DownloadMassCandidate>,
+    pub queued: Vec<DownloadMassQueued>,
+    pub warn_queued_threshold: i64,
+    pub warn_per_source_threshold: i64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DownloadCount {
+    pub id: i64,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DownloadMassPlan {
+    pub ids: Vec<i64>,
+    pub per_manga: Vec<DownloadCount>,
+    pub per_source: Vec<DownloadCount>,
+    pub total_est_bytes: i64,
+    pub total_est_pages: i64,
+    pub unknown_estimates: i64,
+    pub dedup_dropped: i64,
+    pub downloaded_dropped: i64,
+    pub queued_dropped: i64,
+    pub queued_non_unmetered: i64,
+    pub max_per_source: i64,
+    pub warn_queued: bool,
+    pub warn_per_source: bool,
+}
+
+/// Mass-download plan for every manga at once: queue order by priority,
+/// global dedup, size/page estimates and warning metrics in one crossing.
+#[uniffi::export]
+pub fn download_plan_mass_batch(input: DownloadMassInput) -> DownloadMassPlan {
+    let plan = plan_mass_download(&MassDownloadInput {
+        candidates: input
+            .candidates
+            .into_iter()
+            .map(|c| MassCandidate {
+                chapter_id: c.chapter_id,
+                manga_id: c.manga_id,
+                source_id: c.source_id,
+                source_order: c.source_order,
+                priority: c.priority,
+                downloaded: c.downloaded,
+                unmetered: c.unmetered,
+                est_bytes: c.est_bytes,
+                est_pages: c.est_pages,
+            })
+            .collect(),
+        queued: input
+            .queued
+            .into_iter()
+            .map(|e| MassQueuedEntry {
+                chapter_id: e.chapter_id,
+                source_id: e.source_id,
+                unmetered: e.unmetered,
+            })
+            .collect(),
+        warn_queued_threshold: input.warn_queued_threshold,
+        warn_per_source_threshold: input.warn_per_source_threshold,
+    });
+    let counts = |pairs: Vec<(i64, i64)>| {
+        pairs
+            .into_iter()
+            .map(|(id, count)| DownloadCount { id, count })
+            .collect()
+    };
+    DownloadMassPlan {
+        ids: plan.ids,
+        per_manga: counts(plan.per_manga),
+        per_source: counts(plan.per_source),
+        total_est_bytes: plan.total_est_bytes,
+        total_est_pages: plan.total_est_pages,
+        unknown_estimates: plan.unknown_estimates,
+        dedup_dropped: plan.dedup_dropped,
+        downloaded_dropped: plan.downloaded_dropped,
+        queued_dropped: plan.queued_dropped,
+        queued_non_unmetered: plan.queued_non_unmetered,
+        max_per_source: plan.max_per_source,
+        warn_queued: plan.warn_queued,
+        warn_per_source: plan.warn_per_source,
+    }
+}
+// KMK <--
