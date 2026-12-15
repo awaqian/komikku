@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.domain.sync.models.SyncSettings
+import eu.kanade.tachiyomi.core.rust.RustChapterKey
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.data.backup.create.BackupCreator
 import eu.kanade.tachiyomi.data.backup.create.BackupOptions
 import eu.kanade.tachiyomi.data.backup.models.Backup
@@ -340,6 +342,16 @@ class SyncManager(
     }
 
     private fun areChaptersDifferent(localChapters: List<Chapters>, remoteChapters: List<BackupChapter>): Boolean {
+        // KMK -->
+        // Rust chapter diff batch (same url/version comparison as below);
+        // null on native absence/failure keeps the Kotlin comparison.
+        RustCoreBridge.syncChapterDiffBatch(
+            listOf(
+                localChapters.map { RustChapterKey(it.url, it.version, it.source_order) } to
+                    remoteChapters.map { RustChapterKey(it.url, it.version, it.sourceOrder) },
+            ),
+        )?.firstOrNull()?.let { return it.differ }
+        // KMK <--
         val localChapterMap = localChapters.associateBy { it.url }
         val remoteChapterMap = remoteChapters.associateBy { it.url }
 

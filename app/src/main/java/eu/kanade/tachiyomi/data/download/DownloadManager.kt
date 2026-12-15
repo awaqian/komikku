@@ -139,6 +139,17 @@ class DownloadManager(
         downloader.queueChapters(manga, chapters, autoStart)
     }
 
+    // KMK -->
+    /**
+     * Enqueues chapters for many manga in one library batch (see
+     * [Downloader.queueChaptersLibrary]); falls back to per-manga
+     * [downloadChapters] inside the downloader when native is unavailable.
+     */
+    fun downloadChaptersLibrary(entries: List<Pair<Manga, List<Chapter>>>, autoStart: Boolean = true) {
+        downloader.queueChaptersLibrary(entries, autoStart)
+    }
+    // KMK <--
+
     /**
      * Tells the downloader to enqueue the given list of downloads at the start of the queue.
      *

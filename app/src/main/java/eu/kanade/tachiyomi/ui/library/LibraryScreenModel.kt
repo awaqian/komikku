@@ -945,6 +945,11 @@ class LibraryScreenModel(
     private fun downloadNextChapters(amount: Int?) {
         val mangas = state.value.selectedManga
         screenModelScope.launchNonCancellable {
+            // KMK -->
+            // Collected first so the whole selection enqueues as one library
+            // batch; order and per-manga chapter selection are unchanged.
+            val entries = mutableListOf<Pair<Manga, List<Chapter>>>()
+            // KMK <--
             mangas.forEach { manga ->
                 // SY -->
                 if (manga.source == MERGED_SOURCE_ID) {
@@ -966,7 +971,9 @@ class LibraryScreenModel(
                                     )
                             }
 
-                            downloadManager.downloadChapters(mergedManga, downloadChapters)
+                            // KMK -->
+                            entries.add(mergedManga to downloadChapters)
+                            // KMK <--
                         }
 
                     return@forEach
@@ -988,14 +995,20 @@ class LibraryScreenModel(
                     }
                     .let { if (amount != null) it.take(amount) else it }
 
-                downloadManager.downloadChapters(manga, chapters)
+                // KMK -->
+                entries.add(manga to chapters)
             }
+            downloadManager.downloadChaptersLibrary(entries)
+            // KMK <--
         }
     }
 
     private fun downloadBookmarkedChapters() {
         val mangas = state.value.selectedManga
         screenModelScope.launchNonCancellable {
+            // KMK -->
+            val entries = mutableListOf<Pair<Manga, List<Chapter>>>()
+            // KMK <--
             mangas.forEach { manga ->
                 // SY -->
                 if (manga.source == MERGED_SOURCE_ID) {
@@ -1016,7 +1029,9 @@ class LibraryScreenModel(
                                     )
                             }
 
-                            downloadManager.downloadChapters(mergedManga, downloadChapters)
+                            // KMK -->
+                            entries.add(mergedManga to downloadChapters)
+                            // KMK <--
                         }
 
                     return@forEach
@@ -1036,8 +1051,11 @@ class LibraryScreenModel(
                                 manga.source,
                             )
                     }
-                downloadManager.downloadChapters(manga, chapters)
+                // KMK -->
+                entries.add(manga to chapters)
             }
+            downloadManager.downloadChaptersLibrary(entries)
+            // KMK <--
         }
     }
 

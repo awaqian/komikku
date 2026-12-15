@@ -26,6 +26,15 @@ import eu.kanade.tachiyomi.core.rust.uniffi.JobOutcome as UniFfiJobOutcome
 import eu.kanade.tachiyomi.core.rust.uniffi.LumaImageInput as UniFfiLumaImageInput
 import eu.kanade.tachiyomi.core.rust.uniffi.PageKeyRequest as UniFfiPageKeyRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.RectF as UniFfiRectF
+import eu.kanade.tachiyomi.core.rust.uniffi.SyncAnilistUpdate as UniFfiSyncAnilistUpdate
+import eu.kanade.tachiyomi.core.rust.uniffi.SyncChapterKey as UniFfiSyncChapterKey
+import eu.kanade.tachiyomi.core.rust.uniffi.SyncChapterPair as UniFfiSyncChapterPair
+import eu.kanade.tachiyomi.core.rust.uniffi.SyncEnqueueInput as UniFfiSyncEnqueueInput
+import eu.kanade.tachiyomi.core.rust.uniffi.SyncLibraryEnqueueInput as UniFfiSyncLibraryEnqueueInput
+import eu.kanade.tachiyomi.core.rust.uniffi.SyncLibraryManga as UniFfiSyncLibraryManga
+import eu.kanade.tachiyomi.core.rust.uniffi.SyncMalUpdate as UniFfiSyncMalUpdate
+import eu.kanade.tachiyomi.core.rust.uniffi.SyncQueueCandidate as UniFfiSyncQueueCandidate
+import eu.kanade.tachiyomi.core.rust.uniffi.SyncQueuedEntry as UniFfiSyncQueuedEntry
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationJobSpec as UniFfiTranslationJobSpec
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationProgress as UniFfiTranslationProgress
 import eu.kanade.tachiyomi.core.rust.uniffi.batchCacheNames as rustBatchCacheNames
@@ -59,6 +68,12 @@ import eu.kanade.tachiyomi.core.rust.uniffi.queueProgress as rustQueueProgress
 import eu.kanade.tachiyomi.core.rust.uniffi.queueReprioritize as rustQueueReprioritize
 import eu.kanade.tachiyomi.core.rust.uniffi.queueTick as rustQueueTick
 import eu.kanade.tachiyomi.core.rust.uniffi.rankRecommendationUrlsMulti as rustRankRecommendationUrlsMulti
+import eu.kanade.tachiyomi.core.rust.uniffi.syncAnilistUpdateVarsBatch as rustSyncAnilistUpdateVarsBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.syncChapterDiffBatch as rustSyncChapterDiffBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.syncChapterMergeBatch as rustSyncChapterMergeBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.syncMalUpdateFormBatch as rustSyncMalUpdateFormBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueBatch as rustSyncPlanEnqueueBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueLibrary as rustSyncPlanEnqueueLibrary
 import eu.kanade.tachiyomi.core.rust.uniffi.translationCacheKey as rustTranslationCacheKey
 // KMK <--
 
@@ -235,6 +250,87 @@ data class RustOcrRegion(
     val id: String,
     val rect: RustNormalizedRect,
     val text: String,
+)
+/** One chapter candidate for the sync enqueue planners. */
+data class RustEnqueueCandidate(
+    val chapterId: Long,
+    val sourceOrder: Long,
+    val downloaded: Boolean,
+)
+
+/** One entry already in the download queue, for the sync enqueue planners. */
+data class RustQueuedEntry(
+    val chapterId: Long,
+    val sourceId: Long,
+    val unmetered: Boolean,
+)
+
+/** One manga's enqueue question for [RustCoreBridge.syncPlanEnqueueBatch]. */
+data class RustEnqueueInput(
+    val candidates: List<RustEnqueueCandidate>,
+    val queued: List<RustQueuedEntry>,
+    val newSourceId: Long,
+    val newSourceUnmetered: Boolean,
+    val warnQueuedThreshold: Long,
+    val warnPerSourceThreshold: Long,
+)
+
+/** One manga in a whole-library enqueue; queue snapshot/thresholds are shared. */
+data class RustLibraryEnqueueManga(
+    val candidates: List<RustEnqueueCandidate>,
+    val newSourceId: Long,
+    val newSourceUnmetered: Boolean,
+)
+
+/** Enqueue verdict: chapter ids in order plus post-enqueue warning metrics. */
+data class RustEnqueuePlan(
+    val ids: List<Long>,
+    val queuedNonUnmetered: Long,
+    val maxPerSource: Long,
+    val warnQueued: Boolean,
+    val warnPerSource: Boolean,
+)
+
+/** One chapter reduced to the fields sync diff/merge compares. */
+data class RustChapterKey(
+    val url: String,
+    val version: Long,
+    val sourceOrder: Long,
+)
+
+/** A merged chapter reference: pick [url] from the winning side. */
+data class RustMergedChapterRef(
+    val url: String,
+    val localWon: Boolean,
+    val sourceOrder: Long?,
+)
+
+/** Diff verdict for one manga from [RustCoreBridge.syncChapterDiffBatch]. */
+data class RustChapterDiff(
+    val differ: Boolean,
+    val added: List<RustChapterKey>,
+    val removed: List<String>,
+    val updated: List<RustChapterKey>,
+    val merged: List<RustMergedChapterRef>,
+)
+
+/** One AniList track update for [RustCoreBridge.syncAnilistUpdateVarsBatch]. */
+data class RustAnilistUpdate(
+    val listId: Long,
+    val progress: Long,
+    val status: String,
+    val score: Long,
+    val private: Boolean,
+)
+
+/** One MyAnimeList track update for [RustCoreBridge.syncMalUpdateFormBatch]. */
+data class RustMalUpdate(
+    val status: String,
+    val isRereading: Boolean,
+    val score: Double,
+    val lastChapterRead: Double,
+    val startDate: String?,
+    val finishDate: String?,
 )
 // KMK <--
 
@@ -850,6 +946,173 @@ object RustCoreBridge {
         }.getOrNull() ?: return null
         if (result.size != pages.size) return null
         return result.map { it?.toInt() }
+    }
+    // KMK <--
+
+    // KMK -->
+    /**
+     * Sync batch rules (download enqueue plans / chapter diff+merge /
+     * tracker payloads) in one native crossing per list. Every function
+     * returns null when the native library is absent, the call fails, or the
+     * result shape does not match the input, so callers fall back to the
+     * exact Kotlin rule they used before.
+     */
+    private fun RustEnqueueCandidate.toUniFfi() =
+        UniFfiSyncQueueCandidate(chapterId, sourceOrder, downloaded)
+
+    private fun RustQueuedEntry.toUniFfi() = UniFfiSyncQueuedEntry(chapterId, sourceId, unmetered)
+
+    private fun RustChapterKey.toUniFfi() = UniFfiSyncChapterKey(url, version, sourceOrder)
+
+    private fun UniFfiSyncChapterKey.toRust() = RustChapterKey(url, version, sourceOrder)
+
+    fun syncPlanEnqueueBatch(inputs: List<RustEnqueueInput>): List<RustEnqueuePlan>? {
+        if (!isNativeLoaded || inputs.isEmpty()) return null
+        val result = runCatching {
+            rustSyncPlanEnqueueBatch(
+                inputs.map { input ->
+                    UniFfiSyncEnqueueInput(
+                        candidates = input.candidates.map { it.toUniFfi() },
+                        queued = input.queued.map { it.toUniFfi() },
+                        newSourceId = input.newSourceId,
+                        newSourceUnmetered = input.newSourceUnmetered,
+                        warnQueuedThreshold = input.warnQueuedThreshold,
+                        warnPerSourceThreshold = input.warnPerSourceThreshold,
+                    )
+                },
+            )
+        }.getOrNull() ?: return null
+        if (result.size != inputs.size) return null
+        val plans = result.map {
+            RustEnqueuePlan(it.ids, it.queuedNonUnmetered, it.maxPerSource, it.warnQueued, it.warnPerSource)
+        }
+        val valid = plans.zip(inputs).all { (plan, input) ->
+            val candidateIds = input.candidates.map { it.chapterId }.toSet()
+            plan.ids.all { it in candidateIds } && plan.ids.distinct().size == plan.ids.size
+        }
+        return plans.takeIf { valid }
+    }
+
+    /** Whole-library enqueue plans with one shared queue snapshot. */
+    fun syncPlanEnqueueLibrary(
+        queued: List<RustQueuedEntry>,
+        warnQueuedThreshold: Long,
+        warnPerSourceThreshold: Long,
+        manga: List<RustLibraryEnqueueManga>,
+    ): List<RustEnqueuePlan>? {
+        if (!isNativeLoaded || manga.isEmpty()) return null
+        val result = runCatching {
+            rustSyncPlanEnqueueLibrary(
+                UniFfiSyncLibraryEnqueueInput(
+                    queued = queued.map { it.toUniFfi() },
+                    warnQueuedThreshold = warnQueuedThreshold,
+                    warnPerSourceThreshold = warnPerSourceThreshold,
+                    manga = manga.map {
+                        UniFfiSyncLibraryManga(
+                            candidates = it.candidates.map { candidate -> candidate.toUniFfi() },
+                            newSourceId = it.newSourceId,
+                            newSourceUnmetered = it.newSourceUnmetered,
+                        )
+                    },
+                ),
+            )
+        }.getOrNull() ?: return null
+        if (result.size != manga.size) return null
+        val plans = result.map {
+            RustEnqueuePlan(it.ids, it.queuedNonUnmetered, it.maxPerSource, it.warnQueued, it.warnPerSource)
+        }
+        val valid = plans.zip(manga).all { (plan, entry) ->
+            val candidateIds = entry.candidates.map { it.chapterId }.toSet()
+            plan.ids.all { it in candidateIds } && plan.ids.distinct().size == plan.ids.size
+        }
+        return plans.takeIf { valid }
+    }
+
+    /** Diff + merge for every manga at once; pairs are (local, remote). */
+    fun syncChapterDiffBatch(
+        pairs: List<Pair<List<RustChapterKey>, List<RustChapterKey>>>,
+    ): List<RustChapterDiff>? {
+        if (!isNativeLoaded || pairs.isEmpty()) return null
+        val result = runCatching {
+            rustSyncChapterDiffBatch(
+                pairs.map { (local, remote) ->
+                    UniFfiSyncChapterPair(local.map { it.toUniFfi() }, remote.map { it.toUniFfi() })
+                },
+            )
+        }.getOrNull() ?: return null
+        if (result.size != pairs.size) return null
+        return result.map { outcome ->
+            RustChapterDiff(
+                differ = outcome.differ,
+                added = outcome.added.map { it.toRust() },
+                removed = outcome.removed,
+                updated = outcome.updated.map { it.toRust() },
+                merged = outcome.merged.map { RustMergedChapterRef(it.url, it.localWon, it.sourceOrder) },
+            )
+        }
+    }
+
+    /** Merge-only batch for every manga at once; pairs are (local, remote). */
+    fun syncChapterMergeBatch(
+        pairs: List<Pair<List<RustChapterKey>, List<RustChapterKey>>>,
+    ): List<List<RustMergedChapterRef>>? {
+        if (!isNativeLoaded || pairs.isEmpty()) return null
+        val result = runCatching {
+            rustSyncChapterMergeBatch(
+                pairs.map { (local, remote) ->
+                    UniFfiSyncChapterPair(local.map { it.toUniFfi() }, remote.map { it.toUniFfi() })
+                },
+            )
+        }.getOrNull() ?: return null
+        if (result.size != pairs.size) return null
+        val merged = result.map { page ->
+            page.map { RustMergedChapterRef(it.url, it.localWon, it.sourceOrder) }
+        }
+        val valid = merged.zip(pairs).all { (refs, pair) ->
+            val urls = (pair.first + pair.second).map { it.url }.toSet()
+            refs.all { it.url in urls } && refs.map { it.url }.distinct().size == refs.size
+        }
+        return merged.takeIf { valid }
+    }
+
+    /**
+     * AniList update variables JSON per track; a null entry means that track
+     * failed in Rust and the caller builds its payload in Kotlin. The UniFFI
+     * record carries no start/finish dates (both are null in the JSON), so
+     * callers only use this for tracks without reading dates.
+     */
+    fun syncAnilistUpdateVarsBatch(tracks: List<RustAnilistUpdate>): List<String?>? {
+        if (!isNativeLoaded || tracks.isEmpty()) return null
+        val result = runCatching {
+            rustSyncAnilistUpdateVarsBatch(
+                tracks.map {
+                    UniFfiSyncAnilistUpdate(it.listId, it.progress, it.status, it.score, it.private)
+                },
+            )
+        }.getOrNull() ?: return null
+        if (result.size != tracks.size) return null
+        return result.map { it.takeIf(String::isNotBlank) }
+    }
+
+    /** MyAnimeList form pairs per track, in the order Kotlin added them. */
+    fun syncMalUpdateFormBatch(tracks: List<RustMalUpdate>): List<List<Pair<String, String>>>? {
+        if (!isNativeLoaded || tracks.isEmpty()) return null
+        val result = runCatching {
+            rustSyncMalUpdateFormBatch(
+                tracks.map {
+                    UniFfiSyncMalUpdate(
+                        it.status,
+                        it.isRereading,
+                        it.score,
+                        it.lastChapterRead,
+                        it.startDate,
+                        it.finishDate,
+                    )
+                },
+            )
+        }.getOrNull() ?: return null
+        if (result.size != tracks.size || result.any { it.isEmpty() }) return null
+        return result.map { pairs -> pairs.map { it.name to it.value } }
     }
     // KMK <--
 

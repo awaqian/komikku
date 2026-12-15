@@ -5,6 +5,11 @@ import com.hippo.unifile.UniFile
 import eu.kanade.domain.chapter.model.toSChapter
 import eu.kanade.domain.manga.model.getComicInfo
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
+import eu.kanade.tachiyomi.core.rust.RustEnqueueCandidate
+import eu.kanade.tachiyomi.core.rust.RustEnqueueInput
+import eu.kanade.tachiyomi.core.rust.RustLibraryEnqueueManga
+import eu.kanade.tachiyomi.core.rust.RustQueuedEntry
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.data.library.LibraryUpdateNotifier
@@ -295,34 +300,159 @@ class Downloader(
         // KMK <--
 
         val wasEmpty = queueState.value.isEmpty()
-        val chaptersToQueue = chapters.asSequence()
-            // Filter out those already downloaded.
-            .filter {
-                provider.findChapterDir(it.name, it.scanlator, it.url, /* SY --> */ manga.ogTitle /* SY <-- */, source) == null
-            }
-            // Add chapters to queue from the start.
-            .sortedByDescending { it.sourceOrder }
-            // Filter out those already enqueued.
-            .filter { chapter -> queueState.value.none { it.chapter.id == chapter.id } }
-            // Create a download for each one.
-            .map { Download(source, manga, it) }
-            .toList()
+        // KMK -->
+        // Enqueue plan from the Rust sync batch (filter downloaded/queued,
+        // sort by sourceOrder, warning metrics). Duplicate chapter ids keep
+        // the Kotlin path, which enqueues a repeated chapter twice where
+        // the Rust planner de-duplicates. Null plan = native absent/failed.
+        val downloadedFlags = chapters.map { chapter ->
+            provider.findChapterDir(
+                chapter.name,
+                chapter.scanlator,
+                chapter.url,
+                /* SY --> */ manga.ogTitle /* SY <-- */,
+                source,
+            ) != null
+        }
+        val plan = if (chapters.map { it.id }.distinct().size == chapters.size) {
+            RustCoreBridge.syncPlanEnqueueBatch(
+                listOf(
+                    RustEnqueueInput(
+                        candidates = chapters.mapIndexed { index, chapter ->
+                            RustEnqueueCandidate(
+                                chapterId = chapter.id,
+                                sourceOrder = chapter.sourceOrder,
+                                downloaded = downloadedFlags[index],
+                            )
+                        },
+                        queued = queueState.value.map { download ->
+                            RustQueuedEntry(
+                                chapterId = download.chapter.id,
+                                sourceId = download.source.id,
+                                unmetered = download.source is UnmeteredSource,
+                            )
+                        },
+                        newSourceId = source.id,
+                        newSourceUnmetered = source is UnmeteredSource,
+                        warnQueuedThreshold = DOWNLOADS_QUEUED_WARNING_THRESHOLD.toLong(),
+                        warnPerSourceThreshold = CHAPTERS_PER_SOURCE_QUEUE_WARNING_THRESHOLD.toLong(),
+                    ),
+                ),
+            )?.firstOrNull()
+        } else {
+            null
+        }
+        val chaptersToQueue = if (plan != null) {
+            val chapterById = chapters.associateBy { it.id }
+            plan.ids.mapNotNull { chapterById[it] }.map { Download(source, manga, it) }
+        } else {
+            // KMK <--
+            chapters.asSequence()
+                // Filter out those already downloaded.
+                .filterIndexed { index, _ -> !downloadedFlags[index] }
+                // Add chapters to queue from the start.
+                .sortedByDescending { it.sourceOrder }
+                // Filter out those already enqueued.
+                .filter { chapter -> queueState.value.none { it.chapter.id == chapter.id } }
+                // Create a download for each one.
+                .map { Download(source, manga, it) }
+                .toList()
+            // KMK -->
+        }
+        applyEnqueue(chaptersToQueue, autoStart, wasEmpty, plan?.let { it.warnQueued || it.warnPerSource })
+    }
 
+    /**
+     * Enqueues chapters for many manga at once (library "download next /
+     * unread / bookmarked" over a selection): one Rust library plan with a
+     * shared queue snapshot, then the same per-manga enqueue, warning and
+     * start sequence [queueChapters] would have run. Any native failure or
+     * a chapter id repeated across the selection falls back to calling
+     * [queueChapters] per manga, exactly the old behaviour.
+     */
+    fun queueChaptersLibrary(entries: List<Pair<Manga, List<Chapter>>>, autoStart: Boolean) {
+        val resolved = entries.mapNotNull { (manga, chapters) ->
+            if (chapters.isEmpty()) return@mapNotNull null
+            val source = sourceManager.get(manga.source) as? HttpSource ?: return@mapNotNull null
+            if (source.id == MERGED_SOURCE_ID) return@mapNotNull null
+            Triple(manga, chapters, source)
+        }
+        val allIds = resolved.flatMap { (_, chapters, _) -> chapters.map { it.id } }
+        if (resolved.isEmpty() || allIds.distinct().size != allIds.size) {
+            entries.forEach { (manga, chapters) -> queueChapters(manga, chapters, autoStart) }
+            return
+        }
+        val plans = RustCoreBridge.syncPlanEnqueueLibrary(
+            queued = queueState.value.map { download ->
+                RustQueuedEntry(
+                    chapterId = download.chapter.id,
+                    sourceId = download.source.id,
+                    unmetered = download.source is UnmeteredSource,
+                )
+            },
+            warnQueuedThreshold = DOWNLOADS_QUEUED_WARNING_THRESHOLD.toLong(),
+            warnPerSourceThreshold = CHAPTERS_PER_SOURCE_QUEUE_WARNING_THRESHOLD.toLong(),
+            manga = resolved.map { (manga, chapters, source) ->
+                RustLibraryEnqueueManga(
+                    candidates = chapters.map { chapter ->
+                        RustEnqueueCandidate(
+                            chapterId = chapter.id,
+                            sourceOrder = chapter.sourceOrder,
+                            downloaded = provider.findChapterDir(
+                                chapter.name,
+                                chapter.scanlator,
+                                chapter.url,
+                                manga.ogTitle,
+                                source,
+                            ) != null,
+                        )
+                    },
+                    newSourceId = source.id,
+                    newSourceUnmetered = source is UnmeteredSource,
+                )
+            },
+        )
+        if (plans == null) {
+            entries.forEach { (manga, chapters) -> queueChapters(manga, chapters, autoStart) }
+            return
+        }
+        resolved.zip(plans).forEach { (entry, plan) ->
+            val (manga, chapters, source) = entry
+            val wasEmpty = queueState.value.isEmpty()
+            val chapterById = chapters.associateBy { it.id }
+            val chaptersToQueue = plan.ids.mapNotNull { chapterById[it] }
+                .map { Download(source, manga, it) }
+            applyEnqueue(chaptersToQueue, autoStart, wasEmpty, plan.warnQueued || plan.warnPerSource)
+        }
+    }
+
+    private fun applyEnqueue(
+        chaptersToQueue: List<Download>,
+        autoStart: Boolean,
+        wasEmpty: Boolean,
+        warnFromPlan: Boolean?,
+    ) {
+        // KMK <--
         if (chaptersToQueue.isNotEmpty()) {
             addAllToQueue(chaptersToQueue)
 
             // Start downloader if needed
             if (autoStart && wasEmpty) {
-                val queuedDownloads = queueState.value.count { it.source !is UnmeteredSource }
-                val maxDownloadsFromSource = queueState.value
-                    .groupBy { it.source }
-                    .filterKeys { it !is UnmeteredSource }
-                    .maxOfOrNull { it.value.size }
-                    ?: 0
-                if (
+                // KMK -->
+                val warn = warnFromPlan ?: run {
+                    // KMK <--
+                    val queuedDownloads = queueState.value.count { it.source !is UnmeteredSource }
+                    val maxDownloadsFromSource = queueState.value
+                        .groupBy { it.source }
+                        .filterKeys { it !is UnmeteredSource }
+                        .maxOfOrNull { it.value.size }
+                        ?: 0
                     queuedDownloads > DOWNLOADS_QUEUED_WARNING_THRESHOLD ||
-                    maxDownloadsFromSource > CHAPTERS_PER_SOURCE_QUEUE_WARNING_THRESHOLD
-                ) {
+                        maxDownloadsFromSource > CHAPTERS_PER_SOURCE_QUEUE_WARNING_THRESHOLD
+                    // KMK -->
+                }
+                if (warn) {
+                    // KMK <--
                     notifier.onWarning(
                         context.stringResource(
                             MR.strings.download_queue_size_warning,

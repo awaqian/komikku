@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.data.track.anilist
 
 import android.net.Uri
 import androidx.core.net.toUri
+import eu.kanade.tachiyomi.core.rust.RustAnilistUpdate
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALAddMangaResult
 import eu.kanade.tachiyomi.data.track.anilist.dto.ALCurrentUserResult
@@ -22,7 +24,12 @@ import eu.kanade.tachiyomi.util.lang.htmlDecode
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.Call
@@ -149,18 +156,65 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
             |}
             |
             """.trimMargin()
-            val payload = buildJsonObject {
-                put("query", query)
-                putJsonObject("variables") {
-                    put("listId", track.library_id)
-                    put("progress", track.last_chapter_read.toInt())
-                    put("status", track.toApiStatus())
-                    put("score", track.score.toInt())
-                    put("startedAt", createDate(track.started_reading_date))
-                    put("completedAt", createDate(track.finished_reading_date))
-                    put("private", track.private)
+            // KMK -->
+            // Variables JSON from the Rust tracker batch when the track has
+            // no reading dates (the UniFFI record carries none; both dates
+            // are null in its JSON, exactly createDate(0)). The parsed
+            // variables are checked field by field against the Kotlin
+            // payload; any mismatch or native failure keeps Kotlin below.
+            val rustVariables = if (
+                track.library_id != null &&
+                track.started_reading_date == 0L &&
+                track.finished_reading_date == 0L
+            ) {
+                RustCoreBridge.syncAnilistUpdateVarsBatch(
+                    listOf(
+                        RustAnilistUpdate(
+                            listId = track.library_id!!,
+                            progress = track.last_chapter_read.toInt().toLong(),
+                            status = track.toApiStatus(),
+                            score = track.score.toInt().toLong(),
+                            private = track.private,
+                        ),
+                    ),
+                )?.firstOrNull()?.let { varsJson ->
+                    runCatching { Json.parseToJsonElement(varsJson).jsonObject }.getOrNull()
+                        ?.takeIf { vars ->
+                            vars["listId"]?.jsonPrimitive?.longOrNull == track.library_id &&
+                                vars["progress"]?.jsonPrimitive?.longOrNull ==
+                                track.last_chapter_read.toInt().toLong() &&
+                                vars["status"]?.jsonPrimitive?.contentOrNull == track.toApiStatus() &&
+                                vars["score"]?.jsonPrimitive?.longOrNull == track.score.toInt().toLong() &&
+                                vars["private"]?.jsonPrimitive?.booleanOrNull == track.private &&
+                                vars["startedAt"] == createDate(0L) &&
+                                vars["completedAt"] == createDate(0L)
+                        }
                 }
+            } else {
+                null
             }
+            val payload = if (rustVariables != null) {
+                buildJsonObject {
+                    put("query", query)
+                    put("variables", rustVariables)
+                }
+            } else {
+                // KMK <--
+                buildJsonObject {
+                    put("query", query)
+                    putJsonObject("variables") {
+                        put("listId", track.library_id)
+                        put("progress", track.last_chapter_read.toInt())
+                        put("status", track.toApiStatus())
+                        put("score", track.score.toInt())
+                        put("startedAt", createDate(track.started_reading_date))
+                        put("completedAt", createDate(track.finished_reading_date))
+                        put("private", track.private)
+                    }
+                }
+                // KMK -->
+            }
+            // KMK <--
             authClient.newCall(POST(API_URL, body = payload.toString().toRequestBody(jsonMime)))
                 // KMK -->
                 .awaitALSuccess()
