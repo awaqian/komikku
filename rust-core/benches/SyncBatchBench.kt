@@ -7,11 +7,15 @@ import eu.kanade.tachiyomi.core.rust.uniffi.SyncChapterPair
 import eu.kanade.tachiyomi.core.rust.uniffi.SyncEnqueueInput
 import eu.kanade.tachiyomi.core.rust.uniffi.SyncMalUpdate
 import eu.kanade.tachiyomi.core.rust.uniffi.SyncQueueCandidate
+import eu.kanade.tachiyomi.core.rust.uniffi.SyncLibraryEnqueueInput
+import eu.kanade.tachiyomi.core.rust.uniffi.SyncLibraryManga
 import eu.kanade.tachiyomi.core.rust.uniffi.SyncQueuedEntry
 import eu.kanade.tachiyomi.core.rust.uniffi.syncAnilistUpdateVarsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncChapterDiffBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.syncChapterMergeBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncMalUpdateFormBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueLibrary
 import kotlin.system.measureNanoTime
 
 @Volatile
@@ -99,12 +103,25 @@ fun main() {
                 warnPerSourceThreshold = 15L,
             )
         }
+        val libraryInput = SyncLibraryEnqueueInput(
+            queued = queued.map { SyncQueuedEntry(it.id, it.source, it.unmetered) },
+            warnQueuedThreshold = 30L,
+            warnPerSourceThreshold = 15L,
+            manga = kotlinInputs.map { cands ->
+                SyncLibraryManga(
+                    candidates = cands.map { SyncQueueCandidate(it.id, it.order, it.downloaded) },
+                    newSourceId = 7L,
+                    newSourceUnmetered = false,
+                )
+            },
+        )
         val kotlinResult = kotlinInputs.map { kotlinPlan(it, queued, 7L).first }
-        val rustResult = syncPlanEnqueueBatch(rustInputs).map { it.ids }
+        val rustResult = syncPlanEnqueueLibrary(libraryInput).map { it.ids }
+        check(rustResult == syncPlanEnqueueBatch(rustInputs).map { it.ids }) { "library==batch parity" }
         check(kotlinResult == rustResult) { "download plan parity failed at $mangaCount manga" }
         val iters = if (mangaCount >= 100) 20 else 200
         val kotlinNs = measureMedianNs(20, 9, iters) { kotlinInputs.map { kotlinPlan(it, queued, 7L) } }
-        val rustNs = measureMedianNs(20, 9, iters) { syncPlanEnqueueBatch(rustInputs) }
+        val rustNs = measureMedianNs(20, 9, iters) { syncPlanEnqueueLibrary(libraryInput) }
         val perItemNs = measureMedianNs(20, 9, iters) { rustInputs.map { syncPlanEnqueueBatch(listOf(it)) } }
         report(
             "download plan batch (${mangaCount} manga x100)",
@@ -129,6 +146,9 @@ fun main() {
         }
         val kotlinMerged = kotlinPairs.map { (l, r) -> kotlinMerge(l, r).map { it.url to it.version } }
         val rustOutcomes = syncChapterDiffBatch(rustPairs)
+        check(
+            syncChapterMergeBatch(rustPairs) == rustOutcomes.map { it.merged },
+        ) { "merge-only parity failed" }
         val rustMerged = rustOutcomes.map { outcome ->
             outcome.merged.map { ref ->
                 val version = if (ref.localWon) 1L else 2L
@@ -139,10 +159,10 @@ fun main() {
         check(rustOutcomes.all { it.differ && it.updated.size == 10 }) { "diff parity failed" }
         val iters = if (mangaCount >= 100) 20 else 200
         val kotlinNs = measureMedianNs(20, 9, iters) { kotlinPairs.map { (l, r) -> kotlinMerge(l, r) } }
-        val rustNs = measureMedianNs(20, 9, iters) { syncChapterDiffBatch(rustPairs) }
+        val rustNs = measureMedianNs(20, 9, iters) { syncChapterMergeBatch(rustPairs) }
         val perItemNs = measureMedianNs(20, 9, iters) { rustPairs.map { syncChapterDiffBatch(listOf(it)) } }
         report(
-            "chapter diff+merge batch (${mangaCount} manga x100)",
+            "chapter merge batch (${mangaCount} manga x100)",
             kotlinNs,
             rustNs,
             "(per-item UniFFI: $perItemNs ns)",

@@ -25,6 +25,52 @@ pub fn plan_enqueue_batch(inputs: &[EnqueueInput]) -> Vec<EnqueuePlan> {
     inputs.iter().map(plan_enqueue).collect()
 }
 
+/// One manga in a whole-library enqueue where the queue snapshot and the
+/// warning thresholds are shared, so they cross the bridge once instead of
+/// once per manga.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LibraryEnqueueManga {
+    pub candidates: Vec<crate::download_plan::QueueCandidate>,
+    pub new_source_id: i64,
+    pub new_source_unmetered: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LibraryEnqueueInput {
+    pub queued: Vec<crate::download_plan::QueuedEntry>,
+    pub warn_queued_threshold: i64,
+    pub warn_per_source_threshold: i64,
+    pub manga: Vec<LibraryEnqueueManga>,
+}
+
+/// Whole-library download plan with a shared queue snapshot. Equal to
+/// `plan_enqueue_batch` on inputs expanded with the shared fields.
+pub fn plan_enqueue_library(input: &LibraryEnqueueInput) -> Vec<EnqueuePlan> {
+    input
+        .manga
+        .iter()
+        .map(|manga| {
+            plan_enqueue(&EnqueueInput {
+                candidates: manga.candidates.clone(),
+                queued: input.queued.clone(),
+                new_source_id: manga.new_source_id,
+                new_source_unmetered: manga.new_source_unmetered,
+                warn_queued_threshold: input.warn_queued_threshold,
+                warn_per_source_threshold: input.warn_per_source_threshold,
+            })
+        })
+        .collect()
+}
+
+/// Merge-only whole-library batch: skips the diff/patch passes and their
+/// output marshalling when the caller only needs the merged order.
+pub fn chapter_merge_batch(pairs: &[ChapterPair]) -> Vec<Vec<MergedChapterRef>> {
+    pairs
+        .iter()
+        .map(|pair| merge_chapters(&pair.local, &pair.remote))
+        .collect()
+}
+
 /// One manga's local/remote chapter lists for a whole-library sync diff.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChapterPair {
@@ -116,6 +162,36 @@ mod tests {
             let expected: Vec<EnqueuePlan> = inputs.iter().map(plan_enqueue).collect();
             assert_eq!(plan_enqueue_batch(&inputs), expected);
 
+            // Shared-queue library plan equals expanded per-manga inputs.
+            let library = LibraryEnqueueInput {
+                queued: (0..rng.below(12))
+                    .map(|_| QueuedEntry::new(rng.i64_in(0, 16), rng.i64_in(0, 4), rng.bool()))
+                    .collect(),
+                warn_queued_threshold: rng.i64_in(0, 40),
+                warn_per_source_threshold: rng.i64_in(0, 20),
+                manga: inputs
+                    .iter()
+                    .map(|input| LibraryEnqueueManga {
+                        candidates: input.candidates.clone(),
+                        new_source_id: input.new_source_id,
+                        new_source_unmetered: input.new_source_unmetered,
+                    })
+                    .collect(),
+            };
+            let expanded: Vec<EnqueueInput> = library
+                .manga
+                .iter()
+                .map(|manga| EnqueueInput {
+                    candidates: manga.candidates.clone(),
+                    queued: library.queued.clone(),
+                    new_source_id: manga.new_source_id,
+                    new_source_unmetered: manga.new_source_unmetered,
+                    warn_queued_threshold: library.warn_queued_threshold,
+                    warn_per_source_threshold: library.warn_per_source_threshold,
+                })
+                .collect();
+            assert_eq!(plan_enqueue_library(&library), plan_enqueue_batch(&expanded));
+
             // Chapter diff/merge: whole library at once.
             let pairs: Vec<ChapterPair> = (0..rng.below(9))
                 .map(|_| ChapterPair {
@@ -125,6 +201,10 @@ mod tests {
                 .collect();
             let expected: Vec<ChapterDiffOutcome> = pairs.iter().map(chapter_diff_one).collect();
             assert_eq!(chapter_diff_batch(&pairs), expected);
+            assert_eq!(
+                chapter_merge_batch(&pairs),
+                expected.iter().map(|o| o.merged.clone()).collect::<Vec<_>>()
+            );
             for (pair, outcome) in pairs.iter().zip(&expected) {
                 assert_eq!(outcome.differ, chapters_differ(&pair.local, &pair.remote));
                 assert_eq!(outcome.patch, diff_chapters(&pair.local, &pair.remote));

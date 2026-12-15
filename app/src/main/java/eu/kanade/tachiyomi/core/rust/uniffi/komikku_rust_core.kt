@@ -792,9 +792,13 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_sync_chapter_diff_batch(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_sync_chapter_merge_batch(
+    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_sync_mal_update_form_batch(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_sync_plan_enqueue_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_sync_plan_enqueue_library(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_translation_cache_key(
     ): Int
@@ -874,9 +878,13 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_sync_chapter_diff_batch(`pairs`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_sync_chapter_merge_batch(`pairs`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_sync_mal_update_form_batch(`tracks`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_sync_plan_enqueue_batch(`inputs`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_sync_plan_enqueue_library(`input`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_translation_cache_key(`pageHash`: RustBuffer.ByValue,`targetLang`: RustBuffer.ByValue,`modelId`: RustBuffer.ByValue,`promptVersion`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1089,10 +1097,16 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_komikku_rust_core_checksum_func_sync_chapter_diff_batch() and 0xFFFF) != 11945) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_sync_chapter_merge_batch() and 0xFFFF) != 34783) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_komikku_rust_core_checksum_func_sync_mal_update_form_batch() and 0xFFFF) != 57618) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_sync_plan_enqueue_batch() and 0xFFFF) != 49161) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_sync_plan_enqueue_library() and 0xFFFF) != 34912) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_translation_cache_key() and 0xFFFF) != 22178) {
@@ -2297,6 +2311,97 @@ public object FfiConverterTypeSyncFormPair: FfiConverterRustBuffer<SyncFormPair>
 
 
 
+data class SyncLibraryEnqueueInput (
+    var `queued`: List<SyncQueuedEntry>
+    , 
+    var `warnQueuedThreshold`: kotlin.Long
+    , 
+    var `warnPerSourceThreshold`: kotlin.Long
+    , 
+    var `manga`: List<SyncLibraryManga>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSyncLibraryEnqueueInput: FfiConverterRustBuffer<SyncLibraryEnqueueInput> {
+    override fun read(buf: ByteBuffer): SyncLibraryEnqueueInput {
+        return SyncLibraryEnqueueInput(
+            FfiConverterSequenceTypeSyncQueuedEntry.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterSequenceTypeSyncLibraryManga.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SyncLibraryEnqueueInput) = (
+            FfiConverterSequenceTypeSyncQueuedEntry.allocationSize(value.`queued`) +
+            FfiConverterLong.allocationSize(value.`warnQueuedThreshold`) +
+            FfiConverterLong.allocationSize(value.`warnPerSourceThreshold`) +
+            FfiConverterSequenceTypeSyncLibraryManga.allocationSize(value.`manga`)
+    )
+
+    override fun write(value: SyncLibraryEnqueueInput, buf: ByteBuffer) {
+            FfiConverterSequenceTypeSyncQueuedEntry.write(value.`queued`, buf)
+            FfiConverterLong.write(value.`warnQueuedThreshold`, buf)
+            FfiConverterLong.write(value.`warnPerSourceThreshold`, buf)
+            FfiConverterSequenceTypeSyncLibraryManga.write(value.`manga`, buf)
+    }
+}
+
+
+
+data class SyncLibraryManga (
+    var `candidates`: List<SyncQueueCandidate>
+    , 
+    var `newSourceId`: kotlin.Long
+    , 
+    var `newSourceUnmetered`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSyncLibraryManga: FfiConverterRustBuffer<SyncLibraryManga> {
+    override fun read(buf: ByteBuffer): SyncLibraryManga {
+        return SyncLibraryManga(
+            FfiConverterSequenceTypeSyncQueueCandidate.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SyncLibraryManga) = (
+            FfiConverterSequenceTypeSyncQueueCandidate.allocationSize(value.`candidates`) +
+            FfiConverterLong.allocationSize(value.`newSourceId`) +
+            FfiConverterBoolean.allocationSize(value.`newSourceUnmetered`)
+    )
+
+    override fun write(value: SyncLibraryManga, buf: ByteBuffer) {
+            FfiConverterSequenceTypeSyncQueueCandidate.write(value.`candidates`, buf)
+            FfiConverterLong.write(value.`newSourceId`, buf)
+            FfiConverterBoolean.write(value.`newSourceUnmetered`, buf)
+    }
+}
+
+
+
 data class SyncMalUpdate (
     var `status`: kotlin.String
     , 
@@ -3271,6 +3376,34 @@ public object FfiConverterSequenceTypeSyncFormPair: FfiConverterRustBuffer<List<
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeSyncLibraryManga: FfiConverterRustBuffer<List<SyncLibraryManga>> {
+    override fun read(buf: ByteBuffer): List<SyncLibraryManga> {
+        val len = buf.getInt()
+        return List<SyncLibraryManga>(len) {
+            FfiConverterTypeSyncLibraryManga.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SyncLibraryManga>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSyncLibraryManga.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SyncLibraryManga>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSyncLibraryManga.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeSyncMalUpdate: FfiConverterRustBuffer<List<SyncMalUpdate>> {
     override fun read(buf: ByteBuffer): List<SyncMalUpdate> {
         val len = buf.getInt()
@@ -3457,6 +3590,34 @@ public object FfiConverterSequenceSequenceTypeSyncFormPair: FfiConverterRustBuff
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterSequenceTypeSyncFormPair.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuffer<List<List<SyncMergedRef>>> {
+    override fun read(buf: ByteBuffer): List<List<SyncMergedRef>> {
+        val len = buf.getInt()
+        return List<List<SyncMergedRef>>(len) {
+            FfiConverterSequenceTypeSyncMergedRef.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<List<SyncMergedRef>>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterSequenceTypeSyncMergedRef.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<List<SyncMergedRef>>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterSequenceTypeSyncMergedRef.write(it, buf)
         }
     }
 }
@@ -3907,6 +4068,20 @@ public object FfiConverterSequenceSequenceTypeSyncFormPair: FfiConverterRustBuff
     
 
         /**
+         * Merge-only whole-library batch (no diff/patch output).
+         */ fun `syncChapterMergeBatch`(`pairs`: List<SyncChapterPair>): List<List<SyncMergedRef>> {
+            return FfiConverterSequenceSequenceTypeSyncMergedRef.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_sync_chapter_merge_batch(
+    
+        
+        FfiConverterSequenceTypeSyncChapterPair.lower(`pairs`),_status)
+}
+    )
+    }
+    
+
+        /**
          * MyAnimeList form pairs for every track in one crossing.
          */ fun `syncMalUpdateFormBatch`(`tracks`: List<SyncMalUpdate>): List<List<SyncFormPair>> {
             return FfiConverterSequenceSequenceTypeSyncFormPair.lift(
@@ -3929,6 +4104,20 @@ public object FfiConverterSequenceSequenceTypeSyncFormPair: FfiConverterRustBuff
     
         
         FfiConverterSequenceTypeSyncEnqueueInput.lower(`inputs`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Whole-library download plan; the queue snapshot crosses the bridge once.
+         */ fun `syncPlanEnqueueLibrary`(`input`: SyncLibraryEnqueueInput): List<SyncEnqueuePlan> {
+            return FfiConverterSequenceTypeSyncEnqueuePlan.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_sync_plan_enqueue_library(
+    
+        
+        FfiConverterTypeSyncLibraryEnqueueInput.lower(`input`),_status)
 }
     )
     }

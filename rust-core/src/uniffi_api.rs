@@ -722,8 +722,9 @@ pub fn ffi_duplicate_groups(hashes: Vec<u64>, max_distance: u32) -> Vec<Vec<u32>
 // KMK --> sync sector batch exports
 use crate::download_plan::{EnqueueInput, QueueCandidate, QueuedEntry};
 use crate::sync_batch::{
-    anilist_update_vars_batch, chapter_diff_batch, mal_update_form_batch, plan_enqueue_batch,
-    ChapterPair,
+    anilist_update_vars_batch, chapter_diff_batch, chapter_merge_batch, mal_update_form_batch,
+    plan_enqueue_batch, plan_enqueue_library, ChapterPair, LibraryEnqueueInput,
+    LibraryEnqueueManga,
 };
 use crate::sync_diff::{ChapterKey, MergeSide};
 use crate::tracker_payload::{AnilistUpdateVars, FuzzyDate, MalUpdateFields};
@@ -938,6 +939,90 @@ pub fn sync_mal_update_form_batch(tracks: Vec<SyncMalUpdate>) -> Vec<Vec<SyncFor
             pairs
                 .into_iter()
                 .map(|(name, value)| SyncFormPair { name, value })
+                .collect()
+        })
+        .collect()
+}
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncLibraryManga {
+    pub candidates: Vec<SyncQueueCandidate>,
+    pub new_source_id: i64,
+    pub new_source_unmetered: bool,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncLibraryEnqueueInput {
+    pub queued: Vec<SyncQueuedEntry>,
+    pub warn_queued_threshold: i64,
+    pub warn_per_source_threshold: i64,
+    pub manga: Vec<SyncLibraryManga>,
+}
+
+/// Whole-library download plan; the queue snapshot crosses the bridge once.
+#[uniffi::export]
+pub fn sync_plan_enqueue_library(input: SyncLibraryEnqueueInput) -> Vec<SyncEnqueuePlan> {
+    let input = LibraryEnqueueInput {
+        queued: input
+            .queued
+            .into_iter()
+            .map(|e| QueuedEntry::new(e.chapter_id, e.source_id, e.unmetered))
+            .collect(),
+        warn_queued_threshold: input.warn_queued_threshold,
+        warn_per_source_threshold: input.warn_per_source_threshold,
+        manga: input
+            .manga
+            .into_iter()
+            .map(|manga| LibraryEnqueueManga {
+                candidates: manga
+                    .candidates
+                    .into_iter()
+                    .map(|c| QueueCandidate::new(c.chapter_id, c.source_order, c.downloaded))
+                    .collect(),
+                new_source_id: manga.new_source_id,
+                new_source_unmetered: manga.new_source_unmetered,
+            })
+            .collect(),
+    };
+    plan_enqueue_library(&input)
+        .into_iter()
+        .map(|plan| SyncEnqueuePlan {
+            ids: plan.ids,
+            queued_non_unmetered: plan.queued_non_unmetered,
+            max_per_source: plan.max_per_source,
+            warn_queued: plan.warn_queued,
+            warn_per_source: plan.warn_per_source,
+        })
+        .collect()
+}
+
+/// Merge-only whole-library batch (no diff/patch output).
+#[uniffi::export]
+pub fn sync_chapter_merge_batch(pairs: Vec<SyncChapterPair>) -> Vec<Vec<SyncMergedRef>> {
+    let pairs: Vec<ChapterPair> = pairs
+        .into_iter()
+        .map(|pair| ChapterPair {
+            local: pair
+                .local
+                .into_iter()
+                .map(|k| ChapterKey::new(k.url, k.version, k.source_order))
+                .collect(),
+            remote: pair
+                .remote
+                .into_iter()
+                .map(|k| ChapterKey::new(k.url, k.version, k.source_order))
+                .collect(),
+        })
+        .collect();
+    chapter_merge_batch(&pairs)
+        .into_iter()
+        .map(|merged| {
+            merged
+                .into_iter()
+                .map(|merged| SyncMergedRef {
+                    url: merged.url,
+                    local_won: merged.side == MergeSide::Local,
+                    source_order: merged.source_order,
+                })
                 .collect()
         })
         .collect()
