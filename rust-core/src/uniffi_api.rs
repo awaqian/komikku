@@ -2852,3 +2852,45 @@ mod archive_batch_tests {
     }
 }
 // KMK <--
+
+// KMK --> filter sector batch exports
+/// Whole-library filter in one crossing; ids kept, order preserved.
+#[uniffi::export]
+pub fn library_filter_batch(
+    items: Vec<crate::library_filter::LibraryFilterItem>,
+    config: crate::library_filter::LibraryFilterConfig,
+) -> Vec<i64> {
+    crate::library_filter::library_filter_batch(items, config)
+}
+
+/// Whole-library text/namespace search in one crossing.
+#[uniffi::export]
+pub fn library_search_batch(
+    items: Vec<crate::library_filter::LibraryFilterItem>,
+    components: Vec<crate::library_filter::LibraryQueryComponent>,
+    check_genre: bool,
+    has_track_services: bool,
+) -> Vec<i64> {
+    crate::library_filter::library_search_batch(items, components, check_genre, has_track_services)
+}
+
+/// Whole-library sort in one crossing; ids in display order.
+#[uniffi::export]
+pub fn library_sort_batch(
+    items: Vec<crate::library_filter::LibraryFilterItem>,
+    sort_type: i64,
+    ascending: bool,
+    tag_list: Vec<String>,
+) -> Vec<i64> {
+    crate::library_filter::library_sort_batch(items, sort_type, ascending, tag_list)
+}
+
+/// Whole-library grouping in one crossing.
+#[uniffi::export]
+pub fn library_group_batch(
+    items: Vec<crate::library_filter::LibraryFilterItem>,
+    group_type: i32,
+) -> Vec<crate::library_filter::LibraryGroupBucket> {
+    crate::library_filter::library_group_batch(items, group_type)
+}
+// KMK <--
