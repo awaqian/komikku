@@ -1650,6 +1650,120 @@ pub fn ffi_duplicate_groups(hashes: Vec<u64>, max_distance: u32) -> Vec<Vec<u32>
         .collect()
 }
 
+// KMK -->
+/// One packed backup from the batch codec: gzip bytes plus payload digest.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct BackupPackResult {
+    pub ok: bool,
+    pub code: i32,
+    pub gzip: Vec<u8>,
+    pub digest_hex: String,
+}
+
+/// One unpacked backup from the batch codec: raw payload plus its digest.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct BackupUnpackResult {
+    pub ok: bool,
+    pub code: i32,
+    pub raw: Vec<u8>,
+    pub digest_hex: String,
+}
+
+/// Packs every payload (gzip + BLAKE3 digest) in a single bridge crossing.
+#[uniffi::export]
+pub fn ffi_backup_pack_batch(payloads: Vec<Vec<u8>>) -> Vec<BackupPackResult> {
+    crate::backup::backup_pack_batch(&payloads)
+        .into_iter()
+        .map(|result| match result {
+            Ok(pack) => BackupPackResult {
+                ok: true,
+                code: 0,
+                gzip: pack.gzip,
+                digest_hex: pack.digest_hex,
+            },
+            Err(e) => BackupPackResult {
+                ok: false,
+                code: e.code(),
+                gzip: Vec::new(),
+                digest_hex: String::new(),
+            },
+        })
+        .collect()
+}
+
+/// Unpacks every blob (gzip or raw protobuf) in a single bridge crossing,
+/// returning each payload with its digest for integrity verification.
+#[uniffi::export]
+pub fn ffi_backup_unpack_batch(blobs: Vec<Vec<u8>>) -> Vec<BackupUnpackResult> {
+    crate::backup::backup_unpack_batch(&blobs)
+        .into_iter()
+        .map(|result| match result {
+            Ok(unpack) => BackupUnpackResult {
+                ok: true,
+                code: 0,
+                raw: unpack.raw,
+                digest_hex: unpack.digest_hex,
+            },
+            Err(e) => BackupUnpackResult {
+                ok: false,
+                code: e.code(),
+                raw: Vec::new(),
+                digest_hex: String::new(),
+            },
+        })
+        .collect()
+}
+
+/// BLAKE3 digest of every payload in a single bridge crossing.
+#[uniffi::export]
+pub fn ffi_backup_digest_batch(payloads: Vec<Vec<u8>>) -> Vec<String> {
+    crate::backup::backup_digest_batch(&payloads)
+}
+
+/// One luma image for the batch perceptual hash.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct LumaImageInput {
+    pub luma: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// dHash of every image in a single bridge crossing; null per bad image.
+#[uniffi::export]
+pub fn ffi_dhash_luma_batch(images: Vec<LumaImageInput>) -> Vec<Option<u64>> {
+    let images: Vec<crate::phash::LumaImage> = images
+        .into_iter()
+        .map(|image| crate::phash::LumaImage {
+            luma: image.luma,
+            width: image.width,
+            height: image.height,
+        })
+        .collect();
+    crate::phash::dhash_luma_batch(&images)
+}
+
+/// Hash-then-group duplicate scan over a whole cover list in one crossing.
+/// Group indices refer to positions in `images`.
+#[uniffi::export]
+pub fn ffi_duplicate_groups_from_luma_batch(
+    images: Vec<LumaImageInput>,
+    max_distance: u32,
+) -> Vec<Vec<u32>> {
+    let images: Vec<crate::phash::LumaImage> = images
+        .into_iter()
+        .map(|image| crate::phash::LumaImage {
+            luma: image.luma,
+            width: image.width,
+            height: image.height,
+        })
+        .collect();
+    crate::phash::duplicate_groups_from_luma_batch(&images, max_distance)
+        .into_iter()
+        .map(|group| group.into_iter().map(|i| i as u32).collect())
+        .collect()
+}
+// KMK <--
+
 #[cfg(test)]
 mod backup_tests {
     use super::*;

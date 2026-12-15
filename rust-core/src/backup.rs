@@ -465,6 +465,57 @@ pub fn sealed_params(blob: &[u8]) -> Option<SealParams> {
     })
 }
 
+// KMK -->
+/// One packed backup: deterministic gzip plus the BLAKE3 digest of the raw
+/// payload, computed in the same pass over the caller's list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackupPack {
+    pub gzip: Vec<u8>,
+    pub digest_hex: String,
+}
+
+/// Packs every payload in one call: gzip + digest per item, order preserved.
+/// A failing item yields its own `Err` and never aborts the rest of the list,
+/// so one corrupt entry cannot lose a whole auto-backup sweep.
+pub fn backup_pack_batch(payloads: &[Vec<u8>]) -> Vec<Result<BackupPack, BackupError>> {
+    payloads
+        .iter()
+        .map(|raw| {
+            Ok(BackupPack {
+                gzip: compress_backup(raw)?,
+                digest_hex: backup_digest_hex(raw),
+            })
+        })
+        .collect()
+}
+
+/// BLAKE3 digest of every payload in one call, order preserved.
+pub fn backup_digest_batch(payloads: &[Vec<u8>]) -> Vec<String> {
+    payloads.iter().map(|raw| backup_digest_hex(raw)).collect()
+}
+
+/// One unpacked backup: the raw payload plus its BLAKE3 digest, so the caller
+/// can verify integrity against a recorded digest without a second call.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackupUnpack {
+    pub raw: Vec<u8>,
+    pub digest_hex: String,
+}
+
+/// Unpacks every blob in one call (gzip or raw protobuf, same rules as
+/// [`decompress_backup`]), order preserved, per-item errors isolated.
+pub fn backup_unpack_batch(blobs: &[Vec<u8>]) -> Vec<Result<BackupUnpack, BackupError>> {
+    blobs
+        .iter()
+        .map(|blob| {
+            let raw = decompress_backup(blob)?;
+            let digest_hex = backup_digest_hex(&raw);
+            Ok(BackupUnpack { raw, digest_hex })
+        })
+        .collect()
+}
+// KMK <--
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -691,3 +742,62 @@ mod tests {
         assert_eq!(decompress_backup(&blob).unwrap(), raw);
     }
 }
+
+// KMK -->
+#[cfg(test)]
+mod batch_tests {
+    use super::*;
+    use proptest::collection::vec;
+    use proptest::prelude::*;
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(128))]
+        #[test]
+        fn pack_batch_equals_per_item(payloads in vec(vec(any::<u8>(), 0..600), 0..12)) {
+            prop_assert_eq!(
+                backup_digest_batch(&payloads),
+                payloads.iter().map(|raw| backup_digest_hex(raw)).collect::<Vec<_>>(),
+            );
+            let batch = backup_pack_batch(&payloads);
+            prop_assert_eq!(batch.len(), payloads.len());
+            for (raw, packed) in payloads.iter().zip(&batch) {
+                let packed = packed.as_ref().unwrap();
+                prop_assert_eq!(&packed.gzip, &compress_backup(raw).unwrap());
+                prop_assert_eq!(&packed.digest_hex, &backup_digest_hex(raw));
+            }
+            // Round-trip through the batch unpacker restores every payload.
+            let blobs: Vec<Vec<u8>> = batch.iter().map(|p| p.as_ref().unwrap().gzip.clone()).collect();
+            for (raw, unpacked) in payloads.iter().zip(backup_unpack_batch(&blobs)) {
+                let unpacked = unpacked.unwrap();
+                prop_assert_eq!(&unpacked.raw, raw);
+                prop_assert!(verify_backup_digest(&unpacked.raw, &unpacked.digest_hex));
+            }
+        }
+
+        #[test]
+        fn unpack_batch_equals_per_item(blobs in vec(vec(any::<u8>(), 0..300), 0..12)) {
+            for (blob, unpacked) in blobs.iter().zip(backup_unpack_batch(&blobs)) {
+                match (decompress_backup(blob), unpacked) {
+                    (Ok(raw), Ok(unpacked)) => {
+                        prop_assert_eq!(&unpacked.raw, &raw);
+                        prop_assert_eq!(unpacked.digest_hex, backup_digest_hex(&raw));
+                    }
+                    (Err(a), Err(b)) => prop_assert_eq!(a, b),
+                    _ => prop_assert!(false, "batch/per-item mismatch"),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn batch_isolates_bad_items() {
+        let good = compress_backup(b"payload").unwrap();
+        let out = backup_unpack_batch(&[good, Vec::new(), b"{}".to_vec()]);
+        assert!(out[0].is_ok());
+        assert_eq!(out[1], Err(BackupError::Empty));
+        assert_eq!(out[2], Err(BackupError::JsonFormat));
+        assert!(backup_pack_batch(&[]).is_empty());
+        assert!(backup_unpack_batch(&[]).is_empty());
+    }
+}
+// KMK <--

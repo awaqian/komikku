@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.BuildConfig
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.data.backup.BackupFileValidator
 import eu.kanade.tachiyomi.data.backup.create.creators.CategoriesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.ExtensionStoresBackupCreator
@@ -118,6 +119,12 @@ class BackupCreator(
                 throw IllegalStateException(context.stringResource(MR.strings.empty_backup_error))
             }
 
+            // KMK -->
+            // BLAKE3 digest via one native batch call, recorded for the
+            // validator's integrity gate. Gzip stays on Okio: bench showed
+            // the Rust pack slower than the JVM deflater on large payloads.
+            val digestHex = RustCoreBridge.backupDigestBatch(listOf(byteArray))?.firstOrNull()
+            // KMK <--
             file.openOutputStream()
                 .also {
                     // Force overwrite old file
@@ -129,7 +136,9 @@ class BackupCreator(
             val fileUri = file.uri
 
             // Make sure it's a valid backup file
-            BackupFileValidator(context).validate(fileUri)
+            // KMK -->
+            BackupFileValidator(context).validate(fileUri, digestHex)
+            // KMK <--
 
             if (isAutoBackup) {
                 backupPreferences.lastAutoBackupTimestamp.set(Instant.now().toEpochMilli())

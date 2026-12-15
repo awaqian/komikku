@@ -16,6 +16,7 @@ import kotlin.math.roundToInt
 import eu.kanade.tachiyomi.core.rust.uniffi.BubbleInput as UniFfiBubbleInput
 import eu.kanade.tachiyomi.core.rust.uniffi.JobOutcome as UniFfiJobOutcome
 import eu.kanade.tachiyomi.core.rust.uniffi.PageKeyRequest as UniFfiPageKeyRequest
+import eu.kanade.tachiyomi.core.rust.uniffi.LumaImageInput as UniFfiLumaImageInput
 import eu.kanade.tachiyomi.core.rust.uniffi.RectF as UniFfiRectF
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationJobSpec as UniFfiTranslationJobSpec
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationProgress as UniFfiTranslationProgress
@@ -23,6 +24,10 @@ import eu.kanade.tachiyomi.core.rust.uniffi.cbzExtractMappedToFiles as rustCbzEx
 import eu.kanade.tachiyomi.core.rust.uniffi.coreVersion as rustCoreVersion
 import eu.kanade.tachiyomi.core.rust.uniffi.decodeAndResize as rustDecodeAndResize
 import eu.kanade.tachiyomi.core.rust.uniffi.detectBubbleCandidates as rustDetectBubbleCandidates
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupDigestBatch as rustBackupDigestBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupPackBatch as rustBackupPackBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupUnpackBatch as rustBackupUnpackBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiDhashLumaBatch as rustDhashLumaBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubbles as rustLayoutBubbles
 import eu.kanade.tachiyomi.core.rust.uniffi.pageBytesHash as rustPageBytesHash
 import eu.kanade.tachiyomi.core.rust.uniffi.preparePageKeysBatch as rustPreparePageKeysBatch
@@ -450,6 +455,65 @@ object RustCoreBridge {
         return runCatching {
             rustCbzExtractMappedToFiles(address.toULong(), size.toULong(), names, destinations).toInt()
         }.getOrDefault(0).coerceIn(0, names.size)
+    }
+
+    /** Packed backup: deterministic gzip bytes plus BLAKE3 digest of the raw payload. */
+    data class BackupPack(val gzip: ByteArray, val digestHex: String)
+
+    /**
+     * Packs every payload (gzip + digest) in one native call. Returns null when
+     * the native library is absent or any item fails, so callers fall back to
+     * the Kotlin/Okio path unchanged.
+     */
+    fun backupPackBatch(payloads: List<ByteArray>): List<BackupPack>? {
+        if (!isNativeLoaded || payloads.isEmpty()) return null
+        val result = runCatching { rustBackupPackBatch(payloads) }.getOrNull() ?: return null
+        if (result.size != payloads.size || result.any { !it.ok }) return null
+        return result.map { BackupPack(it.gzip, it.digestHex) }
+    }
+
+    /**
+     * BLAKE3 digest of every payload in one native call; null when native
+     * is unavailable. The backup creator keeps the faster Okio gzip and
+     * records this digest for the validator's integrity gate.
+     */
+    fun backupDigestBatch(payloads: List<ByteArray>): List<String>? {
+        if (!isNativeLoaded || payloads.isEmpty()) return null
+        val result = runCatching { rustBackupDigestBatch(payloads) }.getOrNull() ?: return null
+        return result.takeIf { it.size == payloads.size }
+    }
+
+    /** Unpacked backup: raw payload plus its BLAKE3 digest. */
+    data class BackupUnpack(val raw: ByteArray, val digestHex: String)
+
+    /**
+     * Unpacks every blob (gzip or raw protobuf) in one native call. Returns
+     * null on native absence or any per-item failure; the caller then uses
+     * the legacy Okio decoder, which also owns the JSON-signature errors.
+     */
+    fun backupUnpackBatch(blobs: List<ByteArray>): List<BackupUnpack>? {
+        if (!isNativeLoaded || blobs.isEmpty()) return null
+        val result = runCatching { rustBackupUnpackBatch(blobs) }.getOrNull() ?: return null
+        if (result.size != blobs.size || result.any { !it.ok }) return null
+        return result.map { BackupUnpack(it.raw, it.digestHex) }
+    }
+
+    /** One luma plane for the batch perceptual hash. */
+    data class LumaImage(val luma: ByteArray, val width: Int, val height: Int)
+
+    /**
+     * dHash of every cover in one native call; null entries mark malformed
+     * images, a null list means native is unavailable.
+     */
+    fun dhashLumaBatch(images: List<LumaImage>): List<ULong?>? {
+        if (!isNativeLoaded || images.isEmpty()) return null
+        return runCatching {
+            rustDhashLumaBatch(
+                images.map {
+                    UniFfiLumaImageInput(it.luma, it.width.toUInt(), it.height.toUInt())
+                },
+            )
+        }.getOrNull()
     }
     // KMK <--
 

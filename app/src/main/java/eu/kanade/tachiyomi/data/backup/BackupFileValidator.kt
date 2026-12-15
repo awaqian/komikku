@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.backup
 
 import android.content.Context
 import android.net.Uri
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import tachiyomi.domain.source.service.SourceManager
 import uy.kohesive.injekt.Injekt
@@ -19,7 +20,21 @@ class BackupFileValidator(
      *
      * @return List of missing sources or missing trackers.
      */
-    fun validate(uri: Uri): Results {
+    // KMK -->
+    fun validate(uri: Uri, expectedDigestHex: String? = null): Results {
+        // Integrity gate: when the creator recorded a BLAKE3 digest, re-read
+        // the written file and verify it through the native batch unpacker.
+        // Skipped silently when native is unavailable (digest is null then).
+        if (expectedDigestHex != null) {
+            val fileBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            val unpacked = fileBytes?.let {
+                RustCoreBridge.backupUnpackBatch(listOf(it))?.firstOrNull()
+            }
+            if (unpacked == null || unpacked.digestHex != expectedDigestHex) {
+                throw IllegalStateException("Backup digest mismatch after write")
+            }
+        }
+        // KMK <--
         val backup = try {
             BackupDecoder(context).decode(uri)
         } catch (e: Exception) {
