@@ -4,21 +4,21 @@
 pub mod backup;
 pub mod hash;
 pub mod image_ops;
-pub mod layout;
-pub mod phash;
-pub mod queue;
 #[cfg(test)]
 mod invariants;
+pub mod layout;
+pub mod phash;
 #[cfg(test)]
 mod prop;
+pub mod queue;
 pub mod resample;
 pub mod search;
 pub mod uniffi_api;
 // KMK -->
-pub mod prefetch;
+pub mod ocr_post;
 pub mod overlay;
 pub mod palette;
-pub mod ocr_post;
+pub mod prefetch;
 #[cfg(test)]
 mod reader_checks;
 // KMK <--
@@ -44,6 +44,7 @@ pub mod cbz;
 pub mod image_cache;
 // KMK -->
 pub mod download_plan;
+pub mod sync_batch;
 pub mod sync_diff;
 pub mod tracker_payload;
 // KMK <--

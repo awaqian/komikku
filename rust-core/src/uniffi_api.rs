@@ -364,7 +364,10 @@ mod tests {
     fn version_and_hash_match_core() {
         assert_eq!(core_version(), CORE_VERSION.to_string());
         let payload = b"page-bytes".to_vec();
-        assert_eq!(page_bytes_hash(payload.clone()), crate::hash::hash_page_bytes(&payload));
+        assert_eq!(
+            page_bytes_hash(payload.clone()),
+            crate::hash::hash_page_bytes(&payload)
+        );
         assert_eq!(
             page_bytes_hash(Vec::new()),
             crate::hash::hash_page_bytes(&[]),
@@ -375,7 +378,10 @@ mod tests {
     #[test]
     fn negative_prompt_version_is_clamped_like_jni() {
         let expected = crate::hash::translation_cache_key("h", "id", "m", 0);
-        assert_eq!(translation_cache_key("h".into(), "id".into(), "m".into(), -7), expected);
+        assert_eq!(
+            translation_cache_key("h".into(), "id".into(), "m".into(), -7),
+            expected
+        );
     }
 
     #[test]
@@ -430,7 +436,13 @@ mod tests {
         let dto = TranslationProgress::from(progress);
         assert_eq!(dto.chapter_id, 42);
         assert_eq!(
-            (dto.total, dto.completed, dto.failed, dto.pending, dto.in_flight),
+            (
+                dto.total,
+                dto.completed,
+                dto.failed,
+                dto.pending,
+                dto.in_flight
+            ),
             (7, 3, 1, 3, 1)
         );
         assert_eq!(saturating_i32(usize::MAX), i32::MAX);
@@ -448,10 +460,14 @@ mod tests {
 
         // Legacy path: JSON string -> serde -> core.
         let parsed: Vec<LayoutInputBubble> = serde_json::from_str(payload).expect("parse bubbles");
-        let legacy: Vec<LaidOutBubble> = crate::layout::compute_bubble_layouts(&parsed, 360.0, 640.0);
+        let legacy: Vec<LaidOutBubble> =
+            crate::layout::compute_bubble_layouts(&parsed, 360.0, 640.0);
 
         // UniFFI path: records -> core (same clamps applied to the viewport).
-        let typed: Vec<BubbleInput> = parsed.iter().map(|b| BubbleInput::from(b.clone())).collect();
+        let typed: Vec<BubbleInput> = parsed
+            .iter()
+            .map(|b| BubbleInput::from(b.clone()))
+            .collect();
         let migrated: Vec<BubbleLayout> = layout_bubbles(typed, 360, 640);
 
         assert_eq!(legacy.len(), migrated.len());
@@ -561,11 +577,18 @@ mod tests {
         let legacy_added = legacy_queue.enqueue_chapter(9001, parsed.clone());
 
         let typed_queue = TranslationQueue::new();
-        let typed: Vec<TranslationJobSpec> = parsed.iter().map(|j| TranslationJobSpec::from(j.clone())).collect();
-        let migrated_added = typed_queue.enqueue_chapter(9001, typed.into_iter().map(TranslationJob::from).collect());
+        let typed: Vec<TranslationJobSpec> = parsed
+            .iter()
+            .map(|j| TranslationJobSpec::from(j.clone()))
+            .collect();
+        let migrated_added = typed_queue
+            .enqueue_chapter(9001, typed.into_iter().map(TranslationJob::from).collect());
 
         assert_eq!(legacy_added, migrated_added);
-        assert_eq!(legacy_queue.next_job().map(TranslationJobSpec::from), typed_queue.next_job().map(TranslationJobSpec::from));
+        assert_eq!(
+            legacy_queue.next_job().map(TranslationJobSpec::from),
+            typed_queue.next_job().map(TranslationJobSpec::from)
+        );
 
         legacy_queue.mark_done(9001, "j1", true);
         typed_queue.mark_done(9001, "j1", true);
@@ -582,7 +605,6 @@ use crate::backup::{
     BackupError, SealParams,
 };
 use crate::phash::{dhash_luma, dhash_rgb, duplicate_groups, hamming, luma_from_rgb};
-
 
 /// Outcome of a fallible codec call.
 #[derive(Debug, Clone, uniffi::Record)]
@@ -696,6 +718,231 @@ pub fn ffi_duplicate_groups(hashes: Vec<u64>, max_distance: u32) -> Vec<Vec<u32>
         .map(|group| group.into_iter().map(|i| i as u32).collect())
         .collect()
 }
+
+// KMK --> sync sector batch exports
+use crate::download_plan::{EnqueueInput, QueueCandidate, QueuedEntry};
+use crate::sync_batch::{
+    anilist_update_vars_batch, chapter_diff_batch, mal_update_form_batch, plan_enqueue_batch,
+    ChapterPair,
+};
+use crate::sync_diff::{ChapterKey, MergeSide};
+use crate::tracker_payload::{AnilistUpdateVars, FuzzyDate, MalUpdateFields};
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncQueueCandidate {
+    pub chapter_id: i64,
+    pub source_order: i64,
+    pub downloaded: bool,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncQueuedEntry {
+    pub chapter_id: i64,
+    pub source_id: i64,
+    pub unmetered: bool,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncEnqueueInput {
+    pub candidates: Vec<SyncQueueCandidate>,
+    pub queued: Vec<SyncQueuedEntry>,
+    pub new_source_id: i64,
+    pub new_source_unmetered: bool,
+    pub warn_queued_threshold: i64,
+    pub warn_per_source_threshold: i64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncEnqueuePlan {
+    pub ids: Vec<i64>,
+    pub queued_non_unmetered: i64,
+    pub max_per_source: i64,
+    pub warn_queued: bool,
+    pub warn_per_source: bool,
+}
+
+/// Download plan for the whole library in one crossing: one input per manga.
+#[uniffi::export]
+pub fn sync_plan_enqueue_batch(inputs: Vec<SyncEnqueueInput>) -> Vec<SyncEnqueuePlan> {
+    let inputs: Vec<EnqueueInput> = inputs
+        .into_iter()
+        .map(|input| EnqueueInput {
+            candidates: input
+                .candidates
+                .into_iter()
+                .map(|c| QueueCandidate::new(c.chapter_id, c.source_order, c.downloaded))
+                .collect(),
+            queued: input
+                .queued
+                .into_iter()
+                .map(|e| QueuedEntry::new(e.chapter_id, e.source_id, e.unmetered))
+                .collect(),
+            new_source_id: input.new_source_id,
+            new_source_unmetered: input.new_source_unmetered,
+            warn_queued_threshold: input.warn_queued_threshold,
+            warn_per_source_threshold: input.warn_per_source_threshold,
+        })
+        .collect();
+    plan_enqueue_batch(&inputs)
+        .into_iter()
+        .map(|plan| SyncEnqueuePlan {
+            ids: plan.ids,
+            queued_non_unmetered: plan.queued_non_unmetered,
+            max_per_source: plan.max_per_source,
+            warn_queued: plan.warn_queued,
+            warn_per_source: plan.warn_per_source,
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncChapterKey {
+    pub url: String,
+    pub version: i64,
+    pub source_order: i64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncChapterPair {
+    pub local: Vec<SyncChapterKey>,
+    pub remote: Vec<SyncChapterKey>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncMergedRef {
+    pub url: String,
+    /// True when the local entry won, false for remote.
+    pub local_won: bool,
+    pub source_order: Option<i64>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncChapterOutcome {
+    pub differ: bool,
+    pub added: Vec<SyncChapterKey>,
+    pub removed: Vec<String>,
+    pub updated: Vec<SyncChapterKey>,
+    pub merged: Vec<SyncMergedRef>,
+}
+
+fn sync_key(key: ChapterKey) -> SyncChapterKey {
+    SyncChapterKey {
+        url: key.url,
+        version: key.version,
+        source_order: key.source_order,
+    }
+}
+
+/// Chapter diff/merge for the whole library in one crossing: one pair per manga.
+#[uniffi::export]
+pub fn sync_chapter_diff_batch(pairs: Vec<SyncChapterPair>) -> Vec<SyncChapterOutcome> {
+    let pairs: Vec<ChapterPair> = pairs
+        .into_iter()
+        .map(|pair| ChapterPair {
+            local: pair
+                .local
+                .into_iter()
+                .map(|k| ChapterKey::new(k.url, k.version, k.source_order))
+                .collect(),
+            remote: pair
+                .remote
+                .into_iter()
+                .map(|k| ChapterKey::new(k.url, k.version, k.source_order))
+                .collect(),
+        })
+        .collect();
+    chapter_diff_batch(&pairs)
+        .into_iter()
+        .map(|outcome| SyncChapterOutcome {
+            differ: outcome.differ,
+            added: outcome.patch.added.into_iter().map(sync_key).collect(),
+            removed: outcome.patch.removed,
+            updated: outcome.patch.updated.into_iter().map(sync_key).collect(),
+            merged: outcome
+                .merged
+                .into_iter()
+                .map(|merged| SyncMergedRef {
+                    url: merged.url,
+                    local_won: merged.side == MergeSide::Local,
+                    source_order: merged.source_order,
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncAnilistUpdate {
+    pub list_id: i64,
+    pub progress: i64,
+    pub status: String,
+    pub score: i64,
+    pub private: bool,
+}
+
+/// AniList update variables JSON for every track in one crossing.
+/// Empty string marks a per-track failure (caller falls back to Kotlin).
+#[uniffi::export]
+pub fn sync_anilist_update_vars_batch(tracks: Vec<SyncAnilistUpdate>) -> Vec<String> {
+    let tracks: Vec<AnilistUpdateVars> = tracks
+        .into_iter()
+        .map(|track| AnilistUpdateVars {
+            list_id: track.list_id,
+            progress: track.progress,
+            status: track.status,
+            score: track.score,
+            private: track.private,
+            started_at: FuzzyDate::default(),
+            completed_at: FuzzyDate::default(),
+        })
+        .collect();
+    anilist_update_vars_batch(&tracks)
+        .into_iter()
+        .map(|vars| vars.unwrap_or_default())
+        .collect()
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncMalUpdate {
+    pub status: String,
+    pub is_rereading: bool,
+    pub score: f64,
+    pub last_chapter_read: f64,
+    pub start_date: Option<String>,
+    pub finish_date: Option<String>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct SyncFormPair {
+    pub name: String,
+    pub value: String,
+}
+
+/// MyAnimeList form pairs for every track in one crossing.
+#[uniffi::export]
+pub fn sync_mal_update_form_batch(tracks: Vec<SyncMalUpdate>) -> Vec<Vec<SyncFormPair>> {
+    let tracks: Vec<MalUpdateFields> = tracks
+        .into_iter()
+        .map(|track| MalUpdateFields {
+            status: track.status,
+            is_rereading: track.is_rereading,
+            score: track.score,
+            last_chapter_read: track.last_chapter_read,
+            start_date: track.start_date,
+            finish_date: track.finish_date,
+        })
+        .collect();
+    mal_update_form_batch(&tracks)
+        .into_iter()
+        .map(|pairs| {
+            pairs
+                .into_iter()
+                .map(|(name, value)| SyncFormPair { name, value })
+                .collect()
+        })
+        .collect()
+}
+// KMK <--
 
 #[cfg(test)]
 mod backup_tests {
