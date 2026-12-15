@@ -158,17 +158,17 @@ class RecommendationSearchHelper(val context: Context) {
             // KMK -->
             // Batch rank all sources at once: one bridge crossing for every source's URL list,
             // amortising UniFFI overhead over all URLs. Falls back to Kotlin on load failure.
-            val rankedMap = if (RustCoreBridge.isNativeLoaded) {
+            val batchRankedMap = if (RustCoreBridge.isNativeLoaded) {
                 try {
-                    val urlLists = resultsMap.map { it.value.results.map { manga -> manga.url } }
+                    val sources = resultsMap.entries.toList()
+                    val urlLists = sources.map { entry -> entry.value.results.map { manga -> manga.url } }
                     val rankedLists = rankRecommendationUrlsMulti(urlLists)
-                    resultsMap.keys.zip(rankedLists).map { (key, ranked) ->
-                        val result = resultsMap.getValue(key)
-                        // Reorder the existing SManga list by the Rust-ranked URL order, keeping
-                        // the first-seen manga for each URL (stable first-index tie-break in Rust)
+                    sources.zip(rankedLists).map { (source, ranked) ->
+                        val result = source.value
+                        // `firstIndex` is the first occurrence in the input URL list, so the
+                        // SManga instance is a direct index instead of a rescan.
                         val rankedByUrl = ranked.associate { rc ->
-                            val manga = result.results.first { it.url == rc.url }
-                            manga to rc.count.toInt()
+                            result.results[rc.firstIndex.toInt()] to rc.count.toInt()
                         }
                         RankedSearchResults(
                             recSourceName = result.recSourceName,
@@ -184,7 +184,7 @@ class RecommendationSearchHelper(val context: Context) {
             } else {
                 null
             }
-            val rankedMap = rankedMap ?: resultsMap.map {
+            val rankedMap = batchRankedMap ?: resultsMap.map {
                 // KMK <--
                 RankedSearchResults(
                     recSourceName = it.value.recSourceName,
