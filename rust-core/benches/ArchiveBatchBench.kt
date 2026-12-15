@@ -1,3 +1,5 @@
+import com.sun.jna.Native
+import com.sun.jna.Pointer
 import eu.kanade.tachiyomi.core.rust.uniffi.ArchiveCacheEntryMeta
 import eu.kanade.tachiyomi.core.rust.uniffi.ArchiveEvictionRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.cbzEntriesBatch
@@ -9,8 +11,6 @@ import eu.kanade.tachiyomi.core.rust.uniffi.cbzValidBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.evictionCountsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.imageCacheKeysBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.planCacheEviction
-import com.sun.jna.Native
-import com.sun.jna.Pointer
 import eu.kanade.tachiyomi.util.lang.Hash
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -221,7 +221,13 @@ fun main(args: Array<String>) {
         val rsOut = imageCacheKeysBatch(keys)
         check(ktOut == rsOut) { "MD5 parity mismatch for N=$n!" }
 
-        val iters = if (n >= 1000) 20 else if (n >= 100) 100 else 500
+        val iters = if (n >= 1000) {
+            20
+        } else if (n >= 100) {
+            100
+        } else {
+            500
+        }
         val ktNs = measureMedianNs(20, 9, iters) { keys.map { Hash.md5(it) } }
         val rsBatchNs = measureMedianNs(20, 9, iters) { imageCacheKeysBatch(keys) }
         val perItemExtra = if (n == 100) {
