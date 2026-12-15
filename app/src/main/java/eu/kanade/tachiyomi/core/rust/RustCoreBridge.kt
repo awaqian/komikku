@@ -17,6 +17,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.BubbleInput as UniFfiBubbleInput
 import eu.kanade.tachiyomi.core.rust.uniffi.RectF as UniFfiRectF
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationJobSpec as UniFfiTranslationJobSpec
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationProgress as UniFfiTranslationProgress
+import eu.kanade.tachiyomi.core.rust.uniffi.cbzExtractMappedToFiles as rustCbzExtractMappedToFiles
 import eu.kanade.tachiyomi.core.rust.uniffi.coreVersion as rustCoreVersion
 import eu.kanade.tachiyomi.core.rust.uniffi.decodeAndResize as rustDecodeAndResize
 import eu.kanade.tachiyomi.core.rust.uniffi.detectBubbleCandidates as rustDetectBubbleCandidates
@@ -281,6 +282,25 @@ object RustCoreBridge {
         }
         return fallbackQueue.progress(chapterId)
     }
+
+    // KMK -->
+    /**
+     * Writes [names] of the zip mapped at [address] ([size] bytes, as `ArchiveReader` maps it) to [destinations] in
+     * one native call and returns how many leading entries were written and checked. The caller writes the rest the
+     * old way, which is every entry when the library is missing or the archive isn't a plain zip.
+     */
+    fun extractMappedArchiveToFiles(
+        address: Long,
+        size: Long,
+        names: List<String>,
+        destinations: List<String>,
+    ): Int {
+        if (!isNativeLoaded || names.isEmpty() || names.size != destinations.size) return 0
+        return runCatching {
+            rustCbzExtractMappedToFiles(address.toULong(), size.toULong(), names, destinations).toInt()
+        }.getOrDefault(0).coerceIn(0, names.size)
+    }
+    // KMK <--
 
     private fun sha256Hex(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
