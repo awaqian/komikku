@@ -761,6 +761,12 @@ pub fn ffi_backup_unpack_batch(blobs: Vec<Vec<u8>>) -> Vec<BackupUnpackResult> {
         .collect()
 }
 
+/// BLAKE3 digest of every payload in a single bridge crossing.
+#[uniffi::export]
+pub fn ffi_backup_digest_batch(payloads: Vec<Vec<u8>>) -> Vec<String> {
+    crate::backup::backup_digest_batch(&payloads)
+}
+
 /// One luma image for the batch perceptual hash.
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct LumaImageInput {

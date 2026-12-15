@@ -120,31 +120,24 @@ class BackupCreator(
             }
 
             // KMK -->
-            // One native batch call packs gzip + BLAKE3 digest; without the
-            // native library the legacy Okio gzip path runs unchanged.
-            val pack = RustCoreBridge.backupPackBatch(listOf(byteArray))?.firstOrNull()
+            // BLAKE3 digest via one native batch call, recorded for the
+            // validator's integrity gate. Gzip stays on Okio: bench showed
+            // the Rust pack slower than the JVM deflater on large payloads.
+            val digestHex = RustCoreBridge.backupDigestBatch(listOf(byteArray))?.firstOrNull()
             // KMK <--
             file.openOutputStream()
                 .also {
                     // Force overwrite old file
                     (it as? FileOutputStream)?.channel?.truncate(0)
                 }
-                .sink().buffer().use { sink ->
-                    // KMK -->
-                    if (pack != null) {
-                        sink.write(pack.gzip)
-                    } else {
-                        // KMK <--
-                        sink.gzip().buffer().use { it.write(byteArray) }
-                        // KMK -->
-                    }
-                    // KMK <--
+                .sink().gzip().buffer().use {
+                    it.write(byteArray)
                 }
             val fileUri = file.uri
 
             // Make sure it's a valid backup file
             // KMK -->
-            BackupFileValidator(context).validate(fileUri, pack?.digestHex)
+            BackupFileValidator(context).validate(fileUri, digestHex)
             // KMK <--
 
             if (isAutoBackup) {

@@ -489,6 +489,11 @@ pub fn backup_pack_batch(payloads: &[Vec<u8>]) -> Vec<Result<BackupPack, BackupE
         .collect()
 }
 
+/// BLAKE3 digest of every payload in one call, order preserved.
+pub fn backup_digest_batch(payloads: &[Vec<u8>]) -> Vec<String> {
+    payloads.iter().map(|raw| backup_digest_hex(raw)).collect()
+}
+
 /// One unpacked backup: the raw payload plus its BLAKE3 digest, so the caller
 /// can verify integrity against a recorded digest without a second call.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -749,6 +754,10 @@ mod batch_tests {
         #![proptest_config(ProptestConfig::with_cases(128))]
         #[test]
         fn pack_batch_equals_per_item(payloads in vec(vec(any::<u8>(), 0..600), 0..12)) {
+            prop_assert_eq!(
+                backup_digest_batch(&payloads),
+                payloads.iter().map(|raw| backup_digest_hex(raw)).collect::<Vec<_>>(),
+            );
             let batch = backup_pack_batch(&payloads);
             prop_assert_eq!(batch.len(), payloads.len());
             for (raw, packed) in payloads.iter().zip(&batch) {

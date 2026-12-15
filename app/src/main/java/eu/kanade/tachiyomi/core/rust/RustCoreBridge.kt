@@ -14,12 +14,17 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import eu.kanade.tachiyomi.core.rust.uniffi.BubbleInput as UniFfiBubbleInput
+import eu.kanade.tachiyomi.core.rust.uniffi.LumaImageInput as UniFfiLumaImageInput
 import eu.kanade.tachiyomi.core.rust.uniffi.RectF as UniFfiRectF
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationJobSpec as UniFfiTranslationJobSpec
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationProgress as UniFfiTranslationProgress
 import eu.kanade.tachiyomi.core.rust.uniffi.coreVersion as rustCoreVersion
 import eu.kanade.tachiyomi.core.rust.uniffi.decodeAndResize as rustDecodeAndResize
 import eu.kanade.tachiyomi.core.rust.uniffi.detectBubbleCandidates as rustDetectBubbleCandidates
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupDigestBatch as rustBackupDigestBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupPackBatch as rustBackupPackBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupUnpackBatch as rustBackupUnpackBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiDhashLumaBatch as rustDhashLumaBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubbles as rustLayoutBubbles
 import eu.kanade.tachiyomi.core.rust.uniffi.pageBytesHash as rustPageBytesHash
 import eu.kanade.tachiyomi.core.rust.uniffi.queueCancelChapter as rustQueueCancelChapter
@@ -29,10 +34,6 @@ import eu.kanade.tachiyomi.core.rust.uniffi.queueNextJob as rustQueueNextJob
 import eu.kanade.tachiyomi.core.rust.uniffi.queueProgress as rustQueueProgress
 import eu.kanade.tachiyomi.core.rust.uniffi.queueReprioritize as rustQueueReprioritize
 import eu.kanade.tachiyomi.core.rust.uniffi.translationCacheKey as rustTranslationCacheKey
-import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupPackBatch as rustBackupPackBatch
-import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupUnpackBatch as rustBackupUnpackBatch
-import eu.kanade.tachiyomi.core.rust.uniffi.ffiDhashLumaBatch as rustDhashLumaBatch
-import eu.kanade.tachiyomi.core.rust.uniffi.LumaImageInput as UniFfiLumaImageInput
 // KMK <--
 
 @Immutable
@@ -300,6 +301,17 @@ object RustCoreBridge {
         val result = runCatching { rustBackupPackBatch(payloads) }.getOrNull() ?: return null
         if (result.size != payloads.size || result.any { !it.ok }) return null
         return result.map { BackupPack(it.gzip, it.digestHex) }
+    }
+
+    /**
+     * BLAKE3 digest of every payload in one native call; null when native
+     * is unavailable. The backup creator keeps the faster Okio gzip and
+     * records this digest for the validator's integrity gate.
+     */
+    fun backupDigestBatch(payloads: List<ByteArray>): List<String>? {
+        if (!isNativeLoaded || payloads.isEmpty()) return null
+        val result = runCatching { rustBackupDigestBatch(payloads) }.getOrNull() ?: return null
+        return result.takeIf { it.size == payloads.size }
     }
 
     /** Unpacked backup: raw payload plus its BLAKE3 digest. */
