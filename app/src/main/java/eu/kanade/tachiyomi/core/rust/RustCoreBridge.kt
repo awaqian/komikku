@@ -15,8 +15,8 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import eu.kanade.tachiyomi.core.rust.uniffi.BubbleInput as UniFfiBubbleInput
 import eu.kanade.tachiyomi.core.rust.uniffi.JobOutcome as UniFfiJobOutcome
-import eu.kanade.tachiyomi.core.rust.uniffi.PageKeyRequest as UniFfiPageKeyRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.LumaImageInput as UniFfiLumaImageInput
+import eu.kanade.tachiyomi.core.rust.uniffi.PageKeyRequest as UniFfiPageKeyRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.RectF as UniFfiRectF
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationJobSpec as UniFfiTranslationJobSpec
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationProgress as UniFfiTranslationProgress

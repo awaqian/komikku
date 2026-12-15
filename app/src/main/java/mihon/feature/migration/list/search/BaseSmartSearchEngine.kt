@@ -1,11 +1,9 @@
 package mihon.feature.migration.list.search
 
 import com.aallam.similarity.NormalizedLevenshtein
-// KMK -->
 import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.core.rust.uniffi.SmartSearchQuery
 import eu.kanade.tachiyomi.core.rust.uniffi.scoreTitleSimilaritiesMulti
-// KMK <--
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.supervisorScope
