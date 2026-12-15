@@ -4,6 +4,7 @@ package eu.kanade.tachiyomi.source
 
 import android.content.Context
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -42,6 +43,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import tachiyomi.core.metadata.tachiyomi.MangaDetails
 import tachiyomi.domain.manga.interactor.GetMergedReferencesById
 import tachiyomi.domain.source.model.StubSource
 import tachiyomi.domain.source.repository.StubSourceRepository
@@ -103,6 +105,22 @@ class AndroidSourceManager(
                                 // SY -->
                                 sourcePreferences.allowLocalSourceHiddenFolders::get,
                                 // SY <--
+                                // KMK -->
+                                legacyDetailsParser = { bytes ->
+                                    RustCoreBridge.parseMangaDetailsBatch(listOf(bytes))
+                                        ?.firstOrNull()
+                                        ?.let {
+                                            MangaDetails(
+                                                title = it.title,
+                                                author = it.author,
+                                                artist = it.artist,
+                                                description = it.description,
+                                                genre = it.genre,
+                                                status = it.status,
+                                            )
+                                        }
+                                },
+                                // KMK <--
                             ),
                         ),
                     ).apply {

@@ -25,6 +25,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.TranslationJobSpec as UniFfiTranslat
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationProgress as UniFfiTranslationProgress
 import eu.kanade.tachiyomi.core.rust.uniffi.batchCacheNames as rustBatchCacheNames
 import eu.kanade.tachiyomi.core.rust.uniffi.batchCategoryIds as rustBatchCategoryIds
+import eu.kanade.tachiyomi.core.rust.uniffi.batchParseMangaDetails as rustBatchParseMangaDetails
 import eu.kanade.tachiyomi.core.rust.uniffi.batchReadIndices as rustBatchReadIndices
 import eu.kanade.tachiyomi.core.rust.uniffi.batchResponseSlices as rustBatchResponseSlices
 import eu.kanade.tachiyomi.core.rust.uniffi.batchRetryDelays as rustBatchRetryDelays
@@ -172,6 +173,16 @@ data class RustRetryAttempt(
     val attempt: Int,
     val jitterMs: Int,
     val retryAfterMs: Long?,
+)
+
+/** Parsed legacy `details.json`; mirrors `tachiyomi.core.metadata.tachiyomi.MangaDetails`. */
+data class RustMangaDetails(
+    val title: String?,
+    val author: String?,
+    val artist: String?,
+    val description: String?,
+    val genre: List<String>?,
+    val status: Int?,
 )
 // KMK <--
 
@@ -617,6 +628,26 @@ object RustCoreBridge {
         if (!isNativeLoaded || ids.isEmpty()) return null
         val result = runCatching { rustBatchCategoryIds(ids) }.getOrNull() ?: return null
         return result.takeIf { it.size <= ids.size && 0L !in it }
+    }
+    // KMK <--
+
+    // KMK -->
+    /**
+     * Batch-parse legacy `details.json` documents in one native crossing.
+     * Returns null when native is unavailable or the call fails; a null entry
+     * means that document was rejected by the strict Rust parser (unknown or
+     * duplicate fields, oversize, invalid UTF-8/JSON), so the caller falls
+     * back to the lenient Kotlin decoder for that document unchanged.
+     */
+    fun parseMangaDetailsBatch(inputs: List<ByteArray>): List<RustMangaDetails?>? {
+        if (!isNativeLoaded || inputs.isEmpty()) return null
+        val result = runCatching { rustBatchParseMangaDetails(inputs) }.getOrNull() ?: return null
+        if (result.size != inputs.size) return null
+        return result.map { item ->
+            item.details?.let {
+                RustMangaDetails(it.title, it.author, it.artist, it.description, it.genre, it.status)
+            }
+        }
     }
     // KMK <--
 
