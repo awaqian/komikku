@@ -9,7 +9,7 @@ pub mod screens;
 pub use screens::{
     demo_detail, demo_home, demo_reader, ChapterDownload, ChapterEntry, ChapterFilter, ChapterSort,
     ContinueReading, DisplayMode, HomeModel, LibraryEntry, LibraryScreenModel, LibrarySort,
-    MangaDetailModel, ReaderScreenModel, ReadingMode, TranslateBubble, UpdateEntry,
+    MangaDetailModel, ReaderScreenModel, ReadingMode, TranslateBubble, UpdateEntry as HomeUpdateEntry,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]

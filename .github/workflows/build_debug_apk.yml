@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - master
+      - sub
       - improve-100x
       - 'revamp/**'
     paths-ignore:
@@ -74,6 +75,11 @@ jobs:
         run: |
           cargo clippy --manifest-path rust-core/Cargo.toml --all-targets -- -D warnings
           cargo test --manifest-path rust-core/Cargo.toml --no-fail-fast
+          cargo clippy --manifest-path rust-ui/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path rust-ui/Cargo.toml --no-fail-fast
+
+      - name: Compile Slint shell
+        run: cargo check --manifest-path rust-ui/slint/Cargo.toml --all-targets
 
       - name: Build native Rust Android libraries
         run: ./rust-core/build-android.sh
