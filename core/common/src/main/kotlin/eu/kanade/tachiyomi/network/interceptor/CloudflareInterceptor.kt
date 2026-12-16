@@ -37,7 +37,7 @@ class CloudflareInterceptor(
     defaultUserAgentProvider: () -> String,
     // KMK --> webview sector: Rust HTTP client attempt before WebView.
     // Returns Set-Cookie values on success, null to fall back to WebView.
-    private val rustWebFetch: ((String, String) -> List<String>?)? = null,
+    private val rustWebFetch: ((String, String, String) -> List<String>?)? = null,
     // KMK <-- webview sector
 ) : WebViewInterceptor(context, defaultUserAgentProvider) {
 
@@ -101,6 +101,9 @@ class CloudflareInterceptor(
                 val rustCookies = rustWebFetch?.invoke(
                     request.url.toString(),
                     request.header("User-Agent").orEmpty(),
+                    // KMK --> webview-2: Android -> Rust cookie sync
+                    cookieManager.get(request.url).joinToString("; ") { "${it.name}=${it.value}" },
+                    // KMK <-- webview-2
                 )
                 if (rustCookies != null) {
                     rustCookies.forEach { cookieManager.saveFromResponse(request.url, listOfNotNull(okhttp3.Cookie.parse(request.url, it))) }

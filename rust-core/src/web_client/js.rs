@@ -26,6 +26,7 @@ pub enum Value {
     Object(BTreeMap<String, Value>),
     Func(Rc<Func>),
     Native(&'static str),
+    Regex(String, String),
 }
 
 #[derive(Debug, PartialEq)]
@@ -83,13 +84,16 @@ impl Value {
                 .join(","),
             Value::Object(_) => "[object Object]".into(),
             Value::Func(_) | Value::Native(_) => "function".into(),
+            Value::Regex(pat, flags) => format!("/{pat}/{flags}"),
         }
     }
     fn to_json(&self) -> serde_json::Value {
         match self {
-            Value::Null | Value::Undefined | Value::Func(_) | Value::Native(_) => {
-                serde_json::Value::Null
-            }
+            Value::Null
+            | Value::Undefined
+            | Value::Func(_)
+            | Value::Native(_)
+            | Value::Regex(..) => serde_json::Value::Null,
             Value::Bool(b) => serde_json::Value::Bool(*b),
             Value::Num(n) => {
                 if n.fract() == 0.0 && n.is_finite() && n.abs() < 9e15 {
@@ -133,7 +137,27 @@ enum Tok {
     Str(String),
     Ident(String),
     Punct(&'static str),
+    Template(Vec<TemplatePart>),
+    Regex(String, String),
     Eof,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+enum TemplatePart {
+    Lit(String),
+    Expr(String),
+}
+
+fn regex_allowed(out: &[Tok]) -> bool {
+    match out.last() {
+        None => true,
+        Some(Tok::Punct(p)) => !matches!(*p, ")" | "]" | "++" | "--"),
+        Some(Tok::Ident(name)) => matches!(
+            name.as_str(),
+            "return" | "typeof" | "case" | "in" | "of" | "new" | "delete" | "void" | "instanceof"
+        ),
+        _ => false,
+    }
 }
 
 fn lex(src: &str) -> Result<Vec<Tok>, String> {
@@ -177,7 +201,85 @@ fn lex(src: &str) -> Result<Vec<Tok>, String> {
             out.push(Tok::Num(n));
             continue;
         }
-        if c == '"' || c == '\'' || c == '`' {
+        if c == '`' {
+            i += 1;
+            let mut parts = Vec::new();
+            let mut lit = String::new();
+            while i < bytes.len() && bytes[i] != b'`' {
+                if src[i..].starts_with("${") {
+                    if !lit.is_empty() {
+                        parts.push(TemplatePart::Lit(std::mem::take(&mut lit)));
+                    }
+                    let mut depth = 1usize;
+                    let start = i + 2;
+                    i = start;
+                    while i < bytes.len() && depth > 0 {
+                        match bytes[i] {
+                            b'{' => depth += 1,
+                            b'}' => {
+                                depth -= 1;
+                                if depth == 0 {
+                                    break;
+                                }
+                            }
+                            _ => {}
+                        }
+                        i += 1;
+                    }
+                    parts.push(TemplatePart::Expr(src[start..i].to_string()));
+                    i += 1;
+                } else if bytes[i] == b'\\' && i + 1 < bytes.len() {
+                    i += 1;
+                    lit.push(match bytes[i] as char {
+                        'n' => '\n',
+                        't' => '\t',
+                        'r' => '\r',
+                        other => other,
+                    });
+                    i += 1;
+                } else {
+                    let ch_len = src[i..].chars().next().map(|ch| ch.len_utf8()).unwrap_or(1);
+                    lit.push_str(&src[i..i + ch_len]);
+                    i += ch_len;
+                }
+            }
+            i += 1;
+            if !lit.is_empty() || parts.is_empty() {
+                parts.push(TemplatePart::Lit(lit));
+            }
+            out.push(Tok::Template(parts));
+            continue;
+        }
+        if c == '/' && regex_allowed(&out) {
+            // Regex literal: scan to unescaped / outside a character class.
+            let mut j = i + 1;
+            let mut in_class = false;
+            let mut ok = false;
+            while j < bytes.len() && bytes[j] != b'\n' {
+                match bytes[j] {
+                    b'\\' => j += 1,
+                    b'[' => in_class = true,
+                    b']' => in_class = false,
+                    b'/' if !in_class => {
+                        ok = true;
+                        break;
+                    }
+                    _ => {}
+                }
+                j += 1;
+            }
+            if ok && j > i + 1 {
+                let pattern = src[i + 1..j].to_string();
+                let mut k = j + 1;
+                while k < bytes.len() && (bytes[k] as char).is_ascii_alphabetic() {
+                    k += 1;
+                }
+                out.push(Tok::Regex(pattern, src[j + 1..k].to_string()));
+                i = k;
+                continue;
+            }
+        }
+        if c == '"' || c == '\'' {
             let quote = c;
             i += 1;
             let mut s = String::new();
@@ -213,8 +315,8 @@ fn lex(src: &str) -> Result<Vec<Tok>, String> {
         }
         let mut matched = None;
         for p in [
-            "===", "!==", "...", "=>", "==", "!=", "<=", ">=", "&&", "||", "++", "--", "+=", "-=",
-            "*=", "/=", "%=", "**",
+            "===", "!==", "...", "=>", "?.", "??", ">>>", "==", "!=", "<=", ">=", "&&", "||", "++",
+            "--", "+=", "-=", "*=", "/=", "%=", "**", "<<", ">>",
         ] {
             if src[i..].starts_with(p) {
                 matched = Some(p);
@@ -274,6 +376,8 @@ enum Expr {
     Call(Box<Expr>, Vec<Expr>),
     Func(Rc<Func>),
     Assign(Box<Expr>, Box<Expr>),
+    Spread(Box<Expr>),
+    New(Box<Expr>, Vec<Expr>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -288,6 +392,11 @@ enum Stmt {
     Throw(Expr),
     Break,
     Continue,
+    DoWhile(Box<Stmt>, Expr),
+    ForOf(String, Expr, Box<Stmt>, bool),
+    Switch(Expr, Vec<(Option<Expr>, Vec<Stmt>)>),
+    Try(Box<Stmt>, Option<(String, Box<Stmt>)>, Option<Box<Stmt>>),
+    DeclMany(Vec<(String, Option<Expr>)>),
 }
 
 struct Parser {
@@ -320,6 +429,9 @@ impl Parser {
                 "?" => "?",
                 "=" => "=",
                 "=>" => "=>",
+                "?." => "?.",
+                "??" => "??",
+                "..." => "...",
                 _ => return false,
             })
         {
@@ -374,17 +486,85 @@ impl Parser {
         }
         for kw in ["var", "let", "const"] {
             if self.eat_ident(kw) {
-                let name = match self.next() {
-                    Tok::Ident(n) => n,
-                    t => return Err(format!("expected name, got {t:?}")),
-                };
-                let init = if self.eat_punct("=") {
-                    Some(self.expr()?)
-                } else {
-                    None
-                };
+                // Destructuring: const [a, b] = arr; const {x, y: z} = obj;
+                if matches!(self.peek(), Tok::Punct("[") | Tok::Punct("{")) {
+                    let open = self.next();
+                    let is_array = open == Tok::Punct("[");
+                    let close = if is_array { "]" } else { "}" };
+                    let mut names: Vec<(String, String)> = Vec::new(); // (key/index, local)
+                    let mut idx = 0usize;
+                    if !self.eat_punct(close) {
+                        loop {
+                            if self.eat_punct(",") {
+                                idx += 1;
+                                continue;
+                            }
+                            match self.next() {
+                                Tok::Ident(n) => {
+                                    if !is_array && self.eat_punct(":") {
+                                        match self.next() {
+                                            Tok::Ident(local) => names.push((n, local)),
+                                            t => {
+                                                return Err(format!(
+                                                    "expected local name, got {t:?}"
+                                                ))
+                                            }
+                                        }
+                                    } else if is_array {
+                                        names.push((idx.to_string(), n));
+                                    } else {
+                                        names.push((n.clone(), n));
+                                    }
+                                }
+                                t => return Err(format!("expected name, got {t:?}")),
+                            }
+                            idx += 1;
+                            if self.eat_punct(close) {
+                                break;
+                            }
+                            self.expect_punct(",")?;
+                        }
+                    }
+                    self.expect_punct("=")?;
+                    let src_expr = self.expr()?;
+                    self.eat_punct(";");
+                    // Desugar via a temp + member/index declarations.
+                    let mut decls = vec![("__destructure".to_string(), Some(src_expr))];
+                    for (key, local) in names {
+                        let access = if is_array {
+                            Expr::Index(
+                                Box::new(Expr::Ident("__destructure".into())),
+                                Box::new(Expr::Lit(Value::Num(key.parse().unwrap_or(0.0)))),
+                            )
+                        } else {
+                            Expr::Member(Box::new(Expr::Ident("__destructure".into())), key)
+                        };
+                        decls.push((local, Some(access)));
+                    }
+                    return Ok(Stmt::DeclMany(decls));
+                }
+                let mut decls = Vec::new();
+                loop {
+                    let name = match self.next() {
+                        Tok::Ident(n) => n,
+                        t => return Err(format!("expected name, got {t:?}")),
+                    };
+                    let init = if self.eat_punct("=") {
+                        Some(self.assign()?)
+                    } else {
+                        None
+                    };
+                    decls.push((name, init));
+                    if !self.eat_punct(",") {
+                        break;
+                    }
+                }
                 self.eat_punct(";");
-                return Ok(Stmt::Decl(name, init));
+                if decls.len() == 1 {
+                    let (name, init) = decls.into_iter().next().unwrap();
+                    return Ok(Stmt::Decl(name, init));
+                }
+                return Ok(Stmt::DeclMany(decls));
             }
         }
         if self.eat_ident("function") {
@@ -394,6 +574,65 @@ impl Parser {
             };
             let func = self.func_rest()?;
             return Ok(Stmt::Decl(name, Some(Expr::Func(Rc::new(func)))));
+        }
+        if self.eat_ident("do") {
+            let body = Box::new(self.stmt()?);
+            if !self.eat_ident("while") {
+                return Err("expected while after do".into());
+            }
+            self.expect_punct("(")?;
+            let cond = self.expr()?;
+            self.expect_punct(")")?;
+            self.eat_punct(";");
+            return Ok(Stmt::DoWhile(body, cond));
+        }
+        if self.eat_ident("switch") {
+            self.expect_punct("(")?;
+            let disc = self.expr()?;
+            self.expect_punct(")")?;
+            self.expect_punct("{")?;
+            let mut cases: Vec<(Option<Expr>, Vec<Stmt>)> = Vec::new();
+            while !self.eat_punct("}") {
+                if self.eat_ident("case") {
+                    let value = self.expr()?;
+                    self.expect_punct(":")?;
+                    cases.push((Some(value), Vec::new()));
+                } else if self.eat_ident("default") {
+                    self.expect_punct(":")?;
+                    cases.push((None, Vec::new()));
+                } else {
+                    let stmt = self.stmt()?;
+                    match cases.last_mut() {
+                        Some((_, body)) => body.push(stmt),
+                        None => return Err("statement before first case".into()),
+                    }
+                }
+            }
+            return Ok(Stmt::Switch(disc, cases));
+        }
+        if self.eat_ident("try") {
+            let body = Box::new(Stmt::Block(self.block()?));
+            let catch = if self.eat_ident("catch") {
+                let name = if self.eat_punct("(") {
+                    let n = match self.next() {
+                        Tok::Ident(n) => n,
+                        _ => "e".into(),
+                    };
+                    self.expect_punct(")")?;
+                    n
+                } else {
+                    "e".into()
+                };
+                Some((name, Box::new(Stmt::Block(self.block()?))))
+            } else {
+                None
+            };
+            let finally = if self.eat_ident("finally") {
+                Some(Box::new(Stmt::Block(self.block()?)))
+            } else {
+                None
+            };
+            return Ok(Stmt::Try(body, catch, finally));
         }
         if self.eat_ident("if") {
             self.expect_punct("(")?;
@@ -415,6 +654,26 @@ impl Parser {
         }
         if self.eat_ident("for") {
             self.expect_punct("(")?;
+            // for (const x of xs) / for (let k in obj)
+            {
+                let save = self.pos;
+                let mut probe = Parser {
+                    toks: self.toks.clone(),
+                    pos: save,
+                };
+                for kw in ["var", "let", "const"] {
+                    probe.eat_ident(kw);
+                }
+                if let Tok::Ident(name) = probe.next() {
+                    if probe.eat_ident("of") || probe.eat_ident("in") {
+                        let is_of = matches!(&self.toks[probe.pos - 1], Tok::Ident(n) if n == "of");
+                        self.pos = probe.pos;
+                        let iter = self.expr()?;
+                        self.expect_punct(")")?;
+                        return Ok(Stmt::ForOf(name, iter, Box::new(self.stmt()?), is_of));
+                    }
+                }
+            }
             let init = if self.eat_punct(";") {
                 None
             } else {
@@ -532,7 +791,7 @@ impl Parser {
     fn binary(&mut self, min_bp: u8) -> Result<Expr, String> {
         fn bp(op: &str) -> Option<u8> {
             Some(match op {
-                "||" => 1,
+                "||" | "??" => 1,
                 "&&" => 2,
                 "==" | "!=" | "===" | "!==" => 3,
                 "<" | ">" | "<=" | ">=" => 4,
@@ -540,11 +799,25 @@ impl Parser {
                 "*" | "/" | "%" => 6,
                 "**" => 7,
                 "&" | "|" | "^" => 2,
+                "<<" | ">>" | ">>>" => 5,
                 _ => return None,
             })
         }
         let mut lhs = self.unary()?;
-        while let Tok::Punct(op) = *self.peek() {
+        loop {
+            if let Tok::Ident(word) = self.peek().clone() {
+                if (word == "in" || word == "instanceof") && 4 > min_bp {
+                    self.pos += 1;
+                    let rhs = self.binary(4)?;
+                    lhs = Expr::Binary(
+                        if word == "in" { "in" } else { "instanceof" },
+                        Box::new(lhs),
+                        Box::new(rhs),
+                    );
+                    continue;
+                }
+            }
+            let Tok::Punct(op) = *self.peek() else { break };
             let Some(power) = bp(op) else { break };
             if power <= min_bp {
                 break;
@@ -557,6 +830,35 @@ impl Parser {
     }
 
     fn unary(&mut self) -> Result<Expr, String> {
+        if *self.peek() == Tok::Punct("++") || *self.peek() == Tok::Punct("--") {
+            let delta = if *self.peek() == Tok::Punct("++") {
+                1.0
+            } else {
+                -1.0
+            };
+            self.pos += 1;
+            let target = self.unary()?;
+            return Ok(Expr::Assign(
+                Box::new(target.clone()),
+                Box::new(Expr::Binary(
+                    "+",
+                    Box::new(target),
+                    Box::new(Expr::Lit(Value::Num(delta))),
+                )),
+            ));
+        }
+        if self.eat_ident("new") {
+            let callee = self.postfix()?;
+            // postfix already consumed call args if present.
+            return Ok(match callee {
+                Expr::Call(c, args) => Expr::New(c, args),
+                other => Expr::New(Box::new(other), vec![]),
+            });
+        }
+        if self.eat_ident("void") || self.eat_ident("delete") {
+            let _ = self.unary()?;
+            return Ok(Expr::Lit(Value::Undefined));
+        }
         for op in ["!", "-", "+", "~"] {
             if *self.peek() == Tok::Punct(op) {
                 self.pos += 1;
@@ -581,11 +883,20 @@ impl Parser {
                 let idx = self.expr()?;
                 self.expect_punct("]")?;
                 e = Expr::Index(Box::new(e), Box::new(idx));
+            } else if self.eat_punct("?.") {
+                match self.next() {
+                    Tok::Ident(n) => e = Expr::Member(Box::new(e), n),
+                    t => return Err(format!("expected member, got {t:?}")),
+                }
             } else if self.eat_punct("(") {
                 let mut args = Vec::new();
                 if !self.eat_punct(")") {
                     loop {
-                        args.push(self.expr()?);
+                        if self.eat_punct("...") {
+                            args.push(Expr::Spread(Box::new(self.expr()?)));
+                        } else {
+                            args.push(self.expr()?);
+                        }
                         if self.eat_punct(")") {
                             break;
                         }
@@ -619,6 +930,22 @@ impl Parser {
         match self.next() {
             Tok::Num(n) => Ok(Expr::Lit(Value::Num(n))),
             Tok::Str(s) => Ok(Expr::Lit(Value::Str(s))),
+            Tok::Regex(pat, flags) => Ok(Expr::Lit(Value::Regex(pat, flags))),
+            Tok::Template(parts) => {
+                let mut expr = Expr::Lit(Value::Str(String::new()));
+                for part in parts {
+                    let piece = match part {
+                        TemplatePart::Lit(text) => Expr::Lit(Value::Str(text)),
+                        TemplatePart::Expr(src) => {
+                            let toks = lex(&src)?;
+                            let mut sub = Parser { toks, pos: 0 };
+                            sub.expr()?
+                        }
+                    };
+                    expr = Expr::Binary("+", Box::new(expr), Box::new(piece));
+                }
+                Ok(expr)
+            }
             Tok::Ident(name) => match name.as_str() {
                 "true" => Ok(Expr::Lit(Value::Bool(true))),
                 "false" => Ok(Expr::Lit(Value::Bool(false))),
@@ -678,7 +1005,13 @@ impl Parser {
                 let mut items = Vec::new();
                 if !self.eat_punct("]") {
                     loop {
-                        items.push(self.expr()?);
+                        if self.eat_punct("...") {
+                            items.push(Expr::Spread(Box::new(self.expr()?)));
+                        } else if matches!(self.peek(), Tok::Punct(",")) {
+                            items.push(Expr::Lit(Value::Undefined));
+                        } else {
+                            items.push(self.expr()?);
+                        }
                         if self.eat_punct("]") {
                             break;
                         }
@@ -691,14 +1024,24 @@ impl Parser {
                 let mut pairs = Vec::new();
                 if !self.eat_punct("}") {
                     loop {
-                        let key = match self.next() {
-                            Tok::Ident(n) => n,
-                            Tok::Str(s) => s,
-                            Tok::Num(n) => Value::Num(n).to_display(),
-                            t => return Err(format!("expected key, got {t:?}")),
-                        };
-                        self.expect_punct(":")?;
-                        pairs.push((key, self.expr()?));
+                        if self.eat_punct("...") {
+                            pairs.push(("...".to_string(), self.expr()?));
+                        } else {
+                            let key = match self.next() {
+                                Tok::Ident(n) => n,
+                                Tok::Str(s) => s,
+                                Tok::Num(n) => Value::Num(n).to_display(),
+                                t => return Err(format!("expected key, got {t:?}")),
+                            };
+                            if self.eat_punct(":") {
+                                pairs.push((key, self.expr()?));
+                            } else if matches!(self.peek(), Tok::Punct("(")) {
+                                let func = self.func_rest()?;
+                                pairs.push((key, Expr::Func(Rc::new(func))));
+                            } else {
+                                pairs.push((key.clone(), Expr::Ident(key)));
+                            }
+                        }
                         if self.eat_punct("}") {
                             break;
                         }
@@ -765,6 +1108,17 @@ impl Interp {
             "parseInt" => Value::Native("parseInt"),
             "parseFloat" => Value::Native("parseFloat"),
             "isNaN" => Value::Native("isNaN"),
+            "Object" => Value::Native("Object"),
+            "Array" => Value::Native("Array"),
+            "RegExp" => Value::Native("RegExp"),
+            "Error" => Value::Native("Error"),
+            "console" => Value::Native("console"),
+            "encodeURIComponent" => Value::Native("encodeURIComponent"),
+            "decodeURIComponent" => Value::Native("decodeURIComponent"),
+            "encodeURI" => Value::Native("encodeURIComponent"),
+            "decodeURI" => Value::Native("decodeURIComponent"),
+            "atob" => Value::Native("atob"),
+            "btoa" => Value::Native("btoa"),
             "NaN" => Value::Num(f64::NAN),
             "Infinity" => Value::Num(f64::INFINITY),
             _ => Value::Undefined,
@@ -856,11 +1210,124 @@ impl Interp {
                 }
                 Ok(Flow::Normal(Value::Undefined))
             }
+            Stmt::DeclMany(decls) => {
+                for (name, init) in decls {
+                    let value = match init {
+                        Some(e) => self.eval(env, e)?,
+                        None => Value::Undefined,
+                    };
+                    if let Some(scope) = env.last_mut() {
+                        scope.insert(name.clone(), value);
+                    }
+                }
+                Ok(Flow::Normal(Value::Undefined))
+            }
+            Stmt::DoWhile(body, cond) => {
+                loop {
+                    self.tick()?;
+                    match self.exec(env, body)? {
+                        Flow::Break => break,
+                        Flow::Return(v) => return Ok(Flow::Return(v)),
+                        _ => {}
+                    }
+                    if !self.eval(env, cond)?.truthy() {
+                        break;
+                    }
+                }
+                Ok(Flow::Normal(Value::Undefined))
+            }
+            Stmt::ForOf(name, iter, body, is_of) => {
+                let value = self.eval(env, iter)?;
+                let items: Vec<Value> = match (&value, is_of) {
+                    (Value::Array(items), true) => items.clone(),
+                    (Value::Str(text), true) => {
+                        text.chars().map(|c| Value::Str(c.to_string())).collect()
+                    }
+                    (Value::Array(items), false) => (0..items.len())
+                        .map(|i| Value::Str(i.to_string()))
+                        .collect(),
+                    (Value::Object(map), false) => {
+                        map.keys().map(|k| Value::Str(k.clone())).collect()
+                    }
+                    (Value::Str(text), false) => (0..text.chars().count())
+                        .map(|i| Value::Str(i.to_string()))
+                        .collect(),
+                    _ => Vec::new(),
+                };
+                for item in items {
+                    self.tick()?;
+                    self.assign_name(env, name, item);
+                    match self.exec(env, body)? {
+                        Flow::Break => break,
+                        Flow::Return(v) => return Ok(Flow::Return(v)),
+                        _ => {}
+                    }
+                }
+                Ok(Flow::Normal(Value::Undefined))
+            }
+            Stmt::Switch(disc, cases) => {
+                let value = self.eval(env, disc)?;
+                let mut start: Option<usize> = None;
+                let mut default_at: Option<usize> = None;
+                for (i, (case, _)) in cases.iter().enumerate() {
+                    match case {
+                        Some(expr) => {
+                            if self.eval(env, expr)? == value {
+                                start = Some(i);
+                                break;
+                            }
+                        }
+                        None => default_at = Some(i),
+                    }
+                }
+                let mut last = Value::Undefined;
+                if let Some(from) = start.or(default_at) {
+                    for (_, body) in &cases[from..] {
+                        for stmt in body {
+                            match self.exec(env, stmt)? {
+                                Flow::Break => return Ok(Flow::Normal(last)),
+                                Flow::Return(v) => return Ok(Flow::Return(v)),
+                                Flow::Normal(v) => last = v,
+                                _ => {}
+                            }
+                        }
+                    }
+                }
+                Ok(Flow::Normal(last))
+            }
+            Stmt::Try(body, catch, finally) => {
+                let result = self.exec(env, body);
+                let outcome = match result {
+                    Ok(flow) => Ok(flow),
+                    Err(message) => match catch {
+                        Some((name, handler)) => {
+                            let mut err = BTreeMap::new();
+                            err.insert("message".to_string(), Value::Str(message));
+                            self.assign_name(env, name, Value::Object(err));
+                            self.exec(env, handler)
+                        }
+                        None => Err(message),
+                    },
+                };
+                if let Some(fin) = finally {
+                    let _ = self.exec(env, fin);
+                }
+                outcome
+            }
             Stmt::Return(e) => Ok(Flow::Return(match e {
                 Some(e) => self.eval(env, e)?,
                 None => Value::Undefined,
             })),
-            Stmt::Throw(e) => Err(self.eval(env, e)?.to_display()),
+            Stmt::Throw(e) => {
+                let value = self.eval(env, e)?;
+                Err(match &value {
+                    Value::Object(map) => map
+                        .get("message")
+                        .map(|m| m.to_display())
+                        .unwrap_or_else(|| value.to_display()),
+                    _ => value.to_display(),
+                })
+            }
             Stmt::Break => Ok(Flow::Break),
             Stmt::Continue => Ok(Flow::Continue),
         }
@@ -934,6 +1401,60 @@ impl Interp {
             "String" => Value::Str(arg(0).to_display()),
             "Number" => Value::Num(arg(0).to_num()),
             "Boolean" => Value::Bool(arg(0).truthy()),
+            "encodeURIComponent" => Value::Str(percent_encode(&arg(0).to_display())),
+            "decodeURIComponent" => Value::Str(percent_decode(&arg(0).to_display())),
+            "btoa" => Value::Str(base64_encode(arg(0).to_display().as_bytes())),
+            "atob" => Value::Str(
+                String::from_utf8_lossy(&base64_decode(&arg(0).to_display())).to_string(),
+            ),
+            "Error" => {
+                let mut map = BTreeMap::new();
+                map.insert("message".to_string(), Value::Str(arg(0).to_display()));
+                Value::Object(map)
+            }
+            "RegExp" => Value::Regex(arg(0).to_display(), arg(1).to_display()),
+            _ if name.starts_with("object:") => {
+                let target = arg(0);
+                match (&name["object:".len()..], &target) {
+                    ("keys", Value::Object(map)) => {
+                        Value::Array(map.keys().map(|k| Value::Str(k.clone())).collect())
+                    }
+                    ("values", Value::Object(map)) => Value::Array(map.values().cloned().collect()),
+                    ("entries", Value::Object(map)) => Value::Array(
+                        map.iter()
+                            .map(|(k, v)| Value::Array(vec![Value::Str(k.clone()), v.clone()]))
+                            .collect(),
+                    ),
+                    ("assign", _) => {
+                        let mut out = match target {
+                            Value::Object(map) => map,
+                            _ => BTreeMap::new(),
+                        };
+                        for extra in args.iter().skip(1) {
+                            if let Value::Object(map) = extra {
+                                for (k, v) in map {
+                                    out.insert(k.clone(), v.clone());
+                                }
+                            }
+                        }
+                        Value::Object(out)
+                    }
+                    _ => Value::Undefined,
+                }
+            }
+            _ if name.starts_with("array:") => match &name["array:".len()..] {
+                "isArray" => Value::Bool(matches!(arg(0), Value::Array(_))),
+                "from" => match arg(0) {
+                    Value::Array(items) => Value::Array(items),
+                    Value::Str(text) => {
+                        Value::Array(text.chars().map(|c| Value::Str(c.to_string())).collect())
+                    }
+                    _ => Value::Array(vec![]),
+                },
+                "of" => Value::Array(args.clone()),
+                _ => Value::Undefined,
+            },
+            _ if name.starts_with("console:") => Value::Undefined,
             _ if name.starts_with("method:") => {
                 let method = &name["method:".len()..];
                 self.method(env, this.unwrap_or(Value::Undefined), method, args)?
@@ -952,6 +1473,22 @@ impl Interp {
         let arg = |i: usize| args.get(i).cloned().unwrap_or(Value::Undefined);
         Ok(match (&this, method) {
             (Value::Str(s), "split") => {
+                if let Value::Regex(pat, flags) = arg(0) {
+                    let mut out = Vec::new();
+                    let chars: Vec<char> = s.chars().collect();
+                    let mut from = 0usize;
+                    let mut last = 0usize;
+                    while let Some((start, end, _)) = regex_search(&pat, &flags, s, from) {
+                        out.push(Value::Str(chars[last..start].iter().collect()));
+                        last = end;
+                        from = if end > start { end } else { end + 1 };
+                        if from > chars.len() {
+                            break;
+                        }
+                    }
+                    out.push(Value::Str(chars[last..].iter().collect()));
+                    return Ok(Value::Array(out));
+                }
                 let sep = arg(0).to_display();
                 if sep.is_empty() {
                     Value::Array(s.chars().map(|c| Value::Str(c.to_string())).collect())
@@ -962,9 +1499,13 @@ impl Interp {
             (Value::Str(s), "trim") => Value::Str(s.trim().to_string()),
             (Value::Str(s), "toLowerCase") => Value::Str(s.to_lowercase()),
             (Value::Str(s), "toUpperCase") => Value::Str(s.to_uppercase()),
-            (Value::Str(s), "replace") => {
-                Value::Str(s.replacen(&arg(0).to_display(), &arg(1).to_display(), 1))
-            }
+            (Value::Str(s), "replace") => match arg(0) {
+                Value::Regex(pat, flags) => {
+                    let all = flags.contains('g');
+                    Value::Str(regex_replace(s, &pat, &flags, &arg(1).to_display(), all))
+                }
+                other => Value::Str(s.replacen(&other.to_display(), &arg(1).to_display(), 1)),
+            },
             (Value::Str(s), "indexOf") => Value::Num(
                 s.find(&arg(0).to_display())
                     .map(|i| i as f64)
@@ -1074,6 +1615,229 @@ impl Interp {
             ),
             (Value::Array(items), "includes") => Value::Bool(items.contains(&arg(0))),
             (Value::Array(items), "reverse") => Value::Array(items.iter().rev().cloned().collect()),
+            // --- webview-2 additions ---
+            (Value::Str(s), "startsWith") => Value::Bool(s.starts_with(&arg(0).to_display())),
+            (Value::Str(s), "endsWith") => Value::Bool(s.ends_with(&arg(0).to_display())),
+            (Value::Str(s), "repeat") => {
+                Value::Str(s.repeat((arg(0).to_num() as usize).min(100_000)))
+            }
+            (Value::Str(s), "padStart") | (Value::Str(s), "padEnd") => {
+                let target = arg(0).to_num() as usize;
+                let pad = if args.len() > 1 {
+                    arg(1).to_display()
+                } else {
+                    " ".into()
+                };
+                if s.chars().count() >= target || pad.is_empty() {
+                    Value::Str(s.clone())
+                } else {
+                    let need = target - s.chars().count();
+                    let filler: String = pad.chars().cycle().take(need).collect();
+                    Value::Str(if method == "padStart" {
+                        format!("{filler}{s}")
+                    } else {
+                        format!("{s}{filler}")
+                    })
+                }
+            }
+            (Value::Str(s), "at") => {
+                let chars: Vec<char> = s.chars().collect();
+                let i = arg(0).to_num() as i64;
+                let idx = if i < 0 { chars.len() as i64 + i } else { i };
+                if idx < 0 || idx as usize >= chars.len() {
+                    Value::Undefined
+                } else {
+                    Value::Str(chars[idx as usize].to_string())
+                }
+            }
+            (Value::Str(s), "replaceAll") => match arg(0) {
+                Value::Regex(pat, flags) => {
+                    Value::Str(regex_replace(s, &pat, &flags, &arg(1).to_display(), true))
+                }
+                other => Value::Str(s.replace(&other.to_display(), &arg(1).to_display())),
+            },
+            (Value::Str(s), "match") => match arg(0) {
+                Value::Regex(pat, flags) => {
+                    if flags.contains('g') {
+                        let mut out = Vec::new();
+                        let mut from = 0usize;
+                        while let Some((start, end, caps)) = regex_search(&pat, &flags, s, from) {
+                            out.push(Value::Str(caps[0].clone().unwrap_or_default()));
+                            from = if end > start { end } else { end + 1 };
+                            if from > s.chars().count() {
+                                break;
+                            }
+                        }
+                        if out.is_empty() {
+                            Value::Null
+                        } else {
+                            Value::Array(out)
+                        }
+                    } else {
+                        match regex_search(&pat, &flags, s, 0) {
+                            Some((_, _, caps)) => Value::Array(
+                                caps.into_iter()
+                                    .map(|c| c.map(Value::Str).unwrap_or(Value::Undefined))
+                                    .collect(),
+                            ),
+                            None => Value::Null,
+                        }
+                    }
+                }
+                _ => Value::Null,
+            },
+            (Value::Str(s), "search") => match arg(0) {
+                Value::Regex(pat, flags) => Value::Num(
+                    regex_search(&pat, &flags, s, 0)
+                        .map(|(a, _, _)| a as f64)
+                        .unwrap_or(-1.0),
+                ),
+                _ => Value::Num(-1.0),
+            },
+            (Value::Regex(pat, flags), "test") => {
+                Value::Bool(regex_search(pat, flags, &arg(0).to_display(), 0).is_some())
+            }
+            (Value::Regex(pat, flags), "exec") => {
+                match regex_search(pat, flags, &arg(0).to_display(), 0) {
+                    Some((_, _, caps)) => Value::Array(
+                        caps.into_iter()
+                            .map(|c| c.map(Value::Str).unwrap_or(Value::Undefined))
+                            .collect(),
+                    ),
+                    None => Value::Null,
+                }
+            }
+            (Value::Num(n), "toString") => {
+                let radix = if args.is_empty() {
+                    10
+                } else {
+                    arg(0).to_num() as u32
+                };
+                if radix == 10 || !(2..=36).contains(&radix) {
+                    Value::Str(Value::Num(*n).to_display())
+                } else {
+                    let mut value = (*n as i64).unsigned_abs();
+                    let digits = b"0123456789abcdefghijklmnopqrstuvwxyz";
+                    let mut out = String::new();
+                    if value == 0 {
+                        out.push('0');
+                    }
+                    while value > 0 {
+                        out.push(digits[(value % radix as u64) as usize] as char);
+                        value /= radix as u64;
+                    }
+                    if *n < 0.0 {
+                        out.push('-');
+                    }
+                    Value::Str(out.chars().rev().collect())
+                }
+            }
+            (Value::Num(n), "toFixed") => Value::Str(format!("{:.*}", arg(0).to_num() as usize, n)),
+            (Value::Array(items), "find") | (Value::Array(items), "findIndex") => {
+                let f = arg(0);
+                let mut found = Value::Undefined;
+                for (i, item) in items.iter().enumerate() {
+                    if self
+                        .call(env, &f, vec![item.clone(), Value::Num(i as f64)], None)?
+                        .truthy()
+                    {
+                        found = if method == "find" {
+                            item.clone()
+                        } else {
+                            Value::Num(i as f64)
+                        };
+                        break;
+                    }
+                }
+                if method == "findIndex" && found == Value::Undefined {
+                    Value::Num(-1.0)
+                } else {
+                    found
+                }
+            }
+            (Value::Array(items), "some") | (Value::Array(items), "every") => {
+                let f = arg(0);
+                let mut result = method == "every";
+                for (i, item) in items.iter().enumerate() {
+                    let hit = self
+                        .call(env, &f, vec![item.clone(), Value::Num(i as f64)], None)?
+                        .truthy();
+                    if method == "some" && hit {
+                        result = true;
+                        break;
+                    }
+                    if method == "every" && !hit {
+                        result = false;
+                        break;
+                    }
+                }
+                Value::Bool(result)
+            }
+            (Value::Array(items), "forEach") => {
+                let f = arg(0);
+                for (i, item) in items.iter().enumerate() {
+                    self.call(env, &f, vec![item.clone(), Value::Num(i as f64)], None)?;
+                }
+                Value::Undefined
+            }
+            (Value::Array(items), "reduce") => {
+                let f = arg(0);
+                let (mut acc, start) = if args.len() > 1 {
+                    (arg(1), 0)
+                } else {
+                    (items.first().cloned().unwrap_or(Value::Undefined), 1)
+                };
+                for (i, item) in items.iter().enumerate().skip(start) {
+                    acc =
+                        self.call(env, &f, vec![acc, item.clone(), Value::Num(i as f64)], None)?;
+                }
+                acc
+            }
+            (Value::Array(items), "concat") => {
+                let mut out = items.clone();
+                for extra in &args {
+                    match extra {
+                        Value::Array(values) => out.extend(values.iter().cloned()),
+                        other => out.push(other.clone()),
+                    }
+                }
+                Value::Array(out)
+            }
+            (Value::Array(items), "flat") => {
+                let mut out = Vec::new();
+                for item in items {
+                    match item {
+                        Value::Array(values) => out.extend(values.iter().cloned()),
+                        other => out.push(other.clone()),
+                    }
+                }
+                Value::Array(out)
+            }
+            (Value::Array(items), "at") => {
+                let i = arg(0).to_num() as i64;
+                let idx = if i < 0 { items.len() as i64 + i } else { i };
+                if idx < 0 || idx as usize >= items.len() {
+                    Value::Undefined
+                } else {
+                    items[idx as usize].clone()
+                }
+            }
+            (Value::Array(items), "push") => Value::Num((items.len() + args.len()) as f64),
+            (Value::Array(items), "pop") => items.last().cloned().unwrap_or(Value::Undefined),
+            (Value::Array(items), "shift") => items.first().cloned().unwrap_or(Value::Undefined),
+            (Value::Array(items), "unshift") => Value::Num((items.len() + args.len()) as f64),
+            (Value::Array(items), "splice") => {
+                let start = (arg(0).to_num() as i64).clamp(0, items.len() as i64) as usize;
+                let delete = if args.len() > 1 {
+                    (arg(1).to_num() as i64).clamp(0, (items.len() - start) as i64) as usize
+                } else {
+                    items.len() - start
+                };
+                Value::Array(items[start..start + delete].to_vec())
+            }
+            (Value::Object(map), "hasOwnProperty") => {
+                Value::Bool(map.contains_key(&arg(0).to_display()))
+            }
             _ => Value::Undefined,
         })
     }
@@ -1096,6 +1860,19 @@ impl Interp {
                 Value::Native(Box::leak(format!("math:{name}").into_boxed_str()))
             }
             Value::Native("String") if name == "fromCharCode" => Value::Native("fromCharCode"),
+            Value::Native("Object") => {
+                Value::Native(Box::leak(format!("object:{name}").into_boxed_str()))
+            }
+            Value::Native("Array") => {
+                Value::Native(Box::leak(format!("array:{name}").into_boxed_str()))
+            }
+            Value::Native("console") => {
+                Value::Native(Box::leak(format!("console:{name}").into_boxed_str()))
+            }
+            Value::Regex(pat, _) if name == "source" => Value::Str(pat.clone()),
+            Value::Regex(..) | Value::Num(_) | Value::Bool(_) => {
+                Value::Native(Box::leak(format!("method:{name}").into_boxed_str()))
+            }
             _ => Value::Undefined,
         }
     }
@@ -1108,14 +1885,64 @@ impl Interp {
             Expr::Array(items) => {
                 let mut out = Vec::new();
                 for item in items {
-                    out.push(self.eval(env, item)?);
+                    match item {
+                        Expr::Spread(inner) => match self.eval(env, inner)? {
+                            Value::Array(values) => out.extend(values),
+                            Value::Str(text) => {
+                                out.extend(text.chars().map(|c| Value::Str(c.to_string())))
+                            }
+                            _ => {}
+                        },
+                        other => out.push(self.eval(env, other)?),
+                    }
                 }
                 Value::Array(out)
+            }
+            Expr::Spread(inner) => self.eval(env, inner)?,
+            Expr::New(callee, arg_exprs) => {
+                let func = self.eval(env, callee)?;
+                let mut args = Vec::new();
+                for a in arg_exprs {
+                    args.push(self.eval(env, a)?);
+                }
+                match &func {
+                    Value::Native("RegExp") => Value::Regex(
+                        args.first()
+                            .cloned()
+                            .unwrap_or(Value::Undefined)
+                            .to_display(),
+                        args.get(1)
+                            .cloned()
+                            .unwrap_or(Value::Undefined)
+                            .to_display(),
+                    ),
+                    Value::Native("Error") => {
+                        let mut map = BTreeMap::new();
+                        map.insert(
+                            "message".to_string(),
+                            Value::Str(
+                                args.first()
+                                    .cloned()
+                                    .unwrap_or(Value::Undefined)
+                                    .to_display(),
+                            ),
+                        );
+                        Value::Object(map)
+                    }
+                    Value::Native("Array") => Value::Array(args),
+                    _ => self.call(env, &func, args, None)?,
+                }
             }
             Expr::Object(pairs) => {
                 let mut map = BTreeMap::new();
                 for (k, v) in pairs {
-                    map.insert(k.clone(), self.eval(env, v)?);
+                    if k == "..." {
+                        if let Value::Object(extra) = self.eval(env, v)? {
+                            map.extend(extra);
+                        }
+                    } else {
+                        map.insert(k.clone(), self.eval(env, v)?);
+                    }
                 }
                 Value::Object(map)
             }
@@ -1134,6 +1961,7 @@ impl Interp {
                             Value::Bool(_) => "boolean",
                             Value::Undefined => "undefined",
                             Value::Func(_) | Value::Native(_) => "function",
+                            Value::Regex(..) => "object",
                             _ => "object",
                         }
                         .into(),
@@ -1152,6 +1980,14 @@ impl Interp {
                 if *op == "&&" {
                     let l = self.eval(env, lhs)?;
                     return if l.truthy() {
+                        self.eval(env, rhs)
+                    } else {
+                        Ok(l)
+                    };
+                }
+                if *op == "??" {
+                    let l = self.eval(env, lhs)?;
+                    return if matches!(l, Value::Null | Value::Undefined) {
                         self.eval(env, rhs)
                     } else {
                         Ok(l)
@@ -1183,6 +2019,26 @@ impl Interp {
                     "&" => Value::Num(((l.to_num() as i64) & (r.to_num() as i64)) as f64),
                     "|" => Value::Num(((l.to_num() as i64) | (r.to_num() as i64)) as f64),
                     "^" => Value::Num(((l.to_num() as i64) ^ (r.to_num() as i64)) as f64),
+                    "<<" => Value::Num(((l.to_num() as i64) << ((r.to_num() as u32) & 31)) as f64),
+                    ">>" => Value::Num(((l.to_num() as i64) >> ((r.to_num() as u32) & 31)) as f64),
+                    ">>>" => Value::Num(
+                        (((l.to_num() as i64) as u64) >> ((r.to_num() as u32) & 31)) as f64,
+                    ),
+                    "in" => Value::Bool(match &r {
+                        Value::Object(map) => map.contains_key(&l.to_display()),
+                        Value::Array(items) => {
+                            l.to_num() >= 0.0 && (l.to_num() as usize) < items.len()
+                        }
+                        _ => false,
+                    }),
+                    "instanceof" => Value::Bool(matches!(
+                        (&l, &r),
+                        (Value::Array(_), Value::Native("Array"))
+                            | (Value::Str(_), Value::Native("String"))
+                            | (Value::Num(_), Value::Native("Number"))
+                            | (Value::Regex(..), Value::Native("RegExp"))
+                            | (Value::Object(_), Value::Native("Object"))
+                    )),
                     "==" | "===" => Value::Bool(l == r || l.to_num() == r.to_num()),
                     "!=" | "!==" => Value::Bool(!(l == r || l.to_num() == r.to_num())),
                     "<" => Value::Bool(l.to_num() < r.to_num()),
@@ -1221,7 +2077,13 @@ impl Interp {
                 };
                 let mut args = Vec::new();
                 for a in arg_exprs {
-                    args.push(self.eval(env, a)?);
+                    match a {
+                        Expr::Spread(inner) => match self.eval(env, inner)? {
+                            Value::Array(values) => args.extend(values),
+                            other => args.push(other),
+                        },
+                        other => args.push(self.eval(env, other)?),
+                    }
                 }
                 if let Value::Native(name) = &func {
                     if let Some(json_method) = name.strip_prefix("json:") {
@@ -1265,7 +2127,65 @@ impl Interp {
                         ));
                     }
                 }
-                self.call(env, &func, args, this)?
+                let result = self.call(env, &func, args.clone(), this.clone())?;
+                // Mutating array methods write back to the variable.
+                if let Expr::Member(obj, name) = callee.as_ref() {
+                    if let Expr::Ident(var) = obj.as_ref() {
+                        if let Some(Value::Array(items)) = &this {
+                            let mutated: Option<Vec<Value>> = match name.as_str() {
+                                "push" => {
+                                    let mut v = items.clone();
+                                    v.extend(args.iter().cloned());
+                                    Some(v)
+                                }
+                                "pop" => {
+                                    let mut v = items.clone();
+                                    v.pop();
+                                    Some(v)
+                                }
+                                "shift" => {
+                                    let mut v = items.clone();
+                                    if !v.is_empty() {
+                                        v.remove(0);
+                                    }
+                                    Some(v)
+                                }
+                                "unshift" => {
+                                    let mut v = args.clone();
+                                    v.extend(items.iter().cloned());
+                                    Some(v)
+                                }
+                                "splice" => {
+                                    let start =
+                                        (args.first().cloned().unwrap_or(Value::Undefined).to_num()
+                                            as i64)
+                                            .clamp(0, items.len() as i64)
+                                            as usize;
+                                    let delete = if args.len() > 1 {
+                                        (args[1].to_num() as i64)
+                                            .clamp(0, (items.len() - start) as i64)
+                                            as usize
+                                    } else {
+                                        items.len() - start
+                                    };
+                                    let mut v: Vec<Value> = items[..start].to_vec();
+                                    v.extend(args.iter().skip(2).cloned());
+                                    v.extend(items[start + delete..].iter().cloned());
+                                    Some(v)
+                                }
+                                "sort" | "reverse" => match &result {
+                                    Value::Array(v) => Some(v.clone()),
+                                    _ => None,
+                                },
+                                _ => None,
+                            };
+                            if let Some(v) = mutated {
+                                self.assign_name(env, var, Value::Array(v));
+                            }
+                        }
+                    }
+                }
+                result
             }
             Expr::Assign(target, value_expr) => {
                 let value = self.eval(env, value_expr)?;
@@ -1319,4 +2239,576 @@ pub fn eval(script: &str) -> Result<String, String> {
         Flow::Normal(v) | Flow::Return(v) => Ok(v.to_display()),
         _ => Ok("undefined".into()),
     }
+}
+
+// --- Mini regex engine (subset) -------------------------------------------
+// Supports literals, ., classes [a-z]/[^..], escapes \d\w\s\D\W\S and
+// escaped punctuation, quantifiers * + ? {n} {n,} {n,m} (greedy + lazy),
+// anchors ^ $, groups (capturing and (?:..)), alternation |. Backtracking
+// with a step cap; catastrophic patterns fail clean instead of hanging.
+
+#[derive(Debug, Clone)]
+enum ReNode {
+    Char(char),
+    Any,
+    Class {
+        negated: bool,
+        ranges: Vec<(char, char)>,
+        kinds: Vec<char>,
+    },
+    Start,
+    End,
+    Group(Option<usize>, Vec<Vec<ReNode>>),
+    Repeat(Box<ReNode>, usize, Option<usize>, bool),
+}
+
+struct ReParser {
+    chars: Vec<char>,
+    pos: usize,
+    groups: usize,
+}
+
+impl ReParser {
+    fn peek(&self) -> Option<char> {
+        self.chars.get(self.pos).copied()
+    }
+    fn next(&mut self) -> Option<char> {
+        let c = self.peek();
+        self.pos += 1;
+        c
+    }
+    fn parse_alt(&mut self) -> Result<Vec<Vec<ReNode>>, String> {
+        let mut alts = vec![self.parse_seq()?];
+        while self.peek() == Some('|') {
+            self.pos += 1;
+            alts.push(self.parse_seq()?);
+        }
+        Ok(alts)
+    }
+    fn parse_seq(&mut self) -> Result<Vec<ReNode>, String> {
+        let mut nodes = Vec::new();
+        while let Some(c) = self.peek() {
+            if c == '|' || c == ')' {
+                break;
+            }
+            let atom = self.parse_atom()?;
+            let atom = match self.peek() {
+                Some('*') => {
+                    self.pos += 1;
+                    let lazy = self.eat_lazy();
+                    ReNode::Repeat(Box::new(atom), 0, None, lazy)
+                }
+                Some('+') => {
+                    self.pos += 1;
+                    let lazy = self.eat_lazy();
+                    ReNode::Repeat(Box::new(atom), 1, None, lazy)
+                }
+                Some('?') => {
+                    self.pos += 1;
+                    let lazy = self.eat_lazy();
+                    ReNode::Repeat(Box::new(atom), 0, Some(1), lazy)
+                }
+                Some('{') => {
+                    let save = self.pos;
+                    self.pos += 1;
+                    let mut min_s = String::new();
+                    while self.peek().is_some_and(|c| c.is_ascii_digit()) {
+                        min_s.push(self.next().unwrap());
+                    }
+                    let mut max: Option<Option<usize>> = None;
+                    if self.peek() == Some(',') {
+                        self.pos += 1;
+                        let mut max_s = String::new();
+                        while self.peek().is_some_and(|c| c.is_ascii_digit()) {
+                            max_s.push(self.next().unwrap());
+                        }
+                        max = Some(if max_s.is_empty() {
+                            None
+                        } else {
+                            max_s.parse().ok()
+                        });
+                    }
+                    if self.peek() == Some('}') && !min_s.is_empty() {
+                        self.pos += 1;
+                        let min: usize = min_s.parse().unwrap_or(0);
+                        let max = match max {
+                            None => Some(min),
+                            Some(m) => m,
+                        };
+                        let lazy = self.eat_lazy();
+                        ReNode::Repeat(Box::new(atom), min, max, lazy)
+                    } else {
+                        self.pos = save;
+                        atom
+                    }
+                }
+                _ => atom,
+            };
+            nodes.push(atom);
+        }
+        Ok(nodes)
+    }
+    fn eat_lazy(&mut self) -> bool {
+        if self.peek() == Some('?') {
+            self.pos += 1;
+            true
+        } else {
+            false
+        }
+    }
+    fn parse_atom(&mut self) -> Result<ReNode, String> {
+        match self.next() {
+            Some('.') => Ok(ReNode::Any),
+            Some('^') => Ok(ReNode::Start),
+            Some('$') => Ok(ReNode::End),
+            Some('(') => {
+                let capturing = if self.peek() == Some('?') {
+                    self.pos += 1;
+                    if self.peek() == Some(':') {
+                        self.pos += 1;
+                    }
+                    false
+                } else {
+                    true
+                };
+                let index = if capturing {
+                    self.groups += 1;
+                    Some(self.groups)
+                } else {
+                    None
+                };
+                let alts = self.parse_alt()?;
+                if self.next() != Some(')') {
+                    return Err("unterminated group".into());
+                }
+                Ok(ReNode::Group(index, alts))
+            }
+            Some('[') => {
+                let negated = if self.peek() == Some('^') {
+                    self.pos += 1;
+                    true
+                } else {
+                    false
+                };
+                let mut ranges = Vec::new();
+                let mut kinds = Vec::new();
+                let mut first = true;
+                loop {
+                    match self.next() {
+                        None => return Err("unterminated class".into()),
+                        Some(']') if !first => break,
+                        Some('\\') => match self.next() {
+                            Some(k @ ('d' | 'w' | 's' | 'D' | 'W' | 'S')) => kinds.push(k),
+                            Some(c) => ranges.push((c, c)),
+                            None => return Err("bad escape".into()),
+                        },
+                        Some(c) => {
+                            if self.peek() == Some('-')
+                                && self.chars.get(self.pos + 1).is_some_and(|n| *n != ']')
+                            {
+                                self.pos += 1;
+                                let hi = self.next().unwrap();
+                                ranges.push((c, hi));
+                            } else {
+                                ranges.push((c, c));
+                            }
+                        }
+                    }
+                    first = false;
+                }
+                Ok(ReNode::Class {
+                    negated,
+                    ranges,
+                    kinds,
+                })
+            }
+            Some('\\') => match self.next() {
+                Some(k @ ('d' | 'w' | 's' | 'D' | 'W' | 'S')) => Ok(ReNode::Class {
+                    negated: false,
+                    ranges: vec![],
+                    kinds: vec![k],
+                }),
+                Some('n') => Ok(ReNode::Char('\n')),
+                Some('t') => Ok(ReNode::Char('\t')),
+                Some('r') => Ok(ReNode::Char('\r')),
+                Some(c) => Ok(ReNode::Char(c)),
+                None => Err("bad escape".into()),
+            },
+            Some(c) => Ok(ReNode::Char(c)),
+            None => Err("unexpected end of pattern".into()),
+        }
+    }
+}
+
+fn class_matches(
+    negated: bool,
+    ranges: &[(char, char)],
+    kinds: &[char],
+    c: char,
+    ci: bool,
+) -> bool {
+    let kind_ok = |k: char| match k {
+        'd' => c.is_ascii_digit(),
+        'D' => !c.is_ascii_digit(),
+        'w' => c.is_ascii_alphanumeric() || c == '_',
+        'W' => !(c.is_ascii_alphanumeric() || c == '_'),
+        's' => c.is_whitespace(),
+        'S' => !c.is_whitespace(),
+        _ => false,
+    };
+    let mut hit = kinds.iter().any(|k| kind_ok(*k))
+        || ranges.iter().any(|(lo, hi)| {
+            (*lo <= c && c <= *hi)
+                || (ci
+                    && lo.to_ascii_lowercase() <= c.to_ascii_lowercase()
+                    && c.to_ascii_lowercase() <= hi.to_ascii_lowercase())
+        });
+    if negated {
+        hit = !hit;
+    }
+    hit
+}
+
+type Captures = Vec<Option<(usize, usize)>>;
+
+fn re_match_seq(
+    nodes: &[ReNode],
+    text: &[char],
+    pos: usize,
+    caps: &mut Captures,
+    ci: bool,
+    steps: &mut u64,
+) -> Option<usize> {
+    *steps += 1;
+    if *steps > 500_000 {
+        return None;
+    }
+    let Some((node, rest)) = nodes.split_first() else {
+        return Some(pos);
+    };
+    match node {
+        ReNode::Char(c) => {
+            let ok = text
+                .get(pos)
+                .is_some_and(|t| t == c || (ci && t.eq_ignore_ascii_case(c)));
+            if ok {
+                re_match_seq(rest, text, pos + 1, caps, ci, steps)
+            } else {
+                None
+            }
+        }
+        ReNode::Any => {
+            if pos < text.len() && text[pos] != '\n' {
+                re_match_seq(rest, text, pos + 1, caps, ci, steps)
+            } else {
+                None
+            }
+        }
+        ReNode::Class {
+            negated,
+            ranges,
+            kinds,
+        } => {
+            let ok = text
+                .get(pos)
+                .is_some_and(|t| class_matches(*negated, ranges, kinds, *t, ci));
+            if ok {
+                re_match_seq(rest, text, pos + 1, caps, ci, steps)
+            } else {
+                None
+            }
+        }
+        ReNode::Start => {
+            if pos == 0 {
+                re_match_seq(rest, text, pos, caps, ci, steps)
+            } else {
+                None
+            }
+        }
+        ReNode::End => {
+            if pos == text.len() {
+                re_match_seq(rest, text, pos, caps, ci, steps)
+            } else {
+                None
+            }
+        }
+        ReNode::Group(index, alts) => {
+            for alt in alts {
+                let mut trial = caps.clone();
+                // Match the group body first for the capture span, then rest.
+                if let Some(body_end) = re_match_seq(alt, text, pos, &mut trial, ci, steps) {
+                    if let Some(i) = index {
+                        if *i >= trial.len() {
+                            trial.resize(i + 1, None);
+                        }
+                        trial[*i] = Some((pos, body_end));
+                    }
+                    if let Some(end) = re_match_seq(rest, text, body_end, &mut trial, ci, steps) {
+                        *caps = trial;
+                        return Some(end);
+                    }
+                }
+            }
+            None
+        }
+        ReNode::Repeat(inner, min, max, lazy) => {
+            #[allow(clippy::too_many_arguments)]
+            fn rep(
+                inner: &ReNode,
+                rest: &[ReNode],
+                text: &[char],
+                pos: usize,
+                count: usize,
+                min: usize,
+                max: Option<usize>,
+                lazy: bool,
+                caps: &mut Captures,
+                ci: bool,
+                steps: &mut u64,
+            ) -> Option<usize> {
+                *steps += 1;
+                if *steps > 500_000 {
+                    return None;
+                }
+                let can_more = max.map(|m| count < m).unwrap_or(true);
+                let try_more = |caps: &mut Captures, steps: &mut u64| -> Option<usize> {
+                    if !can_more {
+                        return None;
+                    }
+                    let mut trial = caps.clone();
+                    let next = re_match_seq(
+                        std::slice::from_ref(inner),
+                        text,
+                        pos,
+                        &mut trial,
+                        ci,
+                        steps,
+                    )?;
+                    if next == pos && count >= min {
+                        return None;
+                    }
+                    let end = rep(
+                        inner,
+                        rest,
+                        text,
+                        next,
+                        count + 1,
+                        min,
+                        max,
+                        lazy,
+                        &mut trial,
+                        ci,
+                        steps,
+                    )?;
+                    *caps = trial;
+                    Some(end)
+                };
+                if lazy {
+                    if count >= min {
+                        let mut trial = caps.clone();
+                        if let Some(end) = re_match_seq(rest, text, pos, &mut trial, ci, steps) {
+                            *caps = trial;
+                            return Some(end);
+                        }
+                    }
+                    try_more(caps, steps)
+                } else {
+                    if let Some(end) = try_more(caps, steps) {
+                        return Some(end);
+                    }
+                    if count >= min {
+                        let mut trial = caps.clone();
+                        if let Some(end) = re_match_seq(rest, text, pos, &mut trial, ci, steps) {
+                            *caps = trial;
+                            return Some(end);
+                        }
+                    }
+                    None
+                }
+            }
+            rep(
+                inner, rest, text, pos, 0, *min, *max, *lazy, caps, ci, steps,
+            )
+        }
+    }
+}
+
+/// Find the first match at or after `from` (char index). Returns
+/// (start, end, captures) in char indices; capture 0 is the whole match.
+pub fn regex_search(
+    pattern: &str,
+    flags: &str,
+    text: &str,
+    from: usize,
+) -> Option<(usize, usize, Vec<Option<String>>)> {
+    let mut parser = ReParser {
+        chars: pattern.chars().collect(),
+        pos: 0,
+        groups: 0,
+    };
+    let alts = parser.parse_alt().ok()?;
+    let chars: Vec<char> = text.chars().collect();
+    let ci = flags.contains('i');
+    let anchored = pattern.starts_with('^');
+    let mut steps = 0u64;
+    for start in from..=chars.len() {
+        for alt in &alts {
+            let mut caps: Captures = vec![None; parser.groups + 1];
+            if let Some(end) = re_match_seq(alt, &chars, start, &mut caps, ci, &mut steps) {
+                caps[0] = Some((start, end));
+                let captures = caps
+                    .iter()
+                    .map(|c| c.map(|(a, b)| chars[a..b].iter().collect::<String>()))
+                    .collect();
+                return Some((start, end, captures));
+            }
+        }
+        if anchored {
+            break;
+        }
+    }
+    None
+}
+
+pub fn regex_replace(
+    text: &str,
+    pattern: &str,
+    flags: &str,
+    replacement: &str,
+    all: bool,
+) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::new();
+    let mut from = 0usize;
+    let mut last = 0usize;
+    while let Some((start, end, caps)) = regex_search(pattern, flags, text, from) {
+        out.extend(&chars[last..start]);
+        // $1..$9 and $& substitution.
+        let mut rep = String::new();
+        let mut rchars = replacement.chars().peekable();
+        while let Some(c) = rchars.next() {
+            if c == '$' {
+                match rchars.peek() {
+                    Some('&') => {
+                        rchars.next();
+                        rep.push_str(caps[0].as_deref().unwrap_or(""));
+                    }
+                    Some(d) if d.is_ascii_digit() => {
+                        let idx = rchars.next().unwrap() as usize - '0' as usize;
+                        if let Some(Some(cap)) = caps.get(idx) {
+                            rep.push_str(cap);
+                        }
+                    }
+                    _ => rep.push('$'),
+                }
+            } else {
+                rep.push(c);
+            }
+        }
+        out.push_str(&rep);
+        last = end;
+        if !all {
+            break;
+        }
+        from = if end > start { end } else { end + 1 };
+        if from > chars.len() {
+            break;
+        }
+    }
+    out.extend(&chars[last..]);
+    out
+}
+
+fn percent_encode(text: &str) -> String {
+    let mut out = String::new();
+    for b in text.bytes() {
+        match b {
+            b'A'..=b'Z'
+            | b'a'..=b'z'
+            | b'0'..=b'9'
+            | b'-'
+            | b'_'
+            | b'.'
+            | b'~'
+            | b'!'
+            | b'*'
+            | b'\''
+            | b'('
+            | b')' => out.push(b as char),
+            _ => out += &format!("%{b:02X}"),
+        }
+    }
+    out
+}
+
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Ok(v) = u8::from_str_radix(&text[i + 1..i + 3], 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).to_string()
+}
+
+fn base64_encode(data: &[u8]) -> String {
+    const TABLE: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for chunk in data.chunks(3) {
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
+        out.push(TABLE[(b[0] >> 2) as usize] as char);
+        out.push(TABLE[(((b[0] & 3) << 4) | (b[1] >> 4)) as usize] as char);
+        out.push(if chunk.len() > 1 {
+            TABLE[(((b[1] & 15) << 2) | (b[2] >> 6)) as usize] as char
+        } else {
+            '='
+        });
+        out.push(if chunk.len() > 2 {
+            TABLE[(b[2] & 63) as usize] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+fn base64_decode(text: &str) -> Vec<u8> {
+    fn val(c: u8) -> Option<u32> {
+        match c {
+            b'A'..=b'Z' => Some((c - b'A') as u32),
+            b'a'..=b'z' => Some((c - b'a' + 26) as u32),
+            b'0'..=b'9' => Some((c - b'0' + 52) as u32),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }
+    }
+    let mut out = Vec::new();
+    let mut acc = 0u32;
+    let mut bits = 0;
+    for c in text.bytes() {
+        if c == b'=' {
+            break;
+        }
+        let Some(v) = val(c) else { continue };
+        acc = (acc << 6) | v;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+        }
+    }
+    out
 }

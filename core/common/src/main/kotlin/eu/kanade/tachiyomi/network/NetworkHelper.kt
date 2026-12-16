@@ -24,7 +24,7 @@ import kotlin.random.Random
     private val context: Context,
     private val preferences: NetworkPreferences,
     // KMK --> webview sector
-    private val rustWebFetch: ((String, String) -> List<String>?)? = null,
+    private val rustWebFetch: ((String, String, String) -> List<String>?)? = null,
     // KMK <-- webview sector
 ) {
 
