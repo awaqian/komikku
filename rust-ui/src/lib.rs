@@ -5,6 +5,13 @@
 //! existing rust-core batch APIs (library filter, source parse, reader
 //! prefetch) will feed real data instead of the demo rows.
 
+pub mod screens;
+pub use screens::{
+    demo_detail, demo_home, demo_reader, ChapterDownload, ChapterEntry, ChapterFilter, ChapterSort,
+    ContinueReading, DisplayMode, HomeModel, LibraryEntry, LibraryScreenModel, LibrarySort,
+    MangaDetailModel, ReaderScreenModel, ReadingMode, TranslateBubble, UpdateEntry,
+};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MangaEntry {
     pub title: String,
@@ -49,7 +56,9 @@ impl LibraryModel {
 fn contains_ignore_case(haystack: &str, needle_lower: &str) -> bool {
     if haystack.is_ascii() && needle_lower.is_ascii() {
         let (h, n) = (haystack.as_bytes(), needle_lower.as_bytes());
-        if n.is_empty() { return true; }
+        if n.is_empty() {
+            return true;
+        }
         return h.windows(n.len()).any(|w| w.eq_ignore_ascii_case(n));
     }
     haystack.to_lowercase().contains(needle_lower)
@@ -118,9 +127,21 @@ pub fn demo_library() -> LibraryModel {
     LibraryModel {
         query: String::new(),
         entries: vec![
-            MangaEntry { title: "Demo Manga A".into(), unread: 3, downloaded: 12 },
-            MangaEntry { title: "Demo Manga B".into(), unread: 0, downloaded: 40 },
-            MangaEntry { title: "Sample Series C".into(), unread: 17, downloaded: 2 },
+            MangaEntry {
+                title: "Demo Manga A".into(),
+                unread: 3,
+                downloaded: 12,
+            },
+            MangaEntry {
+                title: "Demo Manga B".into(),
+                unread: 0,
+                downloaded: 40,
+            },
+            MangaEntry {
+                title: "Sample Series C".into(),
+                unread: 17,
+                downloaded: 2,
+            },
         ],
     }
 }
@@ -128,9 +149,21 @@ pub fn demo_library() -> LibraryModel {
 pub fn demo_browse() -> BrowseModel {
     BrowseModel {
         sources: vec![
-            SourceEntry { name: "MangaDex".into(), lang: "en".into(), pinned: true },
-            SourceEntry { name: "Local source".into(), lang: "all".into(), pinned: false },
-            SourceEntry { name: "Mangabat".into(), lang: "en".into(), pinned: false },
+            SourceEntry {
+                name: "MangaDex".into(),
+                lang: "en".into(),
+                pinned: true,
+            },
+            SourceEntry {
+                name: "Local source".into(),
+                lang: "all".into(),
+                pinned: false,
+            },
+            SourceEntry {
+                name: "Mangabat".into(),
+                lang: "en".into(),
+                pinned: false,
+            },
         ],
     }
 }
@@ -139,17 +172,34 @@ pub fn demo_browse() -> BrowseModel {
 /// is runnable/testable offline. The Slint shell lives in `slint/`.
 pub fn run() -> Result<(), std::io::Error> {
     let library = demo_library();
-    println!("Library ({} visible, {} unread)", library.visible().len(), library.total_unread());
+    println!(
+        "Library ({} visible, {} unread)",
+        library.visible().len(),
+        library.total_unread()
+    );
     for e in library.visible() {
-        println!("  {} - {} unread, {} downloaded", e.title, e.unread, e.downloaded);
+        println!(
+            "  {} - {} unread, {} downloaded",
+            e.title, e.unread, e.downloaded
+        );
     }
     println!("Browse");
     for s in demo_browse().ordered() {
-        println!("  {} [{}]{}", s.name, s.lang, if s.pinned { " pinned" } else { "" });
+        println!(
+            "  {} [{}]{}",
+            s.name,
+            s.lang,
+            if s.pinned { " pinned" } else { "" }
+        );
     }
     let mut reader = ReaderModel::new(35);
     reader.next_page();
-    println!("Reader page {}/{} prefetch {:?}", reader.page + 1, reader.page_count, reader.prefetch_window(2));
+    println!(
+        "Reader page {}/{} prefetch {:?}",
+        reader.page + 1,
+        reader.page_count,
+        reader.prefetch_window(2)
+    );
     Ok(())
 }
 
@@ -174,8 +224,16 @@ mod tests {
         let m = LibraryModel {
             query: String::new(),
             entries: vec![
-                MangaEntry { title: "a".into(), unread: -5, downloaded: 0 },
-                MangaEntry { title: "b".into(), unread: 7, downloaded: 0 },
+                MangaEntry {
+                    title: "a".into(),
+                    unread: -5,
+                    downloaded: 0,
+                },
+                MangaEntry {
+                    title: "b".into(),
+                    unread: 7,
+                    downloaded: 0,
+                },
             ],
         };
         assert_eq!(m.total_unread(), 7);
@@ -185,9 +243,21 @@ mod tests {
     fn browse_pinned_first_then_alpha() {
         let m = BrowseModel {
             sources: vec![
-                SourceEntry { name: "zeta".into(), lang: "en".into(), pinned: false },
-                SourceEntry { name: "Beta".into(), lang: "en".into(), pinned: true },
-                SourceEntry { name: "alpha".into(), lang: "en".into(), pinned: false },
+                SourceEntry {
+                    name: "zeta".into(),
+                    lang: "en".into(),
+                    pinned: false,
+                },
+                SourceEntry {
+                    name: "Beta".into(),
+                    lang: "en".into(),
+                    pinned: true,
+                },
+                SourceEntry {
+                    name: "alpha".into(),
+                    lang: "en".into(),
+                    pinned: false,
+                },
             ],
         };
         let names: Vec<&str> = m.ordered().iter().map(|s| s.name.as_str()).collect();
@@ -208,9 +278,15 @@ mod tests {
 
     #[test]
     fn reader_prefetch_window_clamps_and_excludes_current() {
-        let r = ReaderModel { page: 0, page_count: 10 };
+        let r = ReaderModel {
+            page: 0,
+            page_count: 10,
+        };
         assert_eq!(r.prefetch_window(2), [1, 2]);
-        let r = ReaderModel { page: 9, page_count: 10 };
+        let r = ReaderModel {
+            page: 9,
+            page_count: 10,
+        };
         assert_eq!(r.prefetch_window(2), [7, 8]);
         let r = ReaderModel::new(0);
         assert_eq!(r.page_count, 1);
