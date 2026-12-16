@@ -166,10 +166,15 @@ class AndroidSourceManager(
                     // WASM source modules berdampingan with APK extensions:
                     // an installed extension with the same id wins, the WASM
                     // module is the fallback when no extension provides it.
+                    // KMK full100-wasm2 -->
+                    // A module whose manifest sets preferWasm replaces the
+                    // APK extension instead: staged removal of the APK
+                    // extension loader, one proven source at a time.
+                    // KMK full100-wasm2 <--
                     runCatching { WasmSourceCatalog.load(context) }
                         .getOrDefault(emptyList())
                         .forEach { wasmSource ->
-                            if (!mutableMap.containsKey(wasmSource.id)) {
+                            if (wasmSource.preferWasm || !mutableMap.containsKey(wasmSource.id)) {
                                 mutableMap[wasmSource.id] = wasmSource
                                 registerStubSource(StubSource.from(wasmSource))
                             }

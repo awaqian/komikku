@@ -37,3 +37,12 @@ extension with the same source id when one is installed.
   Build: `cargo build --release --target wasm32-unknown-unknown`, copy the
   `.wasm` to `app/src/main/assets/wasm-sources/mangabat.wasm` (bundled) or
   `filesDir/wasm-sources/` (user-installed catalogue).
+- `mangadex/` — MangaDex via `api.mangadex.org` JSON (popular/latest/search,
+  details, chapter feed, at-home pages). Bundled asset `mangadex.wasm`.
+- `asurascans/` — Asura Scans (`asuracomic.net`) HTML listing/details/
+  chapters/pages. Bundled asset `asurascans.wasm`.
+
+Manifest `"preferWasm": true` makes a module replace the APK extension with
+the same source id (default: extension wins, WASM is fallback). Flipping
+sources one by one after live tests is the staged path to deleting the APK
+extension loader (`ExtensionLoader.kt` + installer/manager UI).

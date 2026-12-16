@@ -40,6 +40,17 @@ class WasmSource(
     override val versionId: Int = manifest.optInt("versionId", 1)
     override val supportsLatest: Boolean = manifest.optBoolean("supportsLatest", false)
 
+    // KMK full100-wasm2 -->
+    /**
+     * Manifest opt-in (`"preferWasm": true`): this module replaces the APK
+     * extension with the same source id instead of falling back behind it.
+     * This is the staged path to removing the APK extension loader: a source
+     * flips to WASM-first once its module passes live tests, and the loader
+     * can be deleted when every installed source has a WASM module.
+     */
+    val preferWasm: Boolean = manifest.optBoolean("preferWasm", false)
+    // KMK full100-wasm2 <--
+
     private val mirrors: List<String> = manifest.optJSONArray("mirrors").toStringList()
         .ifEmpty { listOf(baseUrl) }
     private val retryCodes: Set<Int> = manifest.optJSONArray("retryCodes").toIntSet()
