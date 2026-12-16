@@ -65,6 +65,10 @@ import eu.kanade.tachiyomi.core.rust.uniffi.dedupDetectNewChaptersBatch as rustD
 import eu.kanade.tachiyomi.core.rust.uniffi.dedupDuplicateChapterNumbersBatch as rustDedupDuplicateChapterNumbers
 import eu.kanade.tachiyomi.core.rust.uniffi.dedupDuplicateMangaGroupsBatch as rustDedupDuplicateMangaGroups
 import eu.kanade.tachiyomi.core.rust.uniffi.dedupKeepIndicesBatch as rustDedupKeepIndices
+// KMK -->
+import eu.kanade.tachiyomi.core.rust.uniffi.ChapterNameRow as UniFfiChapterNameRow
+import eu.kanade.tachiyomi.core.rust.uniffi.sourceParseChapterNumbersBatch as rustSourceParseChapterNumbers
+// KMK <--
 import eu.kanade.tachiyomi.core.rust.uniffi.detectBubbleCandidates as rustDetectBubbleCandidates
 import eu.kanade.tachiyomi.core.rust.uniffi.detectBubblesBatch as rustDetectBubblesBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.dominantColorsBatch as rustDominantColorsBatch
@@ -2006,6 +2010,22 @@ object RustCoreBridge {
             ?: return null
         return result.map { it.chapterNumber to it.indices.map { i -> i.toInt() } }
     }
+
+    // KMK -->
+    /** Chapter numbers for a whole source list in one native call; null = fallback. */
+    fun sourceParseChapterNumbers(rows: List<Triple<String, String, Double?>>): List<Double>? {
+        if (!isNativeLoaded || rows.isEmpty()) return null
+        val input = rows.map {
+            UniFfiChapterNameRow(
+                mangaTitle = it.first,
+                chapterName = it.second,
+                knownNumber = it.third ?: Double.NaN,
+            )
+        }
+        val result = runCatching { rustSourceParseChapterNumbers(input) }.getOrNull() ?: return null
+        return result.takeIf { it.size == rows.size }
+    }
+    // KMK <--
 
     private val fallbackQueue = FallbackQueue()
     private val HEX_CHARS = "0123456789abcdef".toCharArray()

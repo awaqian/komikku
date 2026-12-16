@@ -90,6 +90,12 @@ class SyncChaptersWithSource(
                 }
             }
 
+        // KMK -->
+        val rustChapterNumbers = RustCoreBridge.sourceParseChapterNumbers(
+            sourceChapters.map { Triple(manga.title, it.name, it.chapterNumber) },
+        )
+        // KMK <--
+
         // Used to not set upload date of older chapters
         // to a higher value than newer chapters
         var maxSeenUploadDate = 0L
@@ -106,11 +112,14 @@ class SyncChaptersWithSource(
             }
 
             // Recognize chapter number for the chapter.
-            val chapterNumber = ChapterRecognition.parseChapterNumber(
-                manga.title,
-                chapter.name,
-                chapter.chapterNumber,
-            )
+            // KMK -->
+            val chapterNumber = rustChapterNumbers?.takeIf { chapter.name == sourceChapter.name }?.getOrNull(sourceIndex)
+                ?: ChapterRecognition.parseChapterNumber(
+                    manga.title,
+                    chapter.name,
+                    chapter.chapterNumber,
+                )
+            // KMK <--
             chapter = chapter.copy(chapterNumber = chapterNumber)
 
             val dbChapter = if (dedupDetection != null && chapter.url == sourceChapter.url) {

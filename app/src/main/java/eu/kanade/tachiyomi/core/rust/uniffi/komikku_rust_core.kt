@@ -892,6 +892,14 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_queue_tick(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_source_format_sizes_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_source_natural_sort_keys_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_source_parse_chapter_numbers_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_source_validate_urls_batch(
+    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_sync_anilist_update_vars_batch(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_sync_chapter_diff_batch(
@@ -1081,6 +1089,14 @@ internal object UniffiLib {
     external fun uniffi_komikku_rust_core_fn_func_queue_reprioritize(`chapterId`: Long,`currentPage`: Int,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_komikku_rust_core_fn_func_queue_tick(`nextLimit`: Int,`done`: RustBuffer.ByValue,`progressChapters`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_source_format_sizes_batch(`bytes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_source_natural_sort_keys_batch(`names`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_source_parse_chapter_numbers_batch(`rows`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_source_validate_urls_batch(`urls`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_sync_anilist_update_vars_batch(`tracks`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1453,6 +1469,18 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_queue_tick() and 0xFFFF) != 11208) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_source_format_sizes_batch() and 0xFFFF) != 45) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_source_natural_sort_keys_batch() and 0xFFFF) != 38553) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_source_parse_chapter_numbers_batch() and 0xFFFF) != 12022) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_source_validate_urls_batch() and 0xFFFF) != 7999) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_sync_anilist_update_vars_batch() and 0xFFFF) != 15381) {
@@ -5925,6 +5953,49 @@ public object FfiConverterTypeTranslationProgress: FfiConverterRustBuffer<Transl
 
 
 
+data class UniFfiChapterNameRow (
+    var `mangaTitle`: kotlin.String
+    , 
+    var `chapterName`: kotlin.String
+    , 
+    var `knownNumber`: kotlin.Double
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeUniFfiChapterNameRow: FfiConverterRustBuffer<UniFfiChapterNameRow> {
+    override fun read(buf: ByteBuffer): UniFfiChapterNameRow {
+        return UniFfiChapterNameRow(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: UniFfiChapterNameRow) = (
+            FfiConverterString.allocationSize(value.`mangaTitle`) +
+            FfiConverterString.allocationSize(value.`chapterName`) +
+            FfiConverterDouble.allocationSize(value.`knownNumber`)
+    )
+
+    override fun write(value: UniFfiChapterNameRow, buf: ByteBuffer) {
+            FfiConverterString.write(value.`mangaTitle`, buf)
+            FfiConverterString.write(value.`chapterName`, buf)
+            FfiConverterDouble.write(value.`knownNumber`, buf)
+    }
+}
+
+
+
 
 /**
  * @suppress
@@ -8385,6 +8456,34 @@ public object FfiConverterSequenceTypeTranslationProgress: FfiConverterRustBuffe
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeUniFfiChapterNameRow: FfiConverterRustBuffer<List<UniFfiChapterNameRow>> {
+    override fun read(buf: ByteBuffer): List<UniFfiChapterNameRow> {
+        val len = buf.getInt()
+        return List<UniFfiChapterNameRow>(len) {
+            FfiConverterTypeUniFfiChapterNameRow.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<UniFfiChapterNameRow>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeUniFfiChapterNameRow.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<UniFfiChapterNameRow>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeUniFfiChapterNameRow.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceOptionalUInt: FfiConverterRustBuffer<List<kotlin.UInt?>> {
     override fun read(buf: ByteBuffer): List<kotlin.UInt?> {
         val len = buf.getInt()
@@ -9892,6 +9991,50 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
         FfiConverterInt.lower(`nextLimit`),
         FfiConverterSequenceTypeJobOutcome.lower(`done`),
         FfiConverterSequenceLong.lower(`progressChapters`),_status)
+}
+    )
+    }
+    
+ fun `sourceFormatSizesBatch`(`bytes`: List<kotlin.Long>): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_source_format_sizes_batch(
+    
+        
+        FfiConverterSequenceLong.lower(`bytes`),_status)
+}
+    )
+    }
+    
+ fun `sourceNaturalSortKeysBatch`(`names`: List<kotlin.String>): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_source_natural_sort_keys_batch(
+    
+        
+        FfiConverterSequenceString.lower(`names`),_status)
+}
+    )
+    }
+    
+ fun `sourceParseChapterNumbersBatch`(`rows`: List<UniFfiChapterNameRow>): List<kotlin.Double> {
+            return FfiConverterSequenceDouble.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_source_parse_chapter_numbers_batch(
+    
+        
+        FfiConverterSequenceTypeUniFfiChapterNameRow.lower(`rows`),_status)
+}
+    )
+    }
+    
+ fun `sourceValidateUrlsBatch`(`urls`: List<kotlin.String>): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_source_validate_urls_batch(
+    
+        
+        FfiConverterSequenceString.lower(`urls`),_status)
 }
     )
     }

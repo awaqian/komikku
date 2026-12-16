@@ -60,3 +60,6 @@ pub mod settings_rules;
 pub mod dedup;
 // KMK <--
 pub mod download_batch;
+// KMK -->
+pub mod source_batch;
+// KMK <--
