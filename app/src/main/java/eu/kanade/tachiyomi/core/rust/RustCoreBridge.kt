@@ -24,6 +24,8 @@ import eu.kanade.tachiyomi.core.rust.uniffi.CacheKeyRequest as UniFfiCacheKeyReq
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainChapterReadFlag as UniFfiDomainChapterReadFlag
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainRetryAttempt as UniFfiDomainRetryAttempt
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainScheduleInput as UniFfiDomainScheduleInput
+import eu.kanade.tachiyomi.core.rust.uniffi.ImageDecodePlanRequest as UniFfiImageDecodePlanRequest
+import eu.kanade.tachiyomi.core.rust.uniffi.ImagePrefetchCandidate as UniFfiImagePrefetchCandidate
 import eu.kanade.tachiyomi.core.rust.uniffi.JobOutcome as UniFfiJobOutcome
 import eu.kanade.tachiyomi.core.rust.uniffi.LumaImageInput as UniFfiLumaImageInput
 import eu.kanade.tachiyomi.core.rust.uniffi.PageDetectRequest as UniFfiPageDetectRequest
@@ -65,6 +67,8 @@ import eu.kanade.tachiyomi.core.rust.uniffi.ffiDuplicateGroupsFromLumaBatch as r
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiOpenBackup as rustOpenBackup
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiSealBackup as rustSealBackup
 import eu.kanade.tachiyomi.core.rust.uniffi.halfStartsBatch as rustHalfStartsBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.imageDecodePlansBatch as rustImageDecodePlansBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.imagePrefetchPriorityBatch as rustImagePrefetchPriorityBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubbles as rustLayoutBubbles
 import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubblesBatch as rustLayoutBubblesBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.mergeRegionsBatch as rustMergeRegionsBatch
@@ -271,6 +275,39 @@ data class RustSplitRequest(
     val inserted: Boolean,
     val invert: Boolean,
 )
+
+// KMK -->
+/** One page decode-plan question for [RustCoreBridge.imageDecodePlansBatch]. */
+data class RustImageDecodeRequest(
+    val srcWidth: Int,
+    val srcHeight: Int,
+    val targetWidth: Int = 1600,
+    val targetHeight: Int = 2400,
+    val maxDimension: Int = 0,
+    val splitWide: Boolean = false,
+    val sidePadding: Int = 0,
+)
+
+/** Planned decode for one page; rects are x/y/width/height lists. */
+data class RustImageDecodePlan(
+    val sampleSize: Int,
+    val decodedWidth: Int,
+    val decodedHeight: Int,
+    val isWide: Boolean,
+    val firstRect: List<Int>,
+    val secondRect: List<Int>,
+    val estBytes: Long,
+    val valid: Boolean,
+)
+
+/** One prefetch candidate; state 0 ready, 1 queued, 2 missing, 3 error. */
+data class RustImagePrefetchCandidate(
+    val index: Int,
+    val distance: Int,
+    val state: Int,
+    val estBytes: Long = 0,
+)
+// KMK <--
 
 /** One page of laid-out bubbles for [RustCoreBridge.placeOverlaysBatch]. */
 data class RustOverlayRequest(
@@ -1857,6 +1894,139 @@ object RustCoreBridge {
 
     private val fallbackQueue = FallbackQueue()
     private val HEX_CHARS = "0123456789abcdef".toCharArray()
+
+
+    // KMK -->
+    /**
+     * Decode sample-size/split plan for a whole page list in one crossing.
+     * Kotlin fallback mirrors the legacy OCR sample loop exactly.
+     */
+    fun imageDecodePlansBatch(requests: List<RustImageDecodeRequest>): List<RustImageDecodePlan> {
+        if (requests.isEmpty()) return emptyList()
+        if (isNativeLoaded) {
+            val result = runCatching {
+                rustImageDecodePlansBatch(
+                    requests.map {
+                        UniFfiImageDecodePlanRequest(
+                            srcWidth = it.srcWidth.coerceAtLeast(0).toUInt(),
+                            srcHeight = it.srcHeight.coerceAtLeast(0).toUInt(),
+                            targetWidth = it.targetWidth.coerceAtLeast(0).toUInt(),
+                            targetHeight = it.targetHeight.coerceAtLeast(0).toUInt(),
+                            maxDimension = it.maxDimension.coerceAtLeast(0).toUInt(),
+                            splitWide = it.splitWide,
+                            sidePadding = it.sidePadding.coerceAtLeast(0).toUInt(),
+                        )
+                    },
+                ).map {
+                    RustImageDecodePlan(
+                        sampleSize = it.sampleSize.toInt(),
+                        decodedWidth = it.decodedWidth.toInt(),
+                        decodedHeight = it.decodedHeight.toInt(),
+                        isWide = it.isWide,
+                        firstRect = it.firstRect.map { v -> v.toInt() },
+                        secondRect = it.secondRect.map { v -> v.toInt() },
+                        estBytes = it.estBytes.toLong(),
+                        valid = it.valid,
+                    )
+                }
+            }.getOrNull()
+            if (result != null && result.size == requests.size &&
+                result.all { it.sampleSize > 0 && (it.sampleSize and (it.sampleSize - 1)) == 0 }
+            ) {
+                return result
+            }
+        }
+        return requests.map { req ->
+            if (req.srcWidth <= 0 || req.srcHeight <= 0) {
+                RustImageDecodePlan(1, 0, 0, false, listOf(0, 0, 0, 0), listOf(0, 0, 0, 0), 0, false)
+            } else {
+                var sample = 1
+                while (true) {
+                    val next = sample * 2
+                    val overTarget = (req.targetWidth > 0 && req.srcWidth / next >= req.targetWidth) ||
+                        (req.targetHeight > 0 && req.srcHeight / next >= req.targetHeight)
+                    val overCap = req.maxDimension > 0 &&
+                        (req.srcWidth / sample > req.maxDimension || req.srcHeight / sample > req.maxDimension)
+                    if (overTarget || overCap) sample = next else break
+                }
+                val dw = (req.srcWidth / sample).coerceAtLeast(1)
+                val dh = (req.srcHeight / sample).coerceAtLeast(1)
+                val wide = req.srcWidth > req.srcHeight
+                val first: List<Int>
+                val second: List<Int>
+                if (req.splitWide && wide && dw >= 2) {
+                    val half = dw / 2
+                    first = listOf(0, 0, (half + req.sidePadding.coerceAtLeast(0)).coerceAtMost(dw), dh)
+                    second = listOf(half, 0, dw - half, dh)
+                } else {
+                    first = listOf(0, 0, dw, dh)
+                    second = listOf(0, 0, 0, 0)
+                }
+                RustImageDecodePlan(sample, dw, dh, wide, first, second, dw.toLong() * dh * 4, true)
+            }
+        }
+    }
+
+    /**
+     * Prefetch order for several candidate pools in one crossing: missing
+     * before error, forward before backward, nearer first. Kotlin fallback
+     * applies the same ordering and budget rules.
+     */
+    fun imagePrefetchPriorityBatch(
+        batches: List<List<RustImagePrefetchCandidate>>,
+        maxCounts: List<Int>,
+        budgets: List<Long>,
+    ): List<List<Int>> {
+        if (batches.isEmpty()) return emptyList()
+        if (isNativeLoaded) {
+            val result = runCatching {
+                rustImagePrefetchPriorityBatch(
+                    batches.map { pool ->
+                        pool.map {
+                            UniFfiImagePrefetchCandidate(
+                                index = it.index.coerceAtLeast(0).toUInt(),
+                                distance = it.distance,
+                                state = it.state.coerceAtLeast(0).toUInt(),
+                                estBytes = it.estBytes.coerceAtLeast(0).toULong(),
+                            )
+                        }
+                    },
+                    maxCounts.map { it.coerceAtLeast(0).toUInt() },
+                    budgets.map { it.coerceAtLeast(0).toULong() },
+                ).map { order -> order.map { it.toInt() } }
+            }.getOrNull()
+            if (result != null && result.size == batches.size &&
+                result.zip(batches).all { (order, pool) ->
+                    order.distinct().size == order.size &&
+                        order.all { idx -> pool.any { it.index == idx } }
+                }
+            ) {
+                return result
+            }
+        }
+        return batches.mapIndexed { i, pool ->
+            val maxCount = maxCounts.getOrElse(i) { 0 }
+            val budget = budgets.getOrElse(i) { 0L }
+            val sorted = pool
+                .filter { it.distance != 0 && (it.state == 2 || it.state == 3) }
+                .sortedWith(
+                    compareBy<RustImagePrefetchCandidate> { it.state }
+                        .thenBy { it.distance < 0 }
+                        .thenBy { kotlin.math.abs(it.distance) }
+                        .thenBy { it.index },
+                )
+            val out = mutableListOf<Int>()
+            var spent = 0L
+            for (c in sorted) {
+                if (maxCount > 0 && out.size >= maxCount) break
+                if (budget > 0 && out.isNotEmpty() && spent + c.estBytes > budget) continue
+                spent += c.estBytes
+                out += c.index
+            }
+            out
+        }
+    }
+    // KMK <--
 
     // KMK -->
     /** Mirrors `clamp_batch_limit` in `rust-core/src/uniffi_api.rs`. */

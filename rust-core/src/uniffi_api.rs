@@ -2860,3 +2860,99 @@ mod archive_batch_tests {
     }
 }
 // KMK <--
+
+// KMK -->
+/// One page decode-plan request inside `image_decode_plans_batch`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ImageDecodePlanRequest {
+    pub src_width: u32,
+    pub src_height: u32,
+    pub target_width: u32,
+    pub target_height: u32,
+    pub max_dimension: u32,
+    pub split_wide: bool,
+    pub side_padding: u32,
+}
+
+/// Planned decode for one page; rects are x/y/width/height, second rect
+/// zero-sized when the page is not split.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ImageDecodePlan {
+    pub sample_size: u32,
+    pub decoded_width: u32,
+    pub decoded_height: u32,
+    pub is_wide: bool,
+    pub first_rect: Vec<u32>,
+    pub second_rect: Vec<u32>,
+    pub est_bytes: u64,
+    pub valid: bool,
+}
+
+/// Plan decode sample-size/split for a whole page list in one FFI call.
+#[uniffi::export]
+pub fn image_decode_plans_batch(requests: Vec<ImageDecodePlanRequest>) -> Vec<ImageDecodePlan> {
+    let internal: Vec<crate::image_plan::DecodePlanRequest> = requests
+        .into_iter()
+        .map(|r| crate::image_plan::DecodePlanRequest {
+            src_width: r.src_width,
+            src_height: r.src_height,
+            target_width: r.target_width,
+            target_height: r.target_height,
+            max_dimension: r.max_dimension,
+            split_wide: r.split_wide,
+            side_padding: r.side_padding,
+        })
+        .collect();
+    crate::image_plan::plan_decode_batch(&internal)
+        .into_iter()
+        .map(|p| ImageDecodePlan {
+            sample_size: p.sample_size,
+            decoded_width: p.decoded_width,
+            decoded_height: p.decoded_height,
+            is_wide: p.is_wide,
+            first_rect: p.first_rect.to_vec(),
+            second_rect: p.second_rect.to_vec(),
+            est_bytes: p.est_bytes,
+            valid: p.valid,
+        })
+        .collect()
+}
+
+/// One prefetch candidate; state 0 ready, 1 queued, 2 missing, 3 error.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ImagePrefetchCandidate {
+    pub index: u32,
+    pub distance: i32,
+    pub state: u32,
+    pub est_bytes: u64,
+}
+
+/// Order prefetch candidates for several chapters/windows in one FFI call.
+/// `limits` pairs each candidate list with (max_count, budget_bytes).
+#[uniffi::export]
+pub fn image_prefetch_priority_batch(
+    batches: Vec<Vec<ImagePrefetchCandidate>>,
+    max_counts: Vec<u32>,
+    budgets: Vec<u64>,
+) -> Vec<Vec<u32>> {
+    let internal: Vec<(Vec<crate::image_plan::PrefetchCandidate>, u32, u64)> = batches
+        .into_iter()
+        .enumerate()
+        .map(|(i, pool)| {
+            (
+                pool.into_iter()
+                    .map(|c| crate::image_plan::PrefetchCandidate {
+                        index: c.index,
+                        distance: c.distance,
+                        state: c.state,
+                        est_bytes: c.est_bytes,
+                    })
+                    .collect(),
+                max_counts.get(i).copied().unwrap_or(0),
+                budgets.get(i).copied().unwrap_or(0),
+            )
+        })
+        .collect();
+    crate::image_plan::plan_prefetch_priority_batch(&internal)
+}
+// KMK <--

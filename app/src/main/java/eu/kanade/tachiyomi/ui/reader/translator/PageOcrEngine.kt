@@ -11,6 +11,7 @@ import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.core.rust.RustDetectRequest
+import eu.kanade.tachiyomi.core.rust.RustImageDecodeRequest
 import eu.kanade.tachiyomi.core.rust.RustNormalizedRect
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -69,11 +70,13 @@ class PageOcrEngine {
         val opts = BitmapFactory.Options().apply {
             val probe = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, probe)
-            var sample = 1
-            while (probe.outWidth / (sample * 2) >= 1600 || probe.outHeight / (sample * 2) >= 2400) {
-                sample *= 2
-            }
-            inSampleSize = sample
+            // KMK -->
+            // Decode plan from the Rust core; bridge fallback mirrors the
+            // legacy sample loop (1600x2400 targets) exactly.
+            inSampleSize = RustCoreBridge.imageDecodePlansBatch(
+                listOf(RustImageDecodeRequest(probe.outWidth, probe.outHeight)),
+            ).firstOrNull()?.sampleSize?.coerceAtLeast(1) ?: 1
+            // KMK <--
         }
         val bitmap = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, opts)
             ?: return "decode-failed" to emptyList()
