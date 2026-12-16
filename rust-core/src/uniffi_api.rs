@@ -1938,6 +1938,9 @@ use crate::sync_batch::{
 };
 use crate::sync_diff::{ChapterKey, MergeSide};
 use crate::tracker_payload::{AnilistUpdateVars, FuzzyDate, MalUpdateFields};
+use crate::tracker_batch::{
+    anilist_status_from_api_batch, mal_status_from_api_batch, parse_tracker_status_batch,
+};
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct SyncQueueCandidate {
@@ -2858,5 +2861,40 @@ mod archive_batch_tests {
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }
+}
+// KMK <--
+
+// KMK --> tracker sector batch exports
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct TrackerStatusItem {
+    pub tracker_id: i64,
+    pub status: i64,
+}
+
+/// Unified TrackStatus ints for every track in one crossing; -1 = Kotlin null.
+#[uniffi::export]
+pub fn tracker_parse_status_batch(items: Vec<TrackerStatusItem>) -> Vec<i64> {
+    let pairs: Vec<(i64, i64)> = items.into_iter().map(|i| (i.tracker_id, i.status)).collect();
+    parse_tracker_status_batch(&pairs)
+}
+
+/// AniList API status strings -> stored statuses; -1 = unknown.
+#[uniffi::export]
+pub fn tracker_anilist_status_from_api_batch(statuses: Vec<String>) -> Vec<i64> {
+    anilist_status_from_api_batch(&statuses)
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct MalStatusItem {
+    pub status: Option<String>,
+    pub is_rereading: bool,
+}
+
+/// MAL list-item statuses -> stored statuses in one crossing.
+#[uniffi::export]
+pub fn tracker_mal_status_from_api_batch(items: Vec<MalStatusItem>) -> Vec<i64> {
+    let pairs: Vec<(Option<String>, bool)> =
+        items.into_iter().map(|i| (i.status, i.is_rereading)).collect();
+    mal_status_from_api_batch(&pairs)
 }
 // KMK <--

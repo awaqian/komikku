@@ -882,6 +882,12 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_sync_plan_enqueue_library(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_tracker_anilist_status_from_api_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_tracker_mal_status_from_api_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_tracker_parse_status_batch(
+    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_translation_cache_key(
     ): Int
     external fun ffi_komikku_rust_core_uniffi_contract_version(
@@ -1049,6 +1055,12 @@ internal object UniffiLib {
     external fun uniffi_komikku_rust_core_fn_func_sync_plan_enqueue_batch(`inputs`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_sync_plan_enqueue_library(`input`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_tracker_anilist_status_from_api_batch(`statuses`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_tracker_mal_status_from_api_batch(`items`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_tracker_parse_status_batch(`items`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_translation_cache_key(`pageHash`: RustBuffer.ByValue,`targetLang`: RustBuffer.ByValue,`modelId`: RustBuffer.ByValue,`promptVersion`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1394,6 +1406,15 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_sync_plan_enqueue_library() and 0xFFFF) != 34912) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_tracker_anilist_status_from_api_batch() and 0xFFFF) != 31488) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_tracker_mal_status_from_api_batch() and 0xFFFF) != 52024) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_tracker_parse_status_batch() and 0xFFFF) != 48294) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_translation_cache_key() and 0xFFFF) != 22178) {
@@ -3305,6 +3326,44 @@ public object FfiConverterTypeLumaImageInput: FfiConverterRustBuffer<LumaImageIn
 
 
 
+data class MalStatusItem (
+    var `status`: kotlin.String?
+    , 
+    var `isRereading`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMalStatusItem: FfiConverterRustBuffer<MalStatusItem> {
+    override fun read(buf: ByteBuffer): MalStatusItem {
+        return MalStatusItem(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MalStatusItem) = (
+            FfiConverterOptionalString.allocationSize(value.`status`) +
+            FfiConverterBoolean.allocationSize(value.`isRereading`)
+    )
+
+    override fun write(value: MalStatusItem, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`status`, buf)
+            FfiConverterBoolean.write(value.`isRereading`, buf)
+    }
+}
+
+
+
 data class MangaDetailsBatchItem (
     var `index`: kotlin.UInt
     , 
@@ -4679,6 +4738,44 @@ public object FfiConverterTypeSyncQueuedEntry: FfiConverterRustBuffer<SyncQueued
             FfiConverterLong.write(value.`chapterId`, buf)
             FfiConverterLong.write(value.`sourceId`, buf)
             FfiConverterBoolean.write(value.`unmetered`, buf)
+    }
+}
+
+
+
+data class TrackerStatusItem (
+    var `trackerId`: kotlin.Long
+    , 
+    var `status`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTrackerStatusItem: FfiConverterRustBuffer<TrackerStatusItem> {
+    override fun read(buf: ByteBuffer): TrackerStatusItem {
+        return TrackerStatusItem(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TrackerStatusItem) = (
+            FfiConverterLong.allocationSize(value.`trackerId`) +
+            FfiConverterLong.allocationSize(value.`status`)
+    )
+
+    override fun write(value: TrackerStatusItem, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`trackerId`, buf)
+            FfiConverterLong.write(value.`status`, buf)
     }
 }
 
@@ -6084,6 +6181,34 @@ public object FfiConverterSequenceTypeLumaImageInput: FfiConverterRustBuffer<Lis
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeMalStatusItem: FfiConverterRustBuffer<List<MalStatusItem>> {
+    override fun read(buf: ByteBuffer): List<MalStatusItem> {
+        val len = buf.getInt()
+        return List<MalStatusItem>(len) {
+            FfiConverterTypeMalStatusItem.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<MalStatusItem>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMalStatusItem.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<MalStatusItem>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMalStatusItem.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeMangaDetailsBatchItem: FfiConverterRustBuffer<List<MangaDetailsBatchItem>> {
     override fun read(buf: ByteBuffer): List<MangaDetailsBatchItem> {
         val len = buf.getInt()
@@ -6774,6 +6899,34 @@ public object FfiConverterSequenceTypeSyncQueuedEntry: FfiConverterRustBuffer<Li
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeSyncQueuedEntry.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeTrackerStatusItem: FfiConverterRustBuffer<List<TrackerStatusItem>> {
+    override fun read(buf: ByteBuffer): List<TrackerStatusItem> {
+        val len = buf.getInt()
+        return List<TrackerStatusItem>(len) {
+            FfiConverterTypeTrackerStatusItem.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<TrackerStatusItem>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeTrackerStatusItem.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<TrackerStatusItem>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeTrackerStatusItem.write(it, buf)
         }
     }
 }
@@ -8266,6 +8419,48 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
     
         
         FfiConverterTypeSyncLibraryEnqueueInput.lower(`input`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * AniList API status strings -> stored statuses; -1 = unknown.
+         */ fun `trackerAnilistStatusFromApiBatch`(`statuses`: List<kotlin.String>): List<kotlin.Long> {
+            return FfiConverterSequenceLong.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_tracker_anilist_status_from_api_batch(
+    
+        
+        FfiConverterSequenceString.lower(`statuses`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * MAL list-item statuses -> stored statuses in one crossing.
+         */ fun `trackerMalStatusFromApiBatch`(`items`: List<MalStatusItem>): List<kotlin.Long> {
+            return FfiConverterSequenceLong.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_tracker_mal_status_from_api_batch(
+    
+        
+        FfiConverterSequenceTypeMalStatusItem.lower(`items`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Unified TrackStatus ints for every track in one crossing; -1 = Kotlin null.
+         */ fun `trackerParseStatusBatch`(`items`: List<TrackerStatusItem>): List<kotlin.Long> {
+            return FfiConverterSequenceLong.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_tracker_parse_status_batch(
+    
+        
+        FfiConverterSequenceTypeTrackerStatusItem.lower(`items`),_status)
 }
     )
     }
