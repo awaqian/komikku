@@ -104,6 +104,11 @@ import eu.kanade.tachiyomi.core.rust.uniffi.syncMalUpdateFormBatch as rustSyncMa
 import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueBatch as rustSyncPlanEnqueueBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueLibrary as rustSyncPlanEnqueueLibrary
 import eu.kanade.tachiyomi.core.rust.uniffi.translationCacheKey as rustTranslationCacheKey
+import eu.kanade.tachiyomi.core.rust.uniffi.DedupMangaEntry as UniFfiDedupMangaEntry
+import eu.kanade.tachiyomi.core.rust.uniffi.dedupDetectNewChaptersBatch as rustDedupDetectNewChapters
+import eu.kanade.tachiyomi.core.rust.uniffi.dedupDuplicateChapterNumbersBatch as rustDedupDuplicateChapterNumbers
+import eu.kanade.tachiyomi.core.rust.uniffi.dedupDuplicateMangaGroupsBatch as rustDedupDuplicateMangaGroups
+import eu.kanade.tachiyomi.core.rust.uniffi.dedupKeepIndicesBatch as rustDedupKeepIndices
 // KMK <--
 
 @Immutable
@@ -1911,6 +1916,54 @@ object RustCoreBridge {
             pending.sortWith(compareByDescending<RustTranslationJob> { it.priority }.thenBy { it.page_index })
         }
     }
+
+    // KMK -->
+    /** Indices kept by `distinctBy { url }`; null when native is unavailable. */
+    fun dedupKeepIndices(urls: List<String>): List<Int>? {
+        if (!isNativeLoaded || urls.isEmpty()) return null
+        val result = runCatching { rustDedupKeepIndices(urls) }.getOrNull() ?: return null
+        return result.map { it.toInt() }.takeIf { idx ->
+            idx.all { it in urls.indices } && idx == idx.sorted() && idx.distinct() == idx
+        }
+    }
+
+    /** New/removed chapter classification for one manga, one native call. */
+    data class DedupDetection(
+        val dbIndexBySource: List<Int>,
+        val newIndices: List<Int>,
+        val removedDbIndices: List<Int>,
+    )
+
+    fun dedupDetectNewChapters(sourceUrls: List<String>, dbUrls: List<String>): DedupDetection? {
+        if (!isNativeLoaded || sourceUrls.isEmpty()) return null
+        val result = runCatching { rustDedupDetectNewChapters(sourceUrls, dbUrls) }.getOrNull()
+            ?: return null
+        if (result.matches.size != sourceUrls.size) return null
+        val dbIndexBySource = result.matches.map { it.dbIndex.toInt() }
+        if (dbIndexBySource.any { it < -1 || it >= dbUrls.size }) return null
+        return DedupDetection(
+            dbIndexBySource = dbIndexBySource,
+            newIndices = result.newIndices.map { it.toInt() },
+            removedDbIndices = result.removedDbIndices.map { it.toInt() },
+        )
+    }
+
+    /** Duplicate library manga groups: normalized title to row indices. */
+    fun dedupDuplicateMangaGroups(entries: List<Pair<Long, String>>): List<Pair<String, List<Int>>>? {
+        if (!isNativeLoaded || entries.size < 2) return null
+        val input = entries.map { UniFfiDedupMangaEntry(id = it.first, title = it.second) }
+        val result = runCatching { rustDedupDuplicateMangaGroups(input) }.getOrNull() ?: return null
+        return result.map { it.normalizedTitle to it.indices.map { i -> i.toInt() } }
+    }
+
+    /** Colliding recognized chapter numbers: number to row indices. */
+    fun dedupDuplicateChapterNumbers(numbers: List<Double>): List<Pair<Double, List<Int>>>? {
+        if (!isNativeLoaded || numbers.size < 2) return null
+        val result = runCatching { rustDedupDuplicateChapterNumbers(numbers) }.getOrNull()
+            ?: return null
+        return result.map { it.chapterNumber to it.indices.map { i -> i.toInt() } }
+    }
+    // KMK <--
 
     private val fallbackQueue = FallbackQueue()
     private val HEX_CHARS = "0123456789abcdef".toCharArray()

@@ -56,3 +56,6 @@ pub mod library_filter;
 // KMK -->
 pub mod settings_rules;
 // KMK <--
+// KMK -->
+pub mod dedup;
+// KMK <--

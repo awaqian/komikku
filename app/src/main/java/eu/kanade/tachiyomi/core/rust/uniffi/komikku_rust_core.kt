@@ -786,6 +786,14 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_decode_and_resize(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_dedup_detect_new_chapters_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_dedup_duplicate_chapter_numbers_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_dedup_duplicate_manga_groups_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_dedup_keep_indices_batch(
+    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_detect_bubble_candidates(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_detect_bubbles_batch(
@@ -965,6 +973,14 @@ internal object UniffiLib {
     external fun uniffi_komikku_rust_core_fn_func_core_version(uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_decode_and_resize(`bytes`: RustBuffer.ByValue,`maxWidth`: Int,`maxHeight`: Int,`jpegQuality`: Int,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_dedup_detect_new_chapters_batch(`sourceUrls`: RustBuffer.ByValue,`dbUrls`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_dedup_duplicate_chapter_numbers_batch(`numbers`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_dedup_duplicate_manga_groups_batch(`entries`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_dedup_keep_indices_batch(`urls`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_detect_bubble_candidates(`bytes`: RustBuffer.ByValue,`maxRegions`: Int,`rtlReadingOrder`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1274,6 +1290,18 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_decode_and_resize() and 0xFFFF) != 7059) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_dedup_detect_new_chapters_batch() and 0xFFFF) != 38778) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_dedup_duplicate_chapter_numbers_batch() and 0xFFFF) != 58432) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_dedup_duplicate_manga_groups_batch() and 0xFFFF) != 47532) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_dedup_keep_indices_batch() and 0xFFFF) != 61015) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_detect_bubble_candidates() and 0xFFFF) != 30350) {
@@ -2775,6 +2803,237 @@ public object FfiConverterTypeCacheKeyRequest: FfiConverterRustBuffer<CacheKeyRe
             FfiConverterString.write(value.`targetLang`, buf)
             FfiConverterString.write(value.`modelId`, buf)
             FfiConverterInt.write(value.`promptVersion`, buf)
+    }
+}
+
+
+
+/**
+ * Per-source-chapter classification against the DB list, in one call.
+ */
+data class DedupChapterMatch (
+    /**
+     * Index into the source list.
+     */
+    var `sourceIndex`: kotlin.Long
+    , 
+    /**
+     * Index into the DB list with the same URL, or -1 when the chapter is new.
+     */
+    var `dbIndex`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDedupChapterMatch: FfiConverterRustBuffer<DedupChapterMatch> {
+    override fun read(buf: ByteBuffer): DedupChapterMatch {
+        return DedupChapterMatch(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DedupChapterMatch) = (
+            FfiConverterLong.allocationSize(value.`sourceIndex`) +
+            FfiConverterLong.allocationSize(value.`dbIndex`)
+    )
+
+    override fun write(value: DedupChapterMatch, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`sourceIndex`, buf)
+            FfiConverterLong.write(value.`dbIndex`, buf)
+    }
+}
+
+
+
+/**
+ * Chapter numbers colliding inside one manga (duplicate uploads/scanlators).
+ */
+data class DedupChapterNumberGroup (
+    var `chapterNumber`: kotlin.Double
+    , 
+    var `indices`: List<kotlin.Long>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDedupChapterNumberGroup: FfiConverterRustBuffer<DedupChapterNumberGroup> {
+    override fun read(buf: ByteBuffer): DedupChapterNumberGroup {
+        return DedupChapterNumberGroup(
+            FfiConverterDouble.read(buf),
+            FfiConverterSequenceLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DedupChapterNumberGroup) = (
+            FfiConverterDouble.allocationSize(value.`chapterNumber`) +
+            FfiConverterSequenceLong.allocationSize(value.`indices`)
+    )
+
+    override fun write(value: DedupChapterNumberGroup, buf: ByteBuffer) {
+            FfiConverterDouble.write(value.`chapterNumber`, buf)
+            FfiConverterSequenceLong.write(value.`indices`, buf)
+    }
+}
+
+
+
+/**
+ * One library row for duplicate detection.
+ */
+data class DedupMangaEntry (
+    var `id`: kotlin.Long
+    , 
+    var `title`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDedupMangaEntry: FfiConverterRustBuffer<DedupMangaEntry> {
+    override fun read(buf: ByteBuffer): DedupMangaEntry {
+        return DedupMangaEntry(
+            FfiConverterLong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DedupMangaEntry) = (
+            FfiConverterLong.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`title`)
+    )
+
+    override fun write(value: DedupMangaEntry, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`id`, buf)
+            FfiConverterString.write(value.`title`, buf)
+    }
+}
+
+
+
+/**
+ * A set of library rows sharing one normalized title.
+ */
+data class DedupMangaGroup (
+    /**
+     * `title.lowercase()` shared by the group (Kotlin `lowercase()`, locale-free).
+     */
+    var `normalizedTitle`: kotlin.String
+    , 
+    /**
+     * Row indices in input order; always at least two distinct ids.
+     */
+    var `indices`: List<kotlin.Long>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDedupMangaGroup: FfiConverterRustBuffer<DedupMangaGroup> {
+    override fun read(buf: ByteBuffer): DedupMangaGroup {
+        return DedupMangaGroup(
+            FfiConverterString.read(buf),
+            FfiConverterSequenceLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DedupMangaGroup) = (
+            FfiConverterString.allocationSize(value.`normalizedTitle`) +
+            FfiConverterSequenceLong.allocationSize(value.`indices`)
+    )
+
+    override fun write(value: DedupMangaGroup, buf: ByteBuffer) {
+            FfiConverterString.write(value.`normalizedTitle`, buf)
+            FfiConverterSequenceLong.write(value.`indices`, buf)
+    }
+}
+
+
+
+/**
+ * Whole-list result of [`detect_new_chapters`].
+ */
+data class DedupNewChapters (
+    /**
+     * One entry per source chapter, in source order.
+     */
+    var `matches`: List<DedupChapterMatch>
+    , 
+    /**
+     * Source indices with no DB counterpart (new chapters), ascending.
+     */
+    var `newIndices`: List<kotlin.Long>
+    , 
+    /**
+     * DB indices absent from the source list (removed chapters), ascending.
+     */
+    var `removedDbIndices`: List<kotlin.Long>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDedupNewChapters: FfiConverterRustBuffer<DedupNewChapters> {
+    override fun read(buf: ByteBuffer): DedupNewChapters {
+        return DedupNewChapters(
+            FfiConverterSequenceTypeDedupChapterMatch.read(buf),
+            FfiConverterSequenceLong.read(buf),
+            FfiConverterSequenceLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DedupNewChapters) = (
+            FfiConverterSequenceTypeDedupChapterMatch.allocationSize(value.`matches`) +
+            FfiConverterSequenceLong.allocationSize(value.`newIndices`) +
+            FfiConverterSequenceLong.allocationSize(value.`removedDbIndices`)
+    )
+
+    override fun write(value: DedupNewChapters, buf: ByteBuffer) {
+            FfiConverterSequenceTypeDedupChapterMatch.write(value.`matches`, buf)
+            FfiConverterSequenceLong.write(value.`newIndices`, buf)
+            FfiConverterSequenceLong.write(value.`removedDbIndices`, buf)
     }
 }
 
@@ -6480,6 +6739,118 @@ public object FfiConverterSequenceTypeCacheKeyRequest: FfiConverterRustBuffer<Li
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeDedupChapterMatch: FfiConverterRustBuffer<List<DedupChapterMatch>> {
+    override fun read(buf: ByteBuffer): List<DedupChapterMatch> {
+        val len = buf.getInt()
+        return List<DedupChapterMatch>(len) {
+            FfiConverterTypeDedupChapterMatch.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DedupChapterMatch>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDedupChapterMatch.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<DedupChapterMatch>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDedupChapterMatch.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeDedupChapterNumberGroup: FfiConverterRustBuffer<List<DedupChapterNumberGroup>> {
+    override fun read(buf: ByteBuffer): List<DedupChapterNumberGroup> {
+        val len = buf.getInt()
+        return List<DedupChapterNumberGroup>(len) {
+            FfiConverterTypeDedupChapterNumberGroup.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DedupChapterNumberGroup>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDedupChapterNumberGroup.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<DedupChapterNumberGroup>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDedupChapterNumberGroup.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeDedupMangaEntry: FfiConverterRustBuffer<List<DedupMangaEntry>> {
+    override fun read(buf: ByteBuffer): List<DedupMangaEntry> {
+        val len = buf.getInt()
+        return List<DedupMangaEntry>(len) {
+            FfiConverterTypeDedupMangaEntry.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DedupMangaEntry>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDedupMangaEntry.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<DedupMangaEntry>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDedupMangaEntry.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeDedupMangaGroup: FfiConverterRustBuffer<List<DedupMangaGroup>> {
+    override fun read(buf: ByteBuffer): List<DedupMangaGroup> {
+        val len = buf.getInt()
+        return List<DedupMangaGroup>(len) {
+            FfiConverterTypeDedupMangaGroup.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DedupMangaGroup>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDedupMangaGroup.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<DedupMangaGroup>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDedupMangaGroup.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeDomainChapterReadFlag: FfiConverterRustBuffer<List<DomainChapterReadFlag>> {
     override fun read(buf: ByteBuffer): List<DomainChapterReadFlag> {
         val len = buf.getInt()
@@ -8344,6 +8715,63 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
         FfiConverterInt.lower(`maxWidth`),
         FfiConverterInt.lower(`maxHeight`),
         FfiConverterInt.lower(`jpegQuality`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * New/removed chapter detection for a whole manga in one crossing.
+         */ fun `dedupDetectNewChaptersBatch`(`sourceUrls`: List<kotlin.String>, `dbUrls`: List<kotlin.String>): DedupNewChapters {
+            return FfiConverterTypeDedupNewChapters.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_dedup_detect_new_chapters_batch(
+    
+        
+        FfiConverterSequenceString.lower(`sourceUrls`),
+        FfiConverterSequenceString.lower(`dbUrls`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Colliding recognized chapter numbers inside one manga.
+         */ fun `dedupDuplicateChapterNumbersBatch`(`numbers`: List<kotlin.Double>): List<DedupChapterNumberGroup> {
+            return FfiConverterSequenceTypeDedupChapterNumberGroup.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_dedup_duplicate_chapter_numbers_batch(
+    
+        
+        FfiConverterSequenceDouble.lower(`numbers`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Duplicate library manga groups (same lowercase title, different id).
+         */ fun `dedupDuplicateMangaGroupsBatch`(`entries`: List<DedupMangaEntry>): List<DedupMangaGroup> {
+            return FfiConverterSequenceTypeDedupMangaGroup.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_dedup_duplicate_manga_groups_batch(
+    
+        
+        FfiConverterSequenceTypeDedupMangaEntry.lower(`entries`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Indices kept by `distinctBy { url }` for a whole source chapter list.
+         */ fun `dedupKeepIndicesBatch`(`urls`: List<kotlin.String>): List<kotlin.Long> {
+            return FfiConverterSequenceLong.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_dedup_keep_indices_batch(
+    
+        
+        FfiConverterSequenceString.lower(`urls`),_status)
 }
     )
     }
