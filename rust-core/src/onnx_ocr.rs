@@ -387,16 +387,20 @@ mod runtime {
         {
             return Ok(model.clone());
         }
-        // Paddle2ONNX exports name dynamic dims `p2o.DynamicDimension.N`, whose
-        // dots tract's symbol parser rejects. Rewrite them in-place (same byte
+        // Paddle2ONNX exports name dynamic dims `p2o.DynamicDimension.N`
+        // (RapidOCR ModelScope exports: `DynamicDimension.N`), whose dots
+        // tract's symbol parser rejects. Rewrite them in-place (same byte
         // length, protobuf stays valid) to plain symbols before parsing.
         let mut bytes = std::fs::read(path).map_err(|e| format!("model-read {path}: {e}"))?;
-        let needle = b"p2o.DynamicDimension.";
-        let replacement = b"dyn__________________";
-        if bytes.len() >= needle.len() {
-            for i in 0..=bytes.len() - needle.len() {
-                if &bytes[i..i + needle.len()] == needle {
-                    bytes[i..i + needle.len()].copy_from_slice(replacement);
+        for (needle, replacement) in [
+            (&b"p2o.DynamicDimension."[..], &b"dyn__________________"[..]),
+            (&b"DynamicDimension."[..], &b"dyn______________"[..]),
+        ] {
+            if bytes.len() >= needle.len() {
+                for i in 0..=bytes.len() - needle.len() {
+                    if &bytes[i..i + needle.len()] == needle {
+                        bytes[i..i + needle.len()].copy_from_slice(replacement);
+                    }
                 }
             }
         }

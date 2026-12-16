@@ -95,7 +95,16 @@ fn main() {
             }
         };
         let start = Instant::now();
-        match recognize_page(&bytes, &config) {
+        let first = recognize_page(&bytes, &config);
+        // Second run hits the per-process model cache: the warm per-page
+        // number to compare against ML Kit on device.
+        let warm_start = Instant::now();
+        let _ = recognize_page(&bytes, &config);
+        println!(
+            "recognize_page warm: {:.1} ms",
+            warm_start.elapsed().as_secs_f64() * 1000.0
+        );
+        match first {
             Ok(blocks) => {
                 println!(
                     "recognize_page: {} blocks in {:.1} ms, score {}",

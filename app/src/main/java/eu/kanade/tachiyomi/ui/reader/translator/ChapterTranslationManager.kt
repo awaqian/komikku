@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
-import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
@@ -42,7 +41,7 @@ class ChapterTranslationManager(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val cacheStore = TranslationCacheStore(context)
     // KMK -->
-    private val ocrEngine = PageOcrEngine(File(context.filesDir, "onnx-ocr"))
+    private val ocrEngine = PageOcrEngine(OnnxOcrModels.ensureInstalled(context))
     // KMK <--
     private val translator = OpenAiCompatibleTranslator(httpClient, preferences)
 
