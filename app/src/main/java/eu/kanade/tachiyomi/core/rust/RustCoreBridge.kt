@@ -53,6 +53,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.SyncQueuedEntry as UniFfiSyncQueuedE
 import eu.kanade.tachiyomi.core.rust.uniffi.TrackerStatusItem as UniFfiTrackerStatusItem
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationJobSpec as UniFfiTranslationJobSpec
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationProgress as UniFfiTranslationProgress
+import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiChapterNameRow
 import eu.kanade.tachiyomi.core.rust.uniffi.batchCacheNames as rustBatchCacheNames
 import eu.kanade.tachiyomi.core.rust.uniffi.batchCategoryIds as rustBatchCategoryIds
 import eu.kanade.tachiyomi.core.rust.uniffi.batchParseMangaDetails as rustBatchParseMangaDetails
@@ -120,6 +121,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.queueTick as rustQueueTick
 import eu.kanade.tachiyomi.core.rust.uniffi.rankRecommendationUrlsMulti as rustRankRecommendationUrlsMulti
 import eu.kanade.tachiyomi.core.rust.uniffi.remapPinnedSourcesBatch as rustRemapPinnedSourcesBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.remapSourceIdsBatch as rustRemapSourceIdsBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.sourceParseChapterNumbersBatch as rustSourceParseChapterNumbers
 import eu.kanade.tachiyomi.core.rust.uniffi.syncAnilistUpdateVarsBatch as rustSyncAnilistUpdateVarsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncChapterDiffBatch as rustSyncChapterDiffBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncChapterMergeBatch as rustSyncChapterMergeBatch
@@ -2192,6 +2194,22 @@ object RustCoreBridge {
             ?: return null
         return result.map { it.chapterNumber to it.indices.map { i -> i.toInt() } }
     }
+
+    // KMK -->
+    /** Chapter numbers for a whole source list in one native call; null = fallback. */
+    fun sourceParseChapterNumbers(rows: List<Triple<String, String, Double?>>): List<Double>? {
+        if (!isNativeLoaded || rows.isEmpty()) return null
+        val input = rows.map {
+            UniFfiChapterNameRow(
+                mangaTitle = it.first,
+                chapterName = it.second,
+                knownNumber = it.third ?: Double.NaN,
+            )
+        }
+        val result = runCatching { rustSourceParseChapterNumbers(input) }.getOrNull() ?: return null
+        return result.takeIf { it.size == rows.size }
+    }
+    // KMK <--
 
     private val fallbackQueue = FallbackQueue()
     private val HEX_CHARS = "0123456789abcdef".toCharArray()

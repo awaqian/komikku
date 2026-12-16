@@ -3308,3 +3308,40 @@ pub fn image_prefetch_priority_batch(
     crate::image_plan::plan_prefetch_priority_batch(&internal)
 }
 // KMK <--
+
+// KMK -->
+#[derive(uniffi::Record)]
+pub struct UniFfiChapterNameRow {
+    pub manga_title: String,
+    pub chapter_name: String,
+    pub known_number: f64,
+}
+
+#[uniffi::export]
+pub fn source_parse_chapter_numbers_batch(rows: Vec<UniFfiChapterNameRow>) -> Vec<f64> {
+    let rows: Vec<crate::source_batch::ChapterNameRow> = rows
+        .into_iter()
+        .map(|r| crate::source_batch::ChapterNameRow {
+            manga_title: r.manga_title,
+            chapter_name: r.chapter_name,
+            known_number: r.known_number,
+        })
+        .collect();
+    crate::source_batch::parse_chapter_numbers_batch(&rows)
+}
+
+#[uniffi::export]
+pub fn source_natural_sort_keys_batch(names: Vec<String>) -> Vec<String> {
+    crate::source_batch::natural_sort_keys_batch(&names)
+}
+
+#[uniffi::export]
+pub fn source_validate_urls_batch(urls: Vec<String>) -> Vec<String> {
+    crate::source_batch::validate_urls_batch(&urls)
+}
+
+#[uniffi::export]
+pub fn source_format_sizes_batch(bytes: Vec<i64>) -> Vec<String> {
+    crate::source_batch::format_sizes_batch(&bytes)
+}
+// KMK <--
