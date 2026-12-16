@@ -846,6 +846,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_plan_cache_eviction(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_plan_migration_batch(
+    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_prefetch_plans_batch(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_prepare_page_keys_batch(
@@ -869,6 +871,10 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_komikku_rust_core_checksum_func_queue_reprioritize(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_queue_tick(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_remap_pinned_sources_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_remap_source_ids_batch(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_sync_anilist_update_vars_batch(
     ): Int
@@ -1014,6 +1020,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_plan_cache_eviction(`entries`: RustBuffer.ByValue,`budget`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_plan_migration_batch(`old`: Int,`new`: Int,`versions`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_prefetch_plans_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_prepare_page_keys_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -1037,6 +1045,10 @@ internal object UniffiLib {
     external fun uniffi_komikku_rust_core_fn_func_queue_reprioritize(`chapterId`: Long,`currentPage`: Int,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_komikku_rust_core_fn_func_queue_tick(`nextLimit`: Int,`done`: RustBuffer.ByValue,`progressChapters`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_remap_pinned_sources_batch(`pinned`: RustBuffer.ByValue,`pairs`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_remap_source_ids_batch(`ids`: RustBuffer.ByValue,`pairs`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_sync_anilist_update_vars_batch(`tracks`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1342,6 +1354,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_komikku_rust_core_checksum_func_plan_cache_eviction() and 0xFFFF) != 16140) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_plan_migration_batch() and 0xFFFF) != 22145) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_komikku_rust_core_checksum_func_prefetch_plans_batch() and 0xFFFF) != 17747) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1376,6 +1391,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_queue_tick() and 0xFFFF) != 11208) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_remap_pinned_sources_batch() and 0xFFFF) != 29524) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_remap_source_ids_batch() and 0xFFFF) != 23855) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_sync_anilist_update_vars_batch() and 0xFFFF) != 15381) {
@@ -3412,6 +3433,95 @@ public object FfiConverterTypeMangaDetailsRecord: FfiConverterRustBuffer<MangaDe
 
 
 /**
+ * Migration plan for one app start. Kotlin: `MigrationPlan`.
+ */
+data class MigrationPlan (
+    /**
+     * One of `STRATEGY_*`.
+     */
+    var `strategy`: kotlin.Int
+    , 
+    /**
+     * Indices into the input version list, in execution order
+     * (stable sort by version, like `MigrationJobFactory`).
+     */
+    var `runIndices`: List<kotlin.Long>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMigrationPlan: FfiConverterRustBuffer<MigrationPlan> {
+    override fun read(buf: ByteBuffer): MigrationPlan {
+        return MigrationPlan(
+            FfiConverterInt.read(buf),
+            FfiConverterSequenceLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MigrationPlan) = (
+            FfiConverterInt.allocationSize(value.`strategy`) +
+            FfiConverterSequenceLong.allocationSize(value.`runIndices`)
+    )
+
+    override fun write(value: MigrationPlan, buf: ByteBuffer) {
+            FfiConverterInt.write(value.`strategy`, buf)
+            FfiConverterSequenceLong.write(value.`runIndices`, buf)
+    }
+}
+
+
+
+/**
+ * One source-id rename. Kotlin: `MigrationSourceIdPair`.
+ */
+data class MigrationSourceIdPair (
+    var `oldId`: kotlin.Long
+    , 
+    var `newId`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeMigrationSourceIdPair: FfiConverterRustBuffer<MigrationSourceIdPair> {
+    override fun read(buf: ByteBuffer): MigrationSourceIdPair {
+        return MigrationSourceIdPair(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: MigrationSourceIdPair) = (
+            FfiConverterLong.allocationSize(value.`oldId`) +
+            FfiConverterLong.allocationSize(value.`newId`)
+    )
+
+    override fun write(value: MigrationSourceIdPair, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`oldId`, buf)
+            FfiConverterLong.write(value.`newId`, buf)
+    }
+}
+
+
+
+/**
  * One page of a [`detect_bubbles_batch`] call. Kotlin: `PageDetectRequest`.
  */
 data class PageDetectRequest (
@@ -5244,6 +5354,34 @@ public object FfiConverterSequenceLong: FfiConverterRustBuffer<List<kotlin.Long>
 /**
  * @suppress
  */
+public object FfiConverterSequenceFloat: FfiConverterRustBuffer<List<kotlin.Float>> {
+    override fun read(buf: ByteBuffer): List<kotlin.Float> {
+        val len = buf.getInt()
+        return List<kotlin.Float>(len) {
+            FfiConverterFloat.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.Float>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterFloat.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.Float>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterFloat.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceDouble: FfiConverterRustBuffer<List<kotlin.Double>> {
     override fun read(buf: ByteBuffer): List<kotlin.Double> {
         val len = buf.getInt()
@@ -6102,6 +6240,34 @@ public object FfiConverterSequenceTypeMangaDetailsBatchItem: FfiConverterRustBuf
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeMangaDetailsBatchItem.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeMigrationSourceIdPair: FfiConverterRustBuffer<List<MigrationSourceIdPair>> {
+    override fun read(buf: ByteBuffer): List<MigrationSourceIdPair> {
+        val len = buf.getInt()
+        return List<MigrationSourceIdPair>(len) {
+            FfiConverterTypeMigrationSourceIdPair.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<MigrationSourceIdPair>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeMigrationSourceIdPair.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<MigrationSourceIdPair>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeMigrationSourceIdPair.write(it, buf)
         }
     }
 }
@@ -8004,6 +8170,24 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
     
 
         /**
+         * Whole data-migration list planned in one crossing: strategy plus the
+         * indices to run, in execution order. Mirrors `MigrationStrategyFactory`
+         * and the strategy filters; migration bodies stay Kotlin.
+         */ fun `planMigrationBatch`(`old`: kotlin.Int, `new`: kotlin.Int, `versions`: List<kotlin.Float>): MigrationPlan {
+            return FfiConverterTypeMigrationPlan.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_plan_migration_batch(
+    
+        
+        FfiConverterInt.lower(`old`),
+        FfiConverterInt.lower(`new`),
+        FfiConverterSequenceFloat.lower(`versions`),_status)
+}
+    )
+    }
+    
+
+        /**
          * Plans a prefetch window for every request in one bridge call.
          */ fun `prefetchPlansBatch`(`requests`: List<BatchPrefetchRequest>): List<BatchPrefetchPlan> {
             return FfiConverterSequenceTypeBatchPrefetchPlan.lift(
@@ -8181,6 +8365,36 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
         FfiConverterInt.lower(`nextLimit`),
         FfiConverterSequenceTypeJobOutcome.lower(`done`),
         FfiConverterSequenceLong.lower(`progressChapters`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Pinned-source set after sequential renames, one crossing.
+         */ fun `remapPinnedSourcesBatch`(`pinned`: List<kotlin.String>, `pairs`: List<MigrationSourceIdPair>): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_remap_pinned_sources_batch(
+    
+        
+        FfiConverterSequenceString.lower(`pinned`),
+        FfiConverterSequenceTypeMigrationSourceIdPair.lower(`pairs`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Every row's source id remapped through sequential renames, one crossing.
+         */ fun `remapSourceIdsBatch`(`ids`: List<kotlin.Long>, `pairs`: List<MigrationSourceIdPair>): List<kotlin.Long> {
+            return FfiConverterSequenceLong.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_remap_source_ids_batch(
+    
+        
+        FfiConverterSequenceLong.lower(`ids`),
+        FfiConverterSequenceTypeMigrationSourceIdPair.lower(`pairs`),_status)
 }
     )
     }
