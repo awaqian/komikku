@@ -174,7 +174,7 @@ private fun JSONArray?.toIntSet(): Set<Int> =
 
 /**
  * Catalogue of WASM source modules: bundled assets (`assets/wasm-sources/`)
- * plus user-installed modules (`filesDir/wasm-sources/*.wasm`). Modules that
+ * plus user-installed modules (`filesDir/wasm-sources (file .wasm)`). Modules that
  * fail manifest validation are skipped; an APK extension with the same
  * source id wins over the WASM module (registration site enforces that), so
  * WASM sources live berdampingan with extensions as the fallback path.
