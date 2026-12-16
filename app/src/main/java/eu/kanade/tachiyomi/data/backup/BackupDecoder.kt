@@ -70,6 +70,17 @@ class BackupDecoder(
                 else -> source
             }.use { it.readByteArray() }
 
+            // KMK -->
+            // Rust export codec cross-check: a payload Rust cannot parse
+            // as protobuf is rejected with the same message Kotlin would
+            // give; native absence or a clean summary falls through to
+            // the Kotlin decoder unchanged.
+            val summary = RustCoreBridge.backupSummarizeBatch(listOf(backupString))
+                ?.firstOrNull()
+            if (summary != null && summary.error.isNotEmpty()) {
+                throw IOException(context.stringResource(MR.strings.invalid_backup_file_unknown))
+            }
+            // KMK <--
             try {
                 parser.decodeFromByteArray(Backup.serializer(), backupString)
             } catch (_: SerializationException) {

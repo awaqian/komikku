@@ -72,6 +72,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.dominantColorsBatch as rustDominantC
 import eu.kanade.tachiyomi.core.rust.uniffi.downloadPlanMassBatch as rustDownloadPlanMassBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupDigestBatch as rustBackupDigestBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupPackBatch as rustBackupPackBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupSummarizeBatch as rustBackupSummarizeBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupUnpackBatch as rustBackupUnpackBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiClassifyBackup as rustClassifyBackup
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiDhashLumaBatch as rustDhashLumaBatch
@@ -905,6 +906,38 @@ object RustCoreBridge {
         if (result.size != blobs.size || result.any { !it.ok }) return null
         return result.map { BackupUnpack(it.raw, it.digestHex) }
     }
+
+    // KMK -->
+    /** Import-preview summary of a backup payload from the Rust export codec. */
+    data class BackupSummary(
+        val mangaCount: Int,
+        val categoryCount: Int,
+        val chapterCount: Int,
+        val mangaTitles: List<String>,
+        val error: String,
+    )
+
+    /**
+     * Summarizes backup payloads (raw protobuf, post-unpack) in one native
+     * call; null when native is unavailable so import falls back to the
+     * Kotlin decoder alone. Cross-compatible both ways: Rust preserves
+     * unknown fields and emits the Kotlin @ProtoNumber schema.
+     */
+    fun backupSummarizeBatch(payloads: List<ByteArray>): List<BackupSummary>? {
+        if (!isNativeLoaded || payloads.isEmpty()) return null
+        val result = runCatching { rustBackupSummarizeBatch(payloads) }.getOrNull() ?: return null
+        if (result.size != payloads.size) return null
+        return result.map {
+            BackupSummary(
+                mangaCount = it.mangaCount.toInt(),
+                categoryCount = it.categoryCount.toInt(),
+                chapterCount = it.chapterCount.toInt(),
+                mangaTitles = it.mangaTitles,
+                error = it.error,
+            )
+        }
+    }
+    // KMK <--
 
     /** One luma plane for the batch perceptual hash. */
     data class LumaImage(val luma: ByteArray, val width: Int, val height: Int)

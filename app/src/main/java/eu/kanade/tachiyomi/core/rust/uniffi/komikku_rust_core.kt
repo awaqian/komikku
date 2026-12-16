@@ -810,6 +810,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_ffi_backup_pack_batch(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_backup_summarize_batch(
+    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_ffi_backup_unpack_batch(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_ffi_classify_backup(
@@ -1005,6 +1007,8 @@ internal object UniffiLib {
     external fun uniffi_komikku_rust_core_fn_func_ffi_backup_digest_hex(`raw`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_ffi_backup_pack_batch(`payloads`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_ffi_backup_summarize_batch(`payloads`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_ffi_backup_unpack_batch(`blobs`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1342,6 +1346,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_backup_pack_batch() and 0xFFFF) != 47536) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_backup_summarize_batch() and 0xFFFF) != 36983) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_backup_unpack_batch() and 0xFFFF) != 43798) {
@@ -2183,6 +2190,92 @@ public object FfiConverterTypeBackupResult: FfiConverterRustBuffer<BackupResult>
             FfiConverterBoolean.write(value.`ok`, buf)
             FfiConverterInt.write(value.`code`, buf)
             FfiConverterByteArray.write(value.`bytes`, buf)
+    }
+}
+
+
+
+/**
+ * Import-preview summary of one backup payload (export_proto).
+ */
+data class BackupSummaryRecord (
+    var `mangaCount`: kotlin.UInt
+    , 
+    var `categoryCount`: kotlin.UInt
+    , 
+    var `sourceCount`: kotlin.UInt
+    , 
+    var `preferenceCount`: kotlin.UInt
+    , 
+    var `extensionStoreCount`: kotlin.UInt
+    , 
+    var `savedSearchCount`: kotlin.UInt
+    , 
+    var `feedCount`: kotlin.UInt
+    , 
+    var `chapterCount`: kotlin.UInt
+    , 
+    var `unknownFieldCount`: kotlin.UInt
+    , 
+    var `mangaTitles`: List<kotlin.String>
+    , 
+    var `error`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeBackupSummaryRecord: FfiConverterRustBuffer<BackupSummaryRecord> {
+    override fun read(buf: ByteBuffer): BackupSummaryRecord {
+        return BackupSummaryRecord(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: BackupSummaryRecord) = (
+            FfiConverterUInt.allocationSize(value.`mangaCount`) +
+            FfiConverterUInt.allocationSize(value.`categoryCount`) +
+            FfiConverterUInt.allocationSize(value.`sourceCount`) +
+            FfiConverterUInt.allocationSize(value.`preferenceCount`) +
+            FfiConverterUInt.allocationSize(value.`extensionStoreCount`) +
+            FfiConverterUInt.allocationSize(value.`savedSearchCount`) +
+            FfiConverterUInt.allocationSize(value.`feedCount`) +
+            FfiConverterUInt.allocationSize(value.`chapterCount`) +
+            FfiConverterUInt.allocationSize(value.`unknownFieldCount`) +
+            FfiConverterSequenceString.allocationSize(value.`mangaTitles`) +
+            FfiConverterString.allocationSize(value.`error`)
+    )
+
+    override fun write(value: BackupSummaryRecord, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`mangaCount`, buf)
+            FfiConverterUInt.write(value.`categoryCount`, buf)
+            FfiConverterUInt.write(value.`sourceCount`, buf)
+            FfiConverterUInt.write(value.`preferenceCount`, buf)
+            FfiConverterUInt.write(value.`extensionStoreCount`, buf)
+            FfiConverterUInt.write(value.`savedSearchCount`, buf)
+            FfiConverterUInt.write(value.`feedCount`, buf)
+            FfiConverterUInt.write(value.`chapterCount`, buf)
+            FfiConverterUInt.write(value.`unknownFieldCount`, buf)
+            FfiConverterSequenceString.write(value.`mangaTitles`, buf)
+            FfiConverterString.write(value.`error`, buf)
     }
 }
 
@@ -6843,6 +6936,34 @@ public object FfiConverterSequenceTypeBackupPackResult: FfiConverterRustBuffer<L
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeBackupSummaryRecord: FfiConverterRustBuffer<List<BackupSummaryRecord>> {
+    override fun read(buf: ByteBuffer): List<BackupSummaryRecord> {
+        val len = buf.getInt()
+        return List<BackupSummaryRecord>(len) {
+            FfiConverterTypeBackupSummaryRecord.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<BackupSummaryRecord>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeBackupSummaryRecord.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<BackupSummaryRecord>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeBackupSummaryRecord.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeBackupUnpackResult: FfiConverterRustBuffer<List<BackupUnpackResult>> {
     override fun read(buf: ByteBuffer): List<BackupUnpackResult> {
         val len = buf.getInt()
@@ -9436,6 +9557,20 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
             return FfiConverterSequenceTypeBackupPackResult.lift(
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_backup_pack_batch(
+    
+        
+        FfiConverterSequenceByteArray.lower(`payloads`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Summarizes every backup payload in one bridge crossing.
+         */ fun `ffiBackupSummarizeBatch`(`payloads`: List<kotlin.ByteArray>): List<BackupSummaryRecord> {
+            return FfiConverterSequenceTypeBackupSummaryRecord.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_backup_summarize_batch(
     
         
         FfiConverterSequenceByteArray.lower(`payloads`),_status)

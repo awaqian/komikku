@@ -20,6 +20,7 @@ pub mod overlay;
 pub mod palette;
 pub mod prefetch;
 pub mod batch;
+pub mod export_proto;
 #[cfg(test)]
 mod reader_checks;
 // KMK <--
