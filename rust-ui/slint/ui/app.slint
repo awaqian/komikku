@@ -254,7 +254,7 @@ component ReaderScreen inherits VerticalLayout {
                 + " · zoom " + root.zoom-permille / 10 + "%";
             color: #9a9aa5; horizontal-alignment: center; vertical-alignment: center;
         }
-        if root.translate-enabled: for bubble in root.bubbles: Rectangle {
+        for bubble in root.bubbles: if root.translate-enabled: Rectangle {
             x: parent.width * bubble.x-permille / 1000;
             y: parent.height * bubble.y-permille / 1000;
             width: parent.width * bubble.w-permille / 1000;
