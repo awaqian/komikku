@@ -16,6 +16,7 @@ import eu.kanade.tachiyomi.source.online.all.NHentai
 import eu.kanade.tachiyomi.source.online.all.Pururin
 import eu.kanade.tachiyomi.source.online.english.EightMuses
 import eu.kanade.tachiyomi.source.wasm.WasmSourceCatalog
+import eu.kanade.tachiyomi.source.worker.WorkerCatalogStore
 import exh.log.xLogD
 import exh.log.xLogE
 import exh.source.BlacklistedSources
@@ -180,6 +181,17 @@ class AndroidSourceManager(
                             }
                         }
                     // KMK full100-wasm <--
+                    // Mode Worker: katalog dari link Worker user
+                    // (komikku-worker/1) berdampingan; ekstensi/WASM
+                    // dengan id sama menang, Worker jadi cadangan gateway.
+                    runCatching { WorkerCatalogStore.loadSources(context) }
+                        .getOrDefault(emptyList())
+                        .forEach { workerSource ->
+                            if (!mutableMap.containsKey(workerSource.id)) {
+                                mutableMap[workerSource.id] = workerSource
+                                registerStubSource(StubSource.from(workerSource))
+                            }
+                        }
                     sourcesMapFlow.value = mutableMap
                     _isInitialized.value = true
                 }
