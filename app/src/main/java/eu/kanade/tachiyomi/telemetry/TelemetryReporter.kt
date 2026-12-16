@@ -2,8 +2,8 @@ package eu.kanade.tachiyomi.telemetry
 
 import eu.kanade.tachiyomi.BuildConfig
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.net.HttpURLConnection
