@@ -58,6 +58,39 @@ fn push_word_or_chunks(
     }
 }
 
+/// Zero-allocation line counter matching [`wrap_words`] exactly.
+#[inline]
+fn count_wrapped_lines(word_lens: &[usize], max_chars_per_line: usize) -> usize {
+    let limit = max_chars_per_line.max(4);
+    let mut lines = 0usize;
+    let mut current_chars = 0usize;
+
+    for &word_len in word_lens {
+        if current_chars == 0 {
+            if word_len <= limit {
+                current_chars = word_len;
+            } else {
+                lines += word_len / limit;
+                current_chars = word_len % limit;
+            }
+        } else if current_chars + 1 + word_len <= limit {
+            current_chars += 1 + word_len;
+        } else {
+            lines += 1;
+            if word_len <= limit {
+                current_chars = word_len;
+            } else {
+                lines += word_len / limit;
+                current_chars = word_len % limit;
+            }
+        }
+    }
+    if current_chars > 0 {
+        lines += 1;
+    }
+    lines.max(1)
+}
+
 fn wrap_words(text: &str, max_chars_per_line: usize) -> Vec<String> {
     let limit = max_chars_per_line.max(4);
     let mut lines = Vec::new();
@@ -129,25 +162,53 @@ pub fn compute_bubble_layouts(
 
         let min_size = 10.0f32 * user_scale;
         let mut chosen_size = min_size;
-        let mut chosen_lines = wrap_words(
-            &item.text,
-            (box_w_dp / (chosen_size * 0.56)).floor().max(4.0) as usize,
-        );
+
+        // Precompute word char lengths once (stack-allocated for typical bubbles)
+        // so font-size search allocates zero Strings and `wrap_words` runs only once.
+        let mut stack_lens = [0usize; 64];
+        let mut stack_n = 0usize;
+        let mut heap_lens: Vec<usize> = Vec::new();
+        let is_ascii = item.text.is_ascii();
+        for word in item.text.split_whitespace() {
+            let wlen = if is_ascii {
+                word.len()
+            } else {
+                word.chars().count()
+            };
+            if heap_lens.is_empty() && stack_n < stack_lens.len() {
+                stack_lens[stack_n] = wlen;
+                stack_n += 1;
+            } else {
+                if heap_lens.is_empty() {
+                    heap_lens.reserve(stack_n + 16);
+                    heap_lens.extend_from_slice(&stack_lens[..stack_n]);
+                }
+                heap_lens.push(wlen);
+            }
+        }
+        let word_lens: &[usize] = if heap_lens.is_empty() {
+            &stack_lens[..stack_n]
+        } else {
+            &heap_lens
+        };
 
         // Search largest comfortable font size from 17sp down to 10sp.
         let mut candidate = 17.0f32 * user_scale;
         while candidate >= min_size {
             let chars_per_line = (box_w_dp / (candidate * 0.56)).floor().max(4.0) as usize;
-            let lines = wrap_words(&item.text, chars_per_line);
+            let line_count = count_wrapped_lines(word_lens, chars_per_line);
             let line_h = candidate * 1.24;
-            let needed_h = lines.len() as f32 * line_h;
+            let needed_h = line_count as f32 * line_h;
             if needed_h <= box_h_dp {
                 chosen_size = candidate;
-                chosen_lines = lines;
                 break;
             }
             candidate -= 0.75;
         }
+        let chosen_lines = wrap_words(
+            &item.text,
+            (box_w_dp / (chosen_size * 0.56)).floor().max(4.0) as usize,
+        );
 
         let line_height = chosen_size * 1.24;
         let needed_total_h_dp = chosen_lines.len() as f32 * line_height + v_pad * 2.0;

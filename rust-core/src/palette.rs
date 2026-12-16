@@ -50,11 +50,87 @@ fn bucket_key(argb: u32) -> usize {
 ///
 /// Ties are broken toward the lowest bucket key, so the result does not depend on pixel order.
 /// Returns `None` when every pixel is below [`MIN_ALPHA`] (or the slice is empty).
+#[derive(Debug, Clone, Copy, Default)]
+struct BucketAcc {
+    count: u32,
+    sum_r: u32,
+    sum_g: u32,
+    sum_b: u32,
+}
+
+struct PaletteScratch {
+    buckets: Box<[BucketAcc; BUCKETS]>,
+    touched: Vec<u16>,
+}
+
+thread_local! {
+    static PALETTE_SCRATCH: std::cell::RefCell<PaletteScratch> = std::cell::RefCell::new(
+        PaletteScratch {
+            buckets: vec![BucketAcc::default(); BUCKETS]
+                .into_boxed_slice()
+                .try_into()
+                .unwrap(),
+            touched: Vec::with_capacity(1024),
+        }
+    );
+}
+
+/// Safe pixel count ceiling for single-pass `u32` channel sums (`u32::MAX / 255 = 16,843,009`).
+const SINGLE_PASS_MAX_PIXELS: usize = 16_000_000;
+
 pub fn dominant_color_argb(pixels: &[u32]) -> Option<u32> {
     if pixels.is_empty() {
         return None;
     }
 
+    if pixels.len() <= SINGLE_PASS_MAX_PIXELS {
+        return PALETTE_SCRATCH.with(|cell| {
+            let mut scratch = cell.borrow_mut();
+            let PaletteScratch { buckets, touched } = &mut *scratch;
+            touched.clear();
+            for &argb in pixels {
+                if (argb >> 24) < MIN_ALPHA as u32 {
+                    continue;
+                }
+                let r = (argb >> 16) & 0xFF;
+                let g = (argb >> 8) & 0xFF;
+                let b = argb & 0xFF;
+                let key = (((r >> CHANNEL_SHIFT) as usize) << (BUCKET_BITS * 2))
+                    | (((g >> CHANNEL_SHIFT) as usize) << BUCKET_BITS)
+                    | ((b >> CHANNEL_SHIFT) as usize);
+                let slot = &mut buckets[key];
+                if slot.count == 0 {
+                    touched.push(key as u16);
+                }
+                slot.count += 1;
+                slot.sum_r += r;
+                slot.sum_g += g;
+                slot.sum_b += b;
+            }
+            if touched.is_empty() {
+                return None;
+            }
+            let mut best_key = usize::MAX;
+            let mut best = BucketAcc::default();
+            for &k in touched.iter() {
+                let key = k as usize;
+                let acc = buckets[key];
+                buckets[key] = BucketAcc::default();
+                if acc.count > best.count || (acc.count == best.count && key < best_key) {
+                    best = acc;
+                    best_key = key;
+                }
+            }
+            touched.clear();
+            let n = best.count.max(1);
+            let r = best.sum_r / n;
+            let g = best.sum_g / n;
+            let b = best.sum_b / n;
+            Some(0xFF00_0000 | (r << 16) | (g << 8) | b)
+        });
+    }
+
+    // Fallback for >16 MP buffers where u32 channel sums could overflow.
     let mut counts = vec![0u32; BUCKETS];
     let mut opaque = 0u32;
     for &argb in pixels {
@@ -67,9 +143,6 @@ pub fn dominant_color_argb(pixels: &[u32]) -> Option<u32> {
     if opaque == 0 {
         return None;
     }
-
-    // Highest count wins; on a tie the lowest key wins. `max_by_key` would pick the *last* maximum,
-    // so the comparison is written out to keep the tie-break explicit and order-independent.
     let mut best_key = usize::MAX;
     let mut best_count = 0u32;
     for (key, &count) in counts.iter().enumerate() {
@@ -81,22 +154,19 @@ pub fn dominant_color_argb(pixels: &[u32]) -> Option<u32> {
     if best_key == usize::MAX {
         return None;
     }
-
-    // Second pass: mean colour of the winning bucket only.
-    let mut sum = [0u64; 3];
+    let target_masked = ((((best_key >> (BUCKET_BITS * 2)) & 0x1F) << (16 + CHANNEL_SHIFT))
+        | (((best_key >> BUCKET_BITS) & 0x1F) << (8 + CHANNEL_SHIFT))
+        | ((best_key & 0x1F) << CHANNEL_SHIFT)) as u32;
+    let (mut sr, mut sg, mut sb) = (0u64, 0u64, 0u64);
     for &argb in pixels {
-        if (argb >> 24) < MIN_ALPHA as u32 || bucket_key(argb) != best_key {
-            continue;
+        if (argb >> 24) >= MIN_ALPHA as u32 && (argb & 0x00F8_F8F8) == target_masked {
+            sr += u64::from((argb >> 16) & 0xFF);
+            sg += u64::from((argb >> 8) & 0xFF);
+            sb += u64::from(argb & 0xFF);
         }
-        sum[0] += u64::from((argb >> 16) & 0xFF);
-        sum[1] += u64::from((argb >> 8) & 0xFF);
-        sum[2] += u64::from(argb & 0xFF);
     }
     let n = u64::from(best_count.max(1));
-    let r = (sum[0] / n) as u32;
-    let g = (sum[1] / n) as u32;
-    let b = (sum[2] / n) as u32;
-    Some(0xFF00_0000 | (r << 16) | (g << 8) | b)
+    Some(0xFF00_0000 | ((sr / n) as u32) << 16 | ((sg / n) as u32) << 8 | (sb / n) as u32)
 }
 
 /// WCAG relative luminance of an opaque-ish ARGB colour, in `0.0..=1.0`.

@@ -90,36 +90,81 @@ pub fn remap_source_id(id: i64, pairs: &[MigrationSourceIdPair]) -> i64 {
     current
 }
 
+/// Format an `i64` into a stack buffer with zero heap allocation.
+#[inline]
+fn fmt_i64_stack(v: i64, buf: &mut [u8; 24]) -> &str {
+    use std::io::Write;
+    let mut cur = std::io::Cursor::new(&mut buf[..]);
+    let _ = write!(cur, "{v}");
+    let len = cur.position() as usize;
+    std::str::from_utf8(&buf[..len]).expect("ascii digits")
+}
+
 /// Every row's source id remapped in one crossing.
-pub fn remap_source_ids_batch(ids: Vec<i64>, pairs: Vec<MigrationSourceIdPair>) -> Vec<i64> {
-    ids.iter().map(|id| remap_source_id(*id, &pairs)).collect()
+///
+/// Composes `pairs` backward into a single `O(M)` hash lookup table so the
+/// batch runs in `O(N + M)` instead of `O(N * M)`, preserving chained renames
+/// and cycles identically to sequential [`remap_source_id`].
+pub fn remap_source_ids_batch(mut ids: Vec<i64>, pairs: Vec<MigrationSourceIdPair>) -> Vec<i64> {
+    if pairs.is_empty() || ids.is_empty() {
+        return ids;
+    }
+    if pairs.len() <= 4 {
+        for id in &mut ids {
+            *id = remap_source_id(*id, &pairs);
+        }
+        return ids;
+    }
+    let mut composed = std::collections::HashMap::with_capacity(pairs.len());
+    for pair in pairs.iter().rev() {
+        let dest = composed.get(&pair.new_id).copied().unwrap_or(pair.new_id);
+        composed.insert(pair.old_id, dest);
+    }
+    for id in &mut ids {
+        if let Some(&mapped) = composed.get(id) {
+            *id = mapped;
+        }
+    }
+    ids
 }
 
 /// Pinned-source set after sequential renames. Mirrors Kotlin
 /// `pinned.minus(old).plus(new)` on an insertion-ordered set: a renamed
 /// entry moves to the end; renaming onto an existing entry just removes
 /// the old one; absent old ids change nothing.
+///
+/// Uses a hash-indexed tombstone table so deduplication and sequential renames
+/// run in `O(N + M)` instead of `O(N^2 + N * M)`.
 pub fn remap_pinned_sources_batch(
     pinned: Vec<String>,
     pairs: Vec<MigrationSourceIdPair>,
 ) -> Vec<String> {
-    let mut set: Vec<String> = Vec::with_capacity(pinned.len());
+    let mut slots: Vec<Option<String>> = Vec::with_capacity(pinned.len() + pairs.len());
+    let mut pos_map: std::collections::HashMap<String, usize> =
+        std::collections::HashMap::with_capacity(pinned.len());
     for entry in pinned {
-        if !set.contains(&entry) {
-            set.push(entry);
+        if !pos_map.contains_key(&entry) {
+            let idx = slots.len();
+            pos_map.insert(entry.clone(), idx);
+            slots.push(Some(entry));
         }
     }
+    let mut old_buf = [0u8; 24];
+    let mut new_buf = [0u8; 24];
     for pair in &pairs {
-        let old = pair.old_id.to_string();
-        if let Some(pos) = set.iter().position(|e| *e == old) {
-            set.remove(pos);
-            let new = pair.new_id.to_string();
-            if !set.contains(&new) {
-                set.push(new);
+        let old = fmt_i64_stack(pair.old_id, &mut old_buf);
+        if let Some(old_pos) = pos_map.remove(old) {
+            slots[old_pos] = None;
+            let new_str = fmt_i64_stack(pair.new_id, &mut new_buf);
+            if !pos_map.contains_key(new_str) {
+                let idx = slots.len();
+                let owned = new_str.to_owned();
+                pos_map.insert(owned.clone(), idx);
+                slots.push(Some(owned));
             }
         }
     }
-    set
+    slots.into_iter().flatten().collect()
 }
 
 #[cfg(test)]

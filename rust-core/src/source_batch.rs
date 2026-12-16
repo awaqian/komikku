@@ -12,54 +12,13 @@ pub struct ChapterNameRow {
     pub known_number: f64,
 }
 
+#[inline]
 fn is_word(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
-/// Scan NUMBER_PATTERN `([0-9]+)(\.[0-9]+)?(\.?[a-z]+)?` matches as
-/// (start, initial, decimal, alpha).
-fn number_matches(s: &str) -> Vec<(usize, f64, Option<String>, Option<String>)> {
-    let b: Vec<char> = s.chars().collect();
-    let mut out = Vec::new();
-    let mut i = 0;
-    while i < b.len() {
-        if !b[i].is_ascii_digit() {
-            i += 1;
-            continue;
-        }
-        let start = i;
-        while i < b.len() && b[i].is_ascii_digit() {
-            i += 1;
-        }
-        let initial: f64 = b[start..i].iter().collect::<String>().parse().unwrap_or(0.0);
-        let mut decimal = None;
-        if i + 1 < b.len() && b[i] == '.' && b[i + 1].is_ascii_digit() {
-            let ds = i;
-            i += 1;
-            while i < b.len() && b[i].is_ascii_digit() {
-                i += 1;
-            }
-            decimal = Some(b[ds..i].iter().collect());
-        }
-        let mut alpha = None;
-        let mut j = i;
-        if j < b.len() && b[j] == '.' {
-            j += 1;
-        }
-        if j < b.len() && b[j].is_ascii_lowercase() {
-            let astart = i;
-            while j < b.len() && b[j].is_ascii_lowercase() {
-                j += 1;
-            }
-            alpha = Some(b[astart..j].iter().collect());
-            i = j;
-        }
-        out.push((start, initial, decimal, alpha));
-    }
-    out
-}
-
-fn addition(decimal: &Option<String>, alpha: &Option<String>) -> f64 {
+#[inline]
+fn addition_slices(decimal: Option<&str>, alpha: Option<&str>) -> f64 {
     if let Some(d) = decimal {
         if !d.is_empty() {
             return d.parse().unwrap_or(0.0);
@@ -77,10 +36,13 @@ fn addition(decimal: &Option<String>, alpha: &Option<String>) -> f64 {
                 return 0.97;
             }
             let t = a.trim_start_matches('.');
-            if t.chars().count() == 1 {
-                let n = t.chars().next().unwrap() as i64 - ('a' as i64 - 1);
-                if n < 10 {
-                    return n as f64 / 10.0;
+            if t.len() == 1 {
+                let b = t.as_bytes()[0];
+                if b.is_ascii_lowercase() {
+                    let n = (b - b'a') as i64 + 1;
+                    if n < 10 {
+                        return n as f64 / 10.0;
+                    }
                 }
             }
         }
@@ -88,35 +50,183 @@ fn addition(decimal: &Option<String>, alpha: &Option<String>) -> f64 {
     0.0
 }
 
-/// Remove `\b(?:v|ver|vol|version|volume|season|s)[^a-z]?[0-9]+` spans.
+/// Zero-allocation scanner for `NUMBER_PATTERN = ([0-9]+)(\.[0-9]+)?(\.?[a-z]+)?`.
+/// Returns `(first_value, has_more_than_one_match)`.
+#[inline]
+fn scan_number_matches(s: &str) -> (Option<f64>, bool) {
+    let bytes = s.as_bytes();
+    let len = bytes.len();
+    let mut i = 0usize;
+    let mut first: Option<f64> = None;
+
+    while i < len {
+        if !bytes[i].is_ascii_digit() {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < len && bytes[i].is_ascii_digit() {
+            i += 1;
+        }
+        let initial_slice = &s[start..i];
+        let mut decimal: Option<&str> = None;
+        if i + 1 < len && bytes[i] == b'.' && bytes[i + 1].is_ascii_digit() {
+            let ds = i;
+            i += 1;
+            while i < len && bytes[i].is_ascii_digit() {
+                i += 1;
+            }
+            decimal = Some(&s[ds..i]);
+        }
+        let mut alpha: Option<&str> = None;
+        let mut j = i;
+        if j < len && bytes[j] == b'.' {
+            j += 1;
+        }
+        if j < len && bytes[j].is_ascii_lowercase() {
+            let astart = i;
+            while j < len && bytes[j].is_ascii_lowercase() {
+                j += 1;
+            }
+            alpha = Some(&s[astart..j]);
+            i = j;
+        }
+
+        if first.is_some() {
+            return (first, true);
+        }
+        let initial: f64 = initial_slice.parse().unwrap_or(0.0);
+        first = Some(initial + addition_slices(decimal, alpha));
+    }
+
+    (first, false)
+}
+
+/// Remove `\b(?:v|ver|vol|version|volume|season|s)[^a-z]?[0-9]+` spans without
+/// `Vec<char>` allocations.
 fn remove_unwanted(s: &str) -> String {
     const TAGS: [&str; 7] = ["version", "volume", "season", "ver", "vol", "v", "s"];
-    let b: Vec<char> = s.chars().collect();
-    let mut out = String::new();
-    let mut i = 0;
-    'outer: while i < b.len() {
-        if i == 0 || !is_word(b[i - 1]) {
+    let bytes = s.as_bytes();
+    let len = bytes.len();
+    let mut out = String::with_capacity(len);
+    let mut i = 0usize;
+    let mut prev_is_word = false;
+
+    'outer: while i < len {
+        if !prev_is_word {
+            let rem = &s[i..];
             for tag in TAGS {
-                let t: Vec<char> = tag.chars().collect();
-                if b[i..].starts_with(&t) {
-                    let mut j = i + t.len();
-                    if j < b.len() && !b[j].is_ascii_lowercase() {
-                        j += 1;
+                if rem.starts_with(tag) {
+                    let mut j = i + tag.len();
+                    if j < len {
+                        if bytes[j].is_ascii() {
+                            if !bytes[j].is_ascii_lowercase() {
+                                j += 1;
+                            }
+                        } else if let Some(ch) = s[j..].chars().next() {
+                            j += ch.len_utf8();
+                        }
                     }
-                    if j < b.len() && b[j].is_ascii_digit() {
-                        while j < b.len() && b[j].is_ascii_digit() {
+                    if j < len && bytes[j].is_ascii_digit() {
+                        while j < len && bytes[j].is_ascii_digit() {
                             j += 1;
                         }
                         i = j;
+                        prev_is_word = true;
                         continue 'outer;
                     }
                 }
             }
         }
-        out.push(b[i]);
-        i += 1;
+        if bytes[i].is_ascii() {
+            let ch = bytes[i] as char;
+            out.push(ch);
+            prev_is_word = ch.is_ascii_alphanumeric() || ch == '_';
+            i += 1;
+        } else {
+            let ch = s[i..].chars().next().unwrap();
+            out.push(ch);
+            prev_is_word = is_word(ch);
+            i += ch.len_utf8();
+        }
     }
     out
+}
+
+#[inline]
+fn to_lowercase_fast(s: &str) -> String {
+    if s.is_ascii() {
+        let mut v = s.as_bytes().to_vec();
+        v.make_ascii_lowercase();
+        // SAFETY: ASCII lowercase preserves valid UTF-8.
+        unsafe { String::from_utf8_unchecked(v) }
+    } else {
+        s.to_lowercase()
+    }
+}
+
+fn parse_chapter_number_with_lower_title(
+    title_lower: &str,
+    chapter_name: &str,
+    known: Option<f64>,
+) -> f64 {
+    if let Some(k) = known {
+        if k == -2.0 || k > -1.0 {
+            return k;
+        }
+    }
+    let mut clean = to_lowercase_fast(chapter_name);
+    if !title_lower.is_empty() && clean.contains(title_lower) {
+        clean = clean.replace(title_lower, "");
+    }
+    let trimmed = clean.trim();
+    let mut clean = {
+        let mut bytes = trimmed.as_bytes().to_vec();
+        for b in &mut bytes {
+            if *b == b',' || *b == b'-' {
+                *b = b'.';
+            }
+        }
+        // SAFETY: replacing single-byte ASCII `,`/`-` with `.` preserves UTF-8.
+        unsafe { String::from_utf8_unchecked(bytes) }
+    };
+
+    const SPECIALS: [(&str, &str, &str); 3] = [
+        (" extra", "	extra", "extra"),
+        (" special", "	special", "special"),
+        (" omake", "	omake", "omake"),
+    ];
+    for (sp, tab, word) in SPECIALS {
+        if clean.contains(word) {
+            if clean.contains(sp) {
+                clean = clean.replace(sp, word);
+            }
+            if clean.contains(tab) {
+                clean = clean.replace(tab, word);
+            }
+        }
+    }
+
+    let (first_match, has_multiple) = scan_number_matches(&clean);
+    let Some(first_val) = first_match else {
+        return known.unwrap_or(-1.0);
+    };
+    if has_multiple {
+        let name = remove_unwanted(&clean);
+        // basic: (?<=ch\.) *NUMBER
+        if let Some(pos) = name.find("ch.") {
+            let rest = name[pos + 3..].trim_start_matches(' ');
+            if rest.as_bytes().first().is_some_and(u8::is_ascii_digit) {
+                if let (Some(v), _) = scan_number_matches(rest) {
+                    return v;
+                }
+            }
+        }
+        if let (Some(v), _) = scan_number_matches(&name) {
+            return v;
+        }
+    }
+    first_val
 }
 
 /// Mirror of Kotlin `ChapterRecognition.parseChapterNumber`.
@@ -126,73 +236,105 @@ pub fn parse_chapter_number(manga_title: &str, chapter_name: &str, known: Option
             return k;
         }
     }
-    let mut clean = chapter_name
-        .to_lowercase()
-        .replace(&manga_title.to_lowercase(), "")
-        .trim()
-        .replace([',', '-'], ".");
-    for w in ["extra", "special", "omake"] {
-        clean = clean.replace(&format!(" {w}"), w);
-        clean = clean.replace(&format!("\t{w}"), w);
-    }
-    let matches = number_matches(&clean);
-    if matches.is_empty() {
-        return known.unwrap_or(-1.0);
-    }
-    if matches.len() > 1 {
-        let name = remove_unwanted(&clean);
-        // basic: (?<=ch\.) *NUMBER
-        if let Some(pos) = name.find("ch.") {
-            let rest = name[pos + 3..].trim_start_matches(' ');
-            if rest.chars().next().is_some_and(|c| c.is_ascii_digit()) {
-                if let Some(m) = number_matches(rest).first() {
-                    return m.1 + addition(&m.2, &m.3);
-                }
-            }
-        }
-        if let Some(m) = number_matches(&name).first() {
-            return m.1 + addition(&m.2, &m.3);
-        }
-    }
-    let m = &matches[0];
-    m.1 + addition(&m.2, &m.3)
+    let title_lower = if manga_title.is_empty() {
+        String::new()
+    } else {
+        to_lowercase_fast(manga_title)
+    };
+    parse_chapter_number_with_lower_title(&title_lower, chapter_name, known)
 }
 
 pub fn parse_chapter_numbers_batch(rows: &[ChapterNameRow]) -> Vec<f64> {
-    rows.iter()
-        .map(|r| {
-            parse_chapter_number(
-                &r.manga_title,
-                &r.chapter_name,
-                if r.known_number.is_nan() {
-                    None
-                } else {
-                    Some(r.known_number)
-                },
-            )
-        })
-        .collect()
+    let mut last_title: &str = "";
+    let mut last_title_lower = String::new();
+    let mut out = Vec::with_capacity(rows.len());
+    for r in rows {
+        let known = if r.known_number.is_nan() {
+            None
+        } else {
+            Some(r.known_number)
+        };
+        if let Some(k) = known {
+            if k == -2.0 || k > -1.0 {
+                out.push(k);
+                continue;
+            }
+        }
+        if r.manga_title.as_str() != last_title {
+            last_title = r.manga_title.as_str();
+            last_title_lower = if last_title.is_empty() {
+                String::new()
+            } else {
+                to_lowercase_fast(last_title)
+            };
+        }
+        out.push(parse_chapter_number_with_lower_title(
+            &last_title_lower,
+            &r.chapter_name,
+            known,
+        ));
+    }
+    out
 }
 
 /// Case-insensitive natural-order sort keys: digit runs zero-padded so plain
 /// string comparison equals natural order (local-source folder/chapter sort).
 pub fn natural_sort_keys_batch(names: &[String]) -> Vec<String> {
+    const ZEROS: &str = "000000000000";
     names
         .iter()
         .map(|n| {
-            let mut key = String::new();
-            let lowered = n.to_lowercase();
-            let mut chars = lowered.chars().peekable();
-            while let Some(c) = chars.next() {
-                if c.is_ascii_digit() {
-                    let mut run = String::new();
-                    run.push(c);
-                    while chars.peek().is_some_and(|d| d.is_ascii_digit()) {
-                        run.push(chars.next().unwrap());
+            let mut key = String::with_capacity(n.len() + 16);
+            if n.is_ascii() {
+                let bytes = n.as_bytes();
+                let len = bytes.len();
+                let mut i = 0usize;
+                while i < len {
+                    let b = bytes[i];
+                    if b.is_ascii_digit() {
+                        let start = i;
+                        while i < len && bytes[i].is_ascii_digit() {
+                            i += 1;
+                        }
+                        let mut nz = start;
+                        while nz < i && bytes[nz] == b'0' {
+                            nz += 1;
+                        }
+                        let rem = i - nz;
+                        if rem < 12 {
+                            key.push_str(&ZEROS[..12 - rem]);
+                        }
+                        key.push_str(&n[nz..i]);
+                    } else {
+                        key.push(b.to_ascii_lowercase() as char);
+                        i += 1;
                     }
-                    key.push_str(&format!("{:0>12}", run.trim_start_matches('0')));
-                } else {
-                    key.push(c);
+                }
+            } else {
+                let lowered = n.to_lowercase();
+                let bytes = lowered.as_bytes();
+                let len = bytes.len();
+                let mut i = 0usize;
+                while i < len {
+                    if bytes[i].is_ascii_digit() {
+                        let start = i;
+                        while i < len && bytes[i].is_ascii_digit() {
+                            i += 1;
+                        }
+                        let mut nz = start;
+                        while nz < i && bytes[nz] == b'0' {
+                            nz += 1;
+                        }
+                        let rem = i - nz;
+                        if rem < 12 {
+                            key.push_str(&ZEROS[..12 - rem]);
+                        }
+                        key.push_str(&lowered[nz..i]);
+                    } else {
+                        let ch = lowered[i..].chars().next().unwrap();
+                        key.push(ch);
+                        i += ch.len_utf8();
+                    }
                 }
             }
             key
@@ -220,31 +362,41 @@ pub fn validate_urls_batch(urls: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Compare dotted versions: -1/0/1 per pair (update check).
+#[inline]
+fn next_version_part(s: &str, pos: &mut usize) -> Option<i64> {
+    let bytes = s.as_bytes();
+    let len = bytes.len();
+    while *pos < len && !bytes[*pos].is_ascii_digit() {
+        *pos += 1;
+    }
+    if *pos >= len {
+        return None;
+    }
+    let start = *pos;
+    while *pos < len && bytes[*pos].is_ascii_digit() {
+        *pos += 1;
+    }
+    Some(s[start..*pos].parse::<i64>().unwrap_or(0))
+}
+
+/// Compare dotted versions: -1/0/1 per pair (update check) with zero allocations.
 pub fn compare_versions_batch(pairs: &[(String, String)]) -> Vec<i64> {
     pairs
         .iter()
         .map(|(a, b)| {
-            let pa: Vec<i64> = a
-                .split(|c: char| !c.is_ascii_digit())
-                .filter(|s| !s.is_empty())
-                .map(|s| s.parse().unwrap_or(0))
-                .collect();
-            let pb: Vec<i64> = b
-                .split(|c: char| !c.is_ascii_digit())
-                .filter(|s| !s.is_empty())
-                .map(|s| s.parse().unwrap_or(0))
-                .collect();
-            for i in 0..pa.len().max(pb.len()) {
-                let (x, y) = (
-                    pa.get(i).copied().unwrap_or(0),
-                    pb.get(i).copied().unwrap_or(0),
-                );
-                if x != y {
-                    return x.cmp(&y) as i64;
+            let (mut pa, mut pb) = (0usize, 0usize);
+            loop {
+                match (next_version_part(a, &mut pa), next_version_part(b, &mut pb)) {
+                    (None, None) => return 0,
+                    (x, y) => {
+                        let x = x.unwrap_or(0);
+                        let y = y.unwrap_or(0);
+                        if x != y {
+                            return x.cmp(&y) as i64;
+                        }
+                    }
                 }
             }
-            0
         })
         .collect()
 }

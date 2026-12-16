@@ -83,9 +83,67 @@ pub fn dhash_luma(luma: &[u8], width: u32, height: u32) -> Option<u64> {
 }
 
 /// 64-bit difference hash of a packed RGB8 image.
+///
+/// Fuses BT.601 luma conversion directly into the 9x8 box-average grid when
+/// downscaling (`width >= 9 && height >= 8`), eliminating the multi-megabyte
+/// intermediate luma allocation while remaining bit-exact with
+/// `dhash_luma(&luma_from_rgb(...))`.
 pub fn dhash_rgb(rgb: &[u8], width: u32, height: u32) -> Option<u64> {
-    let luma = luma_from_rgb(rgb, width, height)?;
-    dhash_luma(&luma, width, height)
+    let pixels = (width as usize).checked_mul(height as usize)?;
+    if width == 0 || height == 0 || rgb.len() != pixels.checked_mul(3)? {
+        return None;
+    }
+    if width < DHASH_COLS || height < DHASH_ROWS {
+        let luma = luma_from_rgb(rgb, width, height)?;
+        return dhash_luma(&luma, width, height);
+    }
+
+    let sw = width as u64;
+    let sh = height as u64;
+    let mut rx = [(0usize, 0usize); DHASH_COLS as usize];
+    for (dx, slot) in rx.iter_mut().enumerate() {
+        let x0 = (dx as u64 * sw / DHASH_COLS as u64) as usize;
+        let x1 = (((dx as u64 + 1) * sw / DHASH_COLS as u64) as usize).max(x0 + 1);
+        *slot = (x0, x1);
+    }
+    let mut grid = [0u8; (DHASH_COLS * DHASH_ROWS) as usize];
+    let row_stride = width as usize * 3;
+    for dy in 0..DHASH_ROWS as usize {
+        let y0 = (dy as u64 * sh / DHASH_ROWS as u64) as usize;
+        let y1 = (((dy as u64 + 1) * sh / DHASH_ROWS as u64) as usize).max(y0 + 1);
+        let y_count = (y1 - y0) as u64;
+        let mut acc = [0u64; DHASH_COLS as usize];
+        for sy in y0..y1 {
+            let row = &rgb[sy * row_stride..(sy + 1) * row_stride];
+            for dx in 0..DHASH_COLS as usize {
+                let (x0, x1) = rx[dx];
+                let mut s = 0u64;
+                for px in row[x0 * 3..x1 * 3].as_chunks::<3>().0 {
+                    let y = (77 * px[0] as u32 + 150 * px[1] as u32 + 29 * px[2] as u32 + 128) >> 8;
+                    s += y.min(255) as u64;
+                }
+                acc[dx] += s;
+            }
+        }
+        let base = dy * DHASH_COLS as usize;
+        for dx in 0..DHASH_COLS as usize {
+            let (x0, x1) = rx[dx];
+            let div = (x1 - x0) as u64 * y_count;
+            grid[base + dx] = ((acc[dx] + div / 2) / div) as u8;
+        }
+    }
+
+    let stride = DHASH_COLS as usize;
+    let mut hash = 0u64;
+    for row in 0..DHASH_ROWS as usize {
+        let base = row * stride;
+        for col in 0..(DHASH_COLS as usize - 1) {
+            if grid[base + col] > grid[base + col + 1] {
+                hash |= 1u64 << (row * 8 + col);
+            }
+        }
+    }
+    Some(hash)
 }
 
 /// 64-bit average hash: bit set when the 8x8 sample is above the mean.

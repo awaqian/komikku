@@ -120,21 +120,52 @@ pub fn det_input_size(width: u32, height: u32) -> (u32, u32) {
     (round32(w), round32(h))
 }
 
+#[inline]
+fn build_det_lut(channel: usize) -> [f32; 256] {
+    let mean = DET_MEAN[channel];
+    let inv_std = 1.0 / DET_STD[channel];
+    let mut lut = [0.0f32; 256];
+    let mut v = 0usize;
+    while v < 256 {
+        lut[v] = (v as f32 / 255.0 - mean) * inv_std;
+        v += 1;
+    }
+    lut
+}
+
 /// RGB image -> detection tensor (NCHW f32, ImageNet normalisation), resized to
 /// [`det_input_size`]. Returns `(tensor, input_width, input_height)`.
 pub fn preprocess_det(rgb: &image::RgbImage) -> (Vec<f32>, u32, u32) {
-    let (iw, ih) = det_input_size(rgb.width(), rgb.height());
-    let resized = if iw == rgb.width() && ih == rgb.height() {
-        rgb.clone()
+    let (src_w, src_h) = (rgb.width(), rgb.height());
+    let (iw, ih) = det_input_size(src_w, src_h);
+    let owned_buf: Option<Vec<u8>> = if iw == src_w && ih == src_h {
+        None
+    } else if iw <= src_w && ih <= src_h {
+        crate::resample::resample_rgb(rgb.as_raw(), src_w, src_h, iw, ih).or_else(|| {
+            Some(
+                image::imageops::resize(rgb, iw, ih, image::imageops::FilterType::Triangle)
+                    .into_raw(),
+            )
+        })
     } else {
-        image::imageops::resize(rgb, iw, ih, image::imageops::FilterType::Triangle)
+        Some(
+            image::imageops::resize(rgb, iw, ih, image::imageops::FilterType::Triangle).into_raw(),
+        )
     };
+    let raw: &[u8] = owned_buf.as_deref().unwrap_or_else(|| rgb.as_raw());
+
     let plane = (iw * ih) as usize;
     let mut tensor = vec![0f32; plane * 3];
-    for (i, px) in resized.pixels().enumerate() {
-        for c in 0..3 {
-            tensor[c * plane + i] = (px[c] as f32 / 255.0 - DET_MEAN[c]) / DET_STD[c];
-        }
+    let (p0, rest) = tensor.split_at_mut(plane);
+    let (p1, p2) = rest.split_at_mut(plane);
+    let lut0 = build_det_lut(0);
+    let lut1 = build_det_lut(1);
+    let lut2 = build_det_lut(2);
+
+    for (i, px) in raw.as_chunks::<3>().0.iter().enumerate() {
+        p0[i] = lut0[px[0] as usize];
+        p1[i] = lut1[px[1] as usize];
+        p2[i] = lut2[px[2] as usize];
     }
     (tensor, iw, ih)
 }
@@ -165,43 +196,59 @@ pub fn db_postprocess(
     if w == 0 || h == 0 || prob.len() < w * h {
         return Vec::new();
     }
-    let mut seen = vec![false; w * h];
+    let mut seen = vec![0u8; w * h];
     let mut boxes = Vec::new();
-    let mut stack: Vec<usize> = Vec::new();
-    for start in 0..w * h {
-        if seen[start] || prob[start] <= det_threshold {
-            continue;
-        }
-        // Flood fill one component.
-        let (mut min_x, mut min_y) = (w, h);
-        let (mut max_x, mut max_y) = (0usize, 0usize);
-        let (mut sum, mut count) = (0f64, 0usize);
-        stack.clear();
-        stack.push(start);
-        seen[start] = true;
-        while let Some(idx) = stack.pop() {
-            let (x, y) = (idx % w, idx / w);
-            min_x = min_x.min(x);
-            max_x = max_x.max(x);
-            min_y = min_y.min(y);
-            max_y = max_y.max(y);
-            sum += prob[idx] as f64;
-            count += 1;
-            for (nx, ny) in [
-                (x.wrapping_sub(1), y),
-                (x + 1, y),
-                (x, y.wrapping_sub(1)),
-                (x, y + 1),
-            ] {
-                if nx < w && ny < h {
-                    let n = ny * w + nx;
-                    if !seen[n] && prob[n] > det_threshold {
-                        seen[n] = true;
-                        stack.push(n);
+    let mut stack: Vec<(usize, usize, usize)> = Vec::with_capacity(256);
+    for sy in 0..h {
+        let row_off = sy * w;
+        for sx in 0..w {
+            let start = row_off + sx;
+            if seen[start] != 0 || prob[start] <= det_threshold {
+                continue;
+            }
+            // Flood fill carrying (x, y, idx) directly to avoid per-pixel `% w` / `/ w`.
+            let (mut min_x, mut min_y) = (sx, sy);
+            let (mut max_x, mut max_y) = (sx, sy);
+            let (mut sum, mut count) = (0f64, 0usize);
+            stack.clear();
+            stack.push((sx, sy, start));
+            seen[start] = 1;
+            while let Some((x, y, idx)) = stack.pop() {
+                if x < min_x { min_x = x; }
+                if x > max_x { max_x = x; }
+                if y < min_y { min_y = y; }
+                if y > max_y { max_y = y; }
+                sum += prob[idx] as f64;
+                count += 1;
+                if x > 0 {
+                    let n = idx - 1;
+                    if seen[n] == 0 && prob[n] > det_threshold {
+                        seen[n] = 1;
+                        stack.push((x - 1, y, n));
+                    }
+                }
+                if x + 1 < w {
+                    let n = idx + 1;
+                    if seen[n] == 0 && prob[n] > det_threshold {
+                        seen[n] = 1;
+                        stack.push((x + 1, y, n));
+                    }
+                }
+                if y > 0 {
+                    let n = idx - w;
+                    if seen[n] == 0 && prob[n] > det_threshold {
+                        seen[n] = 1;
+                        stack.push((x, y - 1, n));
+                    }
+                }
+                if y + 1 < h {
+                    let n = idx + w;
+                    if seen[n] == 0 && prob[n] > det_threshold {
+                        seen[n] = 1;
+                        stack.push((x, y + 1, n));
                     }
                 }
             }
-        }
         if count < 8 {
             continue; // speckle, not a glyph run
         }
@@ -221,6 +268,10 @@ pub fn db_postprocess(
             bottom: ((max_y as f32 + grow_y + 1.0) as u32).min(height),
             mean_prob: mean,
         });
+            if boxes.len() >= max_boxes.max(1) {
+                break;
+            }
+        }
         if boxes.len() >= max_boxes.max(1) {
             break;
         }
@@ -260,22 +311,51 @@ pub fn crop_box(
 /// capped at [`REC_MAX_WIDTH`], values in `[-1, 1]`, right-padded with the
 /// normalised white value. Returns `(tensor, width)`.
 pub fn preprocess_rec(crop: &image::RgbImage) -> (Vec<f32>, u32) {
-    let ratio = crop.width() as f32 / crop.height().max(1) as f32;
+    let (cw, ch) = (crop.width(), crop.height());
+    let ratio = cw as f32 / ch.max(1) as f32;
     let width = ((REC_HEIGHT as f32 * ratio).ceil() as u32).clamp(8, REC_MAX_WIDTH);
-    let resized = image::imageops::resize(
-        crop,
-        width,
-        REC_HEIGHT,
-        image::imageops::FilterType::Triangle,
-    );
+    let owned_buf: Option<Vec<u8>> = if width == cw && REC_HEIGHT == ch {
+        None
+    } else if width <= cw && REC_HEIGHT <= ch {
+        crate::resample::resample_rgb(crop.as_raw(), cw, ch, width, REC_HEIGHT).or_else(|| {
+            Some(
+                image::imageops::resize(crop, width, REC_HEIGHT, image::imageops::FilterType::Triangle)
+                    .into_raw(),
+            )
+        })
+    } else {
+        Some(
+            image::imageops::resize(crop, width, REC_HEIGHT, image::imageops::FilterType::Triangle)
+                .into_raw(),
+        )
+    };
+    let raw: &[u8] = owned_buf.as_deref().unwrap_or_else(|| crop.as_raw());
+
+    let mut lut = [0.0f32; 256];
+    let mut v = 0usize;
+    while v < 256 {
+        lut[v] = v as f32 / 127.5 - 1.0;
+        v += 1;
+    }
+
     let plane = (REC_HEIGHT * REC_MAX_WIDTH) as usize;
     // Pad value: normalised white (1.0), matching PP-OCR's padding of the canvas.
     let mut tensor = vec![1f32; plane * 3];
-    for (i, px) in resized.pixels().enumerate() {
-        let (x, y) = (i as u32 % width, i as u32 / width);
-        let idx = (y * REC_MAX_WIDTH + x) as usize;
-        for c in 0..3 {
-            tensor[c * plane + idx] = px[c] as f32 / 127.5 - 1.0;
+    let (p0, rest) = tensor.split_at_mut(plane);
+    let (p1, p2) = rest.split_at_mut(plane);
+    let w_usize = width as usize;
+    let stride = REC_MAX_WIDTH as usize;
+    let src_row_bytes = w_usize * 3;
+    for y in 0..REC_HEIGHT as usize {
+        let src_row = &raw[y * src_row_bytes..(y + 1) * src_row_bytes];
+        let dst_off = y * stride;
+        let d0 = &mut p0[dst_off..dst_off + w_usize];
+        let d1 = &mut p1[dst_off..dst_off + w_usize];
+        let d2 = &mut p2[dst_off..dst_off + w_usize];
+        for (x, px) in src_row.as_chunks::<3>().0.iter().enumerate() {
+            d0[x] = lut[px[0] as usize];
+            d1[x] = lut[px[1] as usize];
+            d2[x] = lut[px[2] as usize];
         }
     }
     (tensor, REC_MAX_WIDTH)

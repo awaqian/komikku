@@ -194,6 +194,151 @@ pub fn wrap_text(text: &str, max_chars_per_line: usize) -> Vec<String> {
     lines
 }
 
+/// Zero-allocation wrap measurement matching [`wrap_text`] exactly.
+/// Returns `(line_count, max_line_chars)`.
+#[inline]
+fn measure_wrap(word_lens: &[usize], max_chars_per_line: usize) -> (usize, usize) {
+    let limit = max_chars_per_line.max(1);
+    let mut line_count = 0usize;
+    let mut max_chars = 0usize;
+    let mut current_chars = 0usize;
+
+    for &word_chars in word_lens {
+        if word_chars > limit {
+            if current_chars > 0 {
+                line_count += 1;
+                max_chars = max_chars.max(current_chars);
+            }
+            let full_chunks = (word_chars - 1) / limit;
+            line_count += full_chunks;
+            if full_chunks > 0 {
+                max_chars = max_chars.max(limit);
+            }
+            current_chars = word_chars - full_chunks * limit;
+            continue;
+        }
+        let needed = if current_chars == 0 {
+            word_chars
+        } else {
+            current_chars + 1 + word_chars
+        };
+        if needed > limit && current_chars > 0 {
+            line_count += 1;
+            max_chars = max_chars.max(current_chars);
+            current_chars = 0;
+        }
+        if current_chars > 0 {
+            current_chars += 1 + word_chars;
+        } else {
+            current_chars = word_chars;
+        }
+    }
+
+    if current_chars > 0 {
+        line_count += 1;
+        max_chars = max_chars.max(current_chars);
+    }
+    (line_count, max_chars)
+}
+
+#[inline]
+fn font_fits_words(
+    word_lens: &[usize],
+    width_px: f32,
+    height_px: f32,
+    font: f32,
+) -> bool {
+    let char_px = CHAR_WIDTH_RATIO * font;
+    if char_px <= 0.0 {
+        return false;
+    }
+    let per_line = (width_px / char_px).floor() as usize;
+    if per_line < 1 {
+        return false;
+    }
+    let (lines, max_line_chars) = measure_wrap(word_lens, per_line);
+    let needed = lines as f32 * (LINE_HEIGHT_RATIO * font);
+    let widest = max_line_chars as f32 * char_px;
+    needed <= height_px + FIT_EPSILON_PX && widest <= width_px + FIT_EPSILON_PX
+}
+
+/// Zero-allocation font-size solver used by both [`fit_text`] and [`place_overlays`].
+fn fit_font_size(
+    text: &str,
+    width_px: f32,
+    height_px: f32,
+    base_font_sp: f32,
+    min_font_sp: f32,
+) -> (f32, usize, bool) {
+    let width_px = finite_or(width_px, 0.0).max(0.0);
+    let height_px = finite_or(height_px, 0.0).max(0.0);
+    let min_font = finite_or(min_font_sp, MIN_FONT_SP).clamp(0.5, 512.0);
+    let base = finite_or(base_font_sp, min_font).clamp(min_font, 512.0);
+
+    let mut stack_lens = [0usize; 64];
+    let mut stack_n = 0usize;
+    let mut heap_lens: Vec<usize> = Vec::new();
+    let is_ascii = text.is_ascii();
+    for word in text.split_whitespace() {
+        let wlen = if is_ascii {
+            word.len()
+        } else {
+            word.chars().count()
+        };
+        if heap_lens.is_empty() && stack_n < stack_lens.len() {
+            stack_lens[stack_n] = wlen;
+            stack_n += 1;
+        } else {
+            if heap_lens.is_empty() {
+                heap_lens.reserve(stack_n + 16);
+                heap_lens.extend_from_slice(&stack_lens[..stack_n]);
+            }
+            heap_lens.push(wlen);
+        }
+    }
+    let word_lens: &[usize] = if heap_lens.is_empty() {
+        &stack_lens[..stack_n]
+    } else {
+        &heap_lens
+    };
+
+    // Fast path: check base font first (most bubbles fit immediately).
+    if font_fits_words(word_lens, width_px, height_px, base) {
+        let per_line = ((width_px / (CHAR_WIDTH_RATIO * base)).floor() as usize).max(1);
+        return (base, per_line, true);
+    }
+
+    // Binary search over discrete 0.5sp step index k in 1..=max_steps.
+    // Because FONT_STEP_SP == 0.5 (exact power of 2), `base - k * 0.5` is exact in f32.
+    let max_steps = ((base - min_font) / FONT_STEP_SP).floor() as usize;
+    if max_steps >= 1 {
+        let mut lo = 1usize;
+        let mut hi = max_steps;
+        // Quick check at smallest valid step to reject impossible boxes in O(1).
+        let lowest_font = base - (max_steps as f32) * FONT_STEP_SP;
+        if lowest_font >= min_font && font_fits_words(word_lens, width_px, height_px, lowest_font) {
+            let mut best_k = max_steps;
+            while lo < hi {
+                let mid = lo + (hi - lo) / 2;
+                let font = base - (mid as f32) * FONT_STEP_SP;
+                if font >= min_font && font_fits_words(word_lens, width_px, height_px, font) {
+                    best_k = mid;
+                    hi = mid;
+                } else {
+                    lo = mid + 1;
+                }
+            }
+            let font = base - (best_k as f32) * FONT_STEP_SP;
+            let per_line = ((width_px / (CHAR_WIDTH_RATIO * font)).floor() as usize).max(1);
+            return (font, per_line, true);
+        }
+    }
+
+    let char_px = CHAR_WIDTH_RATIO * min_font;
+    let per_line = ((width_px / char_px).floor() as usize).max(1);
+    (min_font, per_line, false)
+}
+
 /// Largest font in `[min_font_sp, base_font_sp]` at which `text` fits `width_px` x `height_px`.
 ///
 /// Returns `(font_sp, lines)`. When nothing fits, returns `min_font_sp` and the lines it produces,
@@ -205,38 +350,9 @@ pub fn fit_text(
     base_font_sp: f32,
     min_font_sp: f32,
 ) -> (f32, Vec<String>, bool) {
-    let width_px = finite_or(width_px, 0.0).max(0.0);
-    let height_px = finite_or(height_px, 0.0).max(0.0);
-    let min_font = finite_or(min_font_sp, MIN_FONT_SP).clamp(0.5, 512.0);
-    let base = finite_or(base_font_sp, min_font).clamp(min_font, 512.0);
-
-    let mut font = base;
-    while font >= min_font {
-        let char_px = CHAR_WIDTH_RATIO * font;
-        if char_px > 0.0 {
-            let per_line = (width_px / char_px).floor() as usize;
-            if per_line >= 1 {
-                let lines = wrap_text(text, per_line);
-                let line_height = LINE_HEIGHT_RATIO * font;
-                let needed = lines.len() as f32 * line_height;
-                let widest = lines
-                    .iter()
-                    .map(|l| l.chars().count() as f32 * char_px)
-                    .fold(0.0f32, f32::max);
-                if needed <= height_px + FIT_EPSILON_PX && widest <= width_px + FIT_EPSILON_PX {
-                    return (font, lines, true);
-                }
-            }
-        }
-        font -= FONT_STEP_SP;
-        if font < min_font {
-            break;
-        }
-    }
-
-    let char_px = CHAR_WIDTH_RATIO * min_font;
-    let per_line = ((width_px / char_px).floor() as usize).max(1);
-    (min_font, wrap_text(text, per_line), false)
+    let (font, per_line, fits) =
+        fit_font_size(text, width_px, height_px, base_font_sp, min_font_sp);
+    (font, wrap_text(text, per_line), fits)
 }
 
 /// Place every bubble of one page inside the viewport.
@@ -332,7 +448,7 @@ pub fn place_overlays(request: &OverlayRequest) -> Vec<PlacedOverlay> {
         let content_w = (width_i as f32 / density - h_pad * 2.0 / density).max(0.0);
         let content_h = (height_i as f32 / density - v_pad * 2.0 / density).max(0.0);
         let base_font = finite_or(bubble.font_size_sp, min_font_sp).max(min_font_sp) * font_scale;
-        let (font_size_sp, _lines, fits) = fit_text(
+        let (font_size_sp, _per_line, fits) = fit_font_size(
             &bubble.text_for_fit(),
             content_w,
             content_h,

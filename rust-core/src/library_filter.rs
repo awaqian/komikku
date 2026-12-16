@@ -177,18 +177,19 @@ pub fn library_item_matches_filter(item: &LibraryFilterItem, cfg: &LibraryFilter
         return false;
     }
     if cfg.filter_categories {
-        let cats: Vec<i64> = item
-            .categories
-            .iter()
-            .copied()
-            .filter(|c| *c != 0)
-            .collect();
-        if cats.is_empty() {
+        let has_nonzero_cat = item.categories.iter().any(|&c| c != 0);
+        if !has_nonzero_cat {
             return cfg.included_categories.is_empty();
         }
-        let is_excluded = cfg.excluded_categories.iter().any(|c| cats.contains(c));
+        let is_excluded = cfg
+            .excluded_categories
+            .iter()
+            .any(|&c| c != 0 && item.categories.contains(&c));
         let is_included = cfg.included_categories.is_empty()
-            || cfg.included_categories.iter().all(|c| cats.contains(c));
+            || cfg
+                .included_categories
+                .iter()
+                .all(|&c| c != 0 && item.categories.contains(&c));
         if is_excluded || !is_included {
             return false;
         }

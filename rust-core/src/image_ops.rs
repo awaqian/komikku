@@ -155,8 +155,7 @@ pub fn decode_and_resize(
     // that costs one pass over the decoded bytes - and returns on the first coloured pixel,
     // so a genuinely coloured page pays almost nothing - while the page then takes the
     // single-channel path above instead of paying for chroma planes it does not need.
-    if matches!(img, DynamicImage::ImageRgb8(_)) {
-        let rgb = img.to_rgb8();
+    if let DynamicImage::ImageRgb8(rgb) = img {
         let (iw, ih) = (rgb.width(), rgb.height());
         if let Some(luma) = achromatic_luma(rgb.as_raw()) {
             let gray = GrayImage::from_raw(iw, ih, luma)
@@ -164,18 +163,31 @@ pub fn decode_and_resize(
             encode_luma_page(&mut out, &gray, downscale, target_w, target_h, quality)?;
             return Ok(out);
         }
+        let pixels = if downscale {
+            match crate::resample::resample_rgb(rgb.as_raw(), w, h, target_w, target_h) {
+                Some(buf) => buf,
+                None => DynamicImage::ImageRgb8(rgb)
+                    .resize_exact(target_w, target_h, FilterType::Triangle)
+                    .into_rgb8()
+                    .into_raw(),
+            }
+        } else {
+            rgb.into_raw()
+        };
+        encode_jpeg(&mut out, target_w, target_h, quality, &pixels, false)?;
+        return Ok(out);
     }
 
     let pixels = if downscale {
         // Box-filter resample straight on the RGB buffer. `image`'s generic
         // `resize_exact` allocates an Rgba32F intermediate for the whole image and
         // dispatches a boxed kernel per tap (measured 170 ms here vs 27 ms below).
-        let src_rgb = img.to_rgb8();
+        let src_rgb = img.into_rgb8();
         match crate::resample::resample_rgb(src_rgb.as_raw(), w, h, target_w, target_h) {
             Some(buf) => buf,
-            None => img
+            None => DynamicImage::ImageRgb8(src_rgb)
                 .resize_exact(target_w, target_h, FilterType::Triangle)
-                .to_rgb8()
+                .into_rgb8()
                 .into_raw(),
         }
     } else {
