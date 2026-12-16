@@ -2714,6 +2714,48 @@ pub fn cbz_extract_mapped_to_files(
     u32::try_from(crate::cbz::cbz_extract_to_files(bytes, &names, &dests)).unwrap_or(0)
 }
 
+// KMK -->
+/// Database sector: sanitize a whole chapter list's names in one crossing
+/// (mirror of ChapterSanitizer).
+#[uniffi::export]
+pub fn db_sanitize_chapter_names_batch(names: Vec<String>, manga_title: String) -> Vec<String> {
+    crate::db_batch::sanitize_chapter_names_batch(&names, &manga_title)
+}
+
+/// Database sector: sanitize search queries in one crossing
+/// (mirror of QuerySanitizer).
+#[uniffi::export]
+pub fn db_sanitize_queries_batch(queries: Vec<String>, remove_prefix: String) -> Vec<String> {
+    crate::db_batch::sanitize_queries_batch(&queries, &remove_prefix)
+}
+
+/// Database sector: escaped contains-match LIKE patterns (`ESCAPE '\'`).
+#[uniffi::export]
+pub fn db_like_contains_patterns_batch(queries: Vec<String>) -> Vec<String> {
+    crate::db_batch::like_contains_patterns_batch(&queries)
+}
+
+/// Database sector: plan `IN (...)` chunks under SQLite's variable limit.
+#[uniffi::export]
+pub fn db_plan_in_chunks_batch(ids: Vec<i64>, chunk_size: u32) -> Vec<Vec<i64>> {
+    crate::db_batch::plan_in_chunks(&ids, chunk_size)
+}
+
+/// Database sector: schema identifier validation result.
+#[derive(uniffi::Record)]
+pub struct DbIdentifierReport {
+    pub valid: Vec<bool>,
+    pub duplicate_indices: Vec<i64>,
+}
+
+/// Database sector: validate table/column identifiers in one crossing.
+#[uniffi::export]
+pub fn db_validate_identifiers_batch(names: Vec<String>) -> DbIdentifierReport {
+    let (valid, duplicate_indices) = crate::db_batch::validate_identifiers_batch(&names);
+    DbIdentifierReport { valid, duplicate_indices }
+}
+// KMK <--
+
 #[cfg(test)]
 mod archive_batch_tests {
     use super::*;
