@@ -46,6 +46,9 @@ import eu.kanade.tachiyomi.core.rust.uniffi.SyncEnqueueInput as UniFfiSyncEnqueu
 import eu.kanade.tachiyomi.core.rust.uniffi.SyncLibraryEnqueueInput as UniFfiSyncLibraryEnqueueInput
 import eu.kanade.tachiyomi.core.rust.uniffi.SyncLibraryManga as UniFfiSyncLibraryManga
 import eu.kanade.tachiyomi.core.rust.uniffi.SyncMalUpdate as UniFfiSyncMalUpdate
+// KMK -->
+import eu.kanade.tachiyomi.core.rust.uniffi.TrackerStatusItem as UniFfiTrackerStatusItem
+// KMK <--
 import eu.kanade.tachiyomi.core.rust.uniffi.SyncQueueCandidate as UniFfiSyncQueueCandidate
 import eu.kanade.tachiyomi.core.rust.uniffi.SyncQueuedEntry as UniFfiSyncQueuedEntry
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationJobSpec as UniFfiTranslationJobSpec
@@ -112,6 +115,9 @@ import eu.kanade.tachiyomi.core.rust.uniffi.syncAnilistUpdateVarsBatch as rustSy
 import eu.kanade.tachiyomi.core.rust.uniffi.syncChapterDiffBatch as rustSyncChapterDiffBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncChapterMergeBatch as rustSyncChapterMergeBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncMalUpdateFormBatch as rustSyncMalUpdateFormBatch
+// KMK -->
+import eu.kanade.tachiyomi.core.rust.uniffi.trackerParseStatusBatch as rustTrackerParseStatusBatch
+// KMK <--
 import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueBatch as rustSyncPlanEnqueueBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueLibrary as rustSyncPlanEnqueueLibrary
 import eu.kanade.tachiyomi.core.rust.uniffi.translationCacheKey as rustTranslationCacheKey
@@ -1676,6 +1682,20 @@ object RustCoreBridge {
         }.getOrNull() ?: return null
         return result.toSet()
     }
+    // KMK -->
+    /**
+     * Unified TrackStatus ints for (trackerId, status) pairs in one crossing;
+     * -1 means Kotlin null. Null result = native unavailable, caller falls back.
+     */
+    fun trackerParseStatusBatch(items: List<Pair<Long, Long>>): List<Long>? {
+        if (!isNativeLoaded || items.isEmpty()) return null
+        val result = runCatching {
+            rustTrackerParseStatusBatch(items.map { UniFfiTrackerStatusItem(it.first, it.second) })
+        }.getOrNull() ?: return null
+        if (result.size != items.size) return null
+        return result
+    }
+    // KMK <--
     // KMK <--
 
     private fun sha256Hex(bytes: ByteArray): String {

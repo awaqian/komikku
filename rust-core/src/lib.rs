@@ -48,6 +48,7 @@ pub mod image_cache;
 pub mod download_plan;
 pub mod sync_batch;
 pub mod sync_diff;
+pub mod tracker_batch;
 pub mod tracker_payload;
 // KMK <--
 // KMK -->

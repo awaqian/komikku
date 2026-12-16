@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.data.track.komga.Komga
 import eu.kanade.tachiyomi.data.track.mangaupdates.MangaUpdates
 import eu.kanade.tachiyomi.data.track.myanimelist.MyAnimeList
 import eu.kanade.tachiyomi.data.track.shikimori.Shikimori
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import exh.md.utils.FollowStatus
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
@@ -24,6 +25,13 @@ enum class TrackStatus(val int: Int, val res: StringResource) {
 
     companion object {
         fun parseTrackerStatus(trackerManager: TrackerManager, tracker: Long, status: Long): TrackStatus? {
+            // KMK --> Rust batch mapping first, Kotlin table below as fallback.
+            RustCoreBridge.trackerParseStatusBatch(listOf(tracker to status))
+                ?.firstOrNull()
+                ?.let { unified ->
+                    return if (unified < 0) null else entries.firstOrNull { it.int.toLong() == unified }
+                }
+            // KMK <--
             return when (tracker) {
                 trackerManager.mdList.id -> {
                     when (FollowStatus.fromLong(status)) {
