@@ -112,21 +112,16 @@ android {
 
     packaging {
         jniLibs {
-            keepDebugSymbols += listOf(
-                "libandroidx.graphics.path",
-                "libarchive-jni",
-                "libconscrypt_jni",
-                "libimagedecoder",
-                "libkomikku_rust_core",
-                "libquickjs",
-                "libsqlite3x",
-            )
-                .map { "**/$it.so" }
+            // Featherlight APK: compress native .so inside APK (50-65% smaller download) and strip debug symbols
+            useLegacyPackaging = true
         }
         resources {
             excludes += setOf(
+                "DebugProbesKt.bin",
                 "kotlin-tooling-metadata.json",
                 "LICENSE.txt",
+                "META-INF/com.android.tools/**",
+                "META-INF/androidx.*.version",
                 "META-INF/**/*.properties",
                 "META-INF/**/LICENSE.txt",
                 "META-INF/*.properties",
@@ -134,8 +129,11 @@ android {
                 "META-INF/INDEX.LIST",
                 "META-INF/DEPENDENCIES",
                 "META-INF/LICENSE",
+                "META-INF/LICENSE.md",
                 "META-INF/NOTICE",
+                "META-INF/NOTICE.md",
                 "META-INF/README.md",
+                "okhttp3/internal/publicsuffix/NOTICE",
             )
         }
     }

@@ -91,3 +91,4 @@ pub mod ambient_synth;
 pub mod etag_cache;
 pub mod jni_fastpath;
 pub mod p2p_crdt;
+pub mod apex_features;

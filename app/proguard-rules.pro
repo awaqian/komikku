@@ -173,11 +173,23 @@
 -keep class * extends coil3.util.FetcherServiceLoaderTarget { *; }
 # KMK <--
 
-# Design library
+# Design library (Featherlight: keep only inflated XML view constructors instead of entire Material library)
 -dontwarn com.google.android.material.**
--keep class com.google.android.material.** { *; }
--keep interface com.google.android.material.** { *; }
+-keepclasseswithmembers class com.google.android.material.** {
+    public <init>(android.content.Context, android.util.AttributeSet);
+    public <init>(android.content.Context, android.util.AttributeSet, int);
+}
 -keep public class com.google.android.material.R$* { *; }
+
+# Featherlight R8 optimizations: strip verbose/debug log calls & dead strings in release/preview
+-optimizationpasses 5
+-allowaccessmodification
+-assumenosideeffects class android.util.Log {
+    public static boolean isLoggable(java.lang.String, int);
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}
 
 -keep class com.hippo.image.** { *; }
 -keep interface com.hippo.image.** { *; }

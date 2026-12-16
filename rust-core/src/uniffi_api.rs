@@ -1078,6 +1078,105 @@ pub fn dominant_colors_batch(pages: Vec<Vec<u32>>) -> Vec<Option<u32>> {
     crate::batch::dominant_colors_batch(&pages)
 }
 
+
+// ===========================================================================
+// Komikku Apex 2026 UniFFI Exports (Featherlight Engine)
+// ===========================================================================
+
+use crate::apex_features::{
+    ApexSearchItem, CoverCandidate, GutterCropBounds, HttpHeaderPair, LibraryRepairCandidate,
+    LibraryRepairReport, MissingChapterSummary, OpdsEntry, ReadingEvent, ReadingWrapReport,
+    StreamingBackupChunk, TtsChunk, YomitanEntry,
+};
+
+#[uniffi::export]
+pub fn apex_filter_library_boolean(
+    items: Vec<ApexSearchItem>,
+    query: String,
+    content_pref: i32,
+) -> Vec<i64> {
+    crate::apex_features::filter_library_boolean_ast(&items, &query, content_pref)
+}
+
+#[uniffi::export]
+pub fn apex_compute_reading_insights(
+    events: Vec<ReadingEvent>,
+    now_epoch_sec: i64,
+) -> ReadingWrapReport {
+    crate::apex_features::compute_reading_insights(&events, now_epoch_sec)
+}
+
+#[uniffi::export]
+pub fn apex_lookup_yomitan(
+    query: String,
+    dictionary: Vec<YomitanEntry>,
+    max_results: u32,
+) -> Vec<YomitanEntry> {
+    crate::apex_features::lookup_yomitan_terms(&query, &dictionary, max_results)
+}
+
+#[uniffi::export]
+pub fn apex_pick_smart_cover(candidates: Vec<CoverCandidate>) -> i32 {
+    crate::apex_features::pick_smart_cover_index(&candidates)
+}
+
+#[uniffi::export]
+pub fn apex_detect_gutter_crop(luma: Vec<u8>, width: u32, height: u32) -> GutterCropBounds {
+    crate::apex_features::detect_gutter_crop_bounds(&luma, width, height)
+}
+
+#[uniffi::export]
+pub fn apex_should_block_webview_url(url: String, custom_blocked_hosts: Vec<String>) -> bool {
+    crate::apex_features::should_block_webview_url(&url, &custom_blocked_hosts)
+}
+
+#[uniffi::export]
+pub fn apex_redact_http_headers(headers: Vec<HttpHeaderPair>) -> Vec<HttpHeaderPair> {
+    crate::apex_features::redact_http_headers(&headers)
+}
+
+#[uniffi::export]
+pub fn apex_build_fingerprint_spoof_js(session_seed: u64) -> String {
+    crate::apex_features::build_fingerprint_spoof_js(session_seed)
+}
+
+#[uniffi::export]
+pub fn apex_analyze_missing_chapters(chapter_numbers: Vec<f32>) -> MissingChapterSummary {
+    crate::apex_features::analyze_missing_chapters(&chapter_numbers)
+}
+
+#[uniffi::export]
+pub fn apex_plan_library_repair(entries: Vec<LibraryRepairCandidate>) -> LibraryRepairReport {
+    crate::apex_features::plan_library_repair(&entries)
+}
+
+#[uniffi::export]
+pub fn apex_parse_opds_catalog(xml: String) -> Vec<OpdsEntry> {
+    crate::apex_features::parse_opds_catalog(&xml)
+}
+
+#[uniffi::export]
+pub fn apex_chunk_novel_for_tts(
+    text: String,
+    max_chars: u32,
+    words_per_minute: u32,
+) -> Vec<TtsChunk> {
+    crate::apex_features::chunk_novel_for_tts(&text, max_chars, words_per_minute)
+}
+
+#[uniffi::export]
+pub fn apex_split_backup_streaming(
+    payload: Vec<u8>,
+    chunk_size: u32,
+) -> Vec<StreamingBackupChunk> {
+    crate::apex_features::split_backup_streaming_chunks(&payload, chunk_size)
+}
+
+#[uniffi::export]
+pub fn apex_reassemble_backup_streaming(chunks: Vec<StreamingBackupChunk>) -> Option<Vec<u8>> {
+    crate::apex_features::reassemble_backup_streaming_chunks(&chunks)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
