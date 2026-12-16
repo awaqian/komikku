@@ -2377,7 +2377,6 @@ object RustCoreBridge {
     }
     // KMK <--
 
-
     // KMK Wave 4 -->
     /** ComicInfo.xml fields mirrored from the Rust `ComicInfoData` record. */
     data class RustComicInfo(
