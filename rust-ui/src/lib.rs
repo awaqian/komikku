@@ -114,6 +114,8 @@ impl ReaderModel {
     }
 }
 
+pub mod screens3;
+
 pub fn demo_library() -> LibraryModel {
     LibraryModel {
         query: String::new(),
