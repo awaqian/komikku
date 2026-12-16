@@ -46,6 +46,8 @@ class MangaBaka(id: Long) : BaseTracker(id, "MangaBaka"), DeletableTracker {
         private val SCORE_LIST = (0..100).map { if (it == 0) "-" else it.toString() }.toImmutableList()
     }
 
+    override fun hasNotStartedReading(status: Long): Boolean = status == PLAN_TO_READ
+
     override fun getLogo(): Int = R.drawable.brand_mangaupdates
 
     override fun getStatusList(): List<Long> =

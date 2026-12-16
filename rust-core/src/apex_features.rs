@@ -705,7 +705,7 @@ pub fn detect_gutter_crop_bounds(luma: &[u8], width: u32, height: u32) -> Gutter
         l -= 1;
     }
     let mut r = mid;
-    while r + 1 <= x_max && is_seam[r + 1] {
+    while r < x_max && is_seam[r + 1] {
         r += 1;
     }
     GutterCropBounds {

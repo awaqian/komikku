@@ -44,6 +44,8 @@ class ComickTracker(id: Long) : BaseTracker(id, "Comick"), DeletableTracker {
         private val SCORE_LIST = (0..10).map { if (it == 0) "-" else it.toString() }.toImmutableList()
     }
 
+    override fun hasNotStartedReading(status: Long): Boolean = status == PLAN_TO_READ
+
     override fun getLogo(): Int = R.drawable.brand_mangadex
 
     override fun getStatusList(): List<Long> =
