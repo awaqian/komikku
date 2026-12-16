@@ -137,10 +137,10 @@ import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueBatch as rustSyncPlan
 import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueLibrary as rustSyncPlanEnqueueLibrary
 import eu.kanade.tachiyomi.core.rust.uniffi.trackerParseStatusBatch as rustTrackerParseStatusBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.translationCacheKey as rustTranslationCacheKey
-import eu.kanade.tachiyomi.core.rust.uniffi.webEvalJs as rustWebEvalJs
 import eu.kanade.tachiyomi.core.rust.uniffi.webCookieJarExport as rustWebCookieJarExport
 import eu.kanade.tachiyomi.core.rust.uniffi.webCookieJarImport as rustWebCookieJarImport
 import eu.kanade.tachiyomi.core.rust.uniffi.webCookieJarMerge as rustWebCookieJarMerge
+import eu.kanade.tachiyomi.core.rust.uniffi.webEvalJs as rustWebEvalJs
 import eu.kanade.tachiyomi.core.rust.uniffi.webFetch as rustWebFetch
 import eu.kanade.tachiyomi.core.rust.uniffi.webLogin as rustWebLogin
 import eu.kanade.tachiyomi.core.rust.uniffi.webRequest as rustWebRequest
@@ -2544,6 +2544,7 @@ object RustCoreBridge {
         return runCatching { rustWasmSourceManifest(moduleBytes) }.getOrNull()
     }
     // KMK full100-wasm <--
+
     // KMK --> webview sector
     /**
      * Rust HTTP client attempt before WebView: returns Set-Cookie values when
