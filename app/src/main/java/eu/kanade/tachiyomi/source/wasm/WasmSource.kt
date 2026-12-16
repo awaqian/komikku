@@ -1,4 +1,3 @@
-// KMK full100-wasm -->
 package eu.kanade.tachiyomi.source.wasm
 
 import android.content.Context
@@ -211,4 +210,3 @@ object WasmSourceCatalog {
         }
     }
 }
-// KMK full100-wasm <--
