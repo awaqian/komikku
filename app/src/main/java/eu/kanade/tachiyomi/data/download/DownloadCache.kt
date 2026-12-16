@@ -390,15 +390,6 @@ class DownloadCache(
         )
     }
 
-    // KMK -->
-    fun cleanInvalidDownloads() {
-        lastRenew = 0L
-        renewalJob?.cancel()
-        diskCacheFile.delete()
-        renewCache()
-    }
-    // KMK <--
-
     /**
      * Renews the downloads cache.
      */

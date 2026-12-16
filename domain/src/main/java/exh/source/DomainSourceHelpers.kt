@@ -35,8 +35,6 @@ fun isMetadataSource(source: Long) = source in 6900..6999 ||
 fun Source.isEhBasedSource() = this is EhBasedSource && id in eHentaiSourceIds
 // KMK <--
 
-fun Source.isMdBasedSource() = id in mangaDexSourceIds
-
 // KMK -->
 fun Manga.isEhBasedManga() = source in eHentaiSourceIds
 // KMK <--
@@ -52,18 +50,6 @@ inline fun <reified T : Source> Source.getMainSource(): T? = if (this is Enhance
     this.source() as? T
 } else {
     this as? T
-}
-
-fun Source.getOriginalSource(): Source = if (this is EnhancedHttpSource) {
-    this.originalSource
-} else {
-    this
-}
-
-fun Source.getEnhancedSource(): Source = if (this is EnhancedHttpSource) {
-    this.enhancedSource
-} else {
-    this
 }
 
 inline fun <reified T> Source.anyIs(): Boolean {

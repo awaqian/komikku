@@ -17,11 +17,6 @@ data class SyncTriggerOptions(
         syncOnAppResume,
     )
 
-    fun anyEnabled() = syncOnChapterRead ||
-        syncOnChapterOpen ||
-        syncOnAppStart ||
-        syncOnAppResume
-
     companion object {
         val mainOptions = persistentListOf(
             Entry(

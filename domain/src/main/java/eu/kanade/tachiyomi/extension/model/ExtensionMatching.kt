@@ -9,10 +9,6 @@ package eu.kanade.tachiyomi.extension.model
 val Extension.identityKey: String
     get() = "${pkgName}_$signatureHash"
 
-/** Whether [other] is the same package, signed by the same key, as this extension. */
-fun Extension.isSameExtensionAs(other: Extension): Boolean =
-    pkgName == other.pkgName && signatureHash == other.signatureHash
-
 /** Orders available extensions by version code, then by extension lib version. */
 val AvailableExtensionVersionComparator: Comparator<Extension.Available> =
     compareBy<Extension.Available> { it.versionCode }.thenBy { it.libVersion }
