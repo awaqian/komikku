@@ -42,7 +42,7 @@ fn main() {
         let per_item = t.elapsed();
         let t = Instant::now();
         for _ in 0..20 {
-            let (out, err) = &reencode_backup_batch(&[raw.clone()])[0];
+            let (out, err) = &reencode_backup_batch(std::slice::from_ref(&raw))[0];
             assert!(err.is_empty() && out == &raw);
         }
         println!(

@@ -356,7 +356,7 @@ mod tests {
             varint_field(100, 1),
         ]);
         let raw = encode_message(&[bytes_field(1, &manga)]);
-        let (out, err) = &reencode_backup_batch(&[raw.clone()])[0];
+        let (out, err) = &reencode_backup_batch(std::slice::from_ref(&raw))[0];
         assert_eq!(err, "");
         assert_eq!(out, &raw);
         assert_eq!(summarize_backup(&raw).manga_titles, vec!["T".to_string()]);
@@ -365,7 +365,7 @@ mod tests {
     #[test]
     fn unknown_fields_preserved() {
         let raw = encode_message(&[varint_field(999, 5), string_field(1234, "future")]);
-        let (out, _) = &reencode_backup_batch(&[raw.clone()])[0];
+        let (out, _) = &reencode_backup_batch(std::slice::from_ref(&raw))[0];
         assert_eq!(out, &raw);
         assert_eq!(summarize_backup(&raw).unknown_field_count, 2);
     }
@@ -391,7 +391,7 @@ mod tests {
         fn prop_wire_roundtrip(fields in prop::collection::vec(field_strategy(), 0..24)) {
             let raw = encode_message(&fields);
             prop_assert_eq!(parse_message(&raw).unwrap(), fields);
-            let (out, err) = &reencode_backup_batch(&[raw.clone()])[0];
+            let (out, err) = &reencode_backup_batch(std::slice::from_ref(&raw))[0];
             prop_assert_eq!(err, "");
             prop_assert_eq!(out, &raw);
         }
