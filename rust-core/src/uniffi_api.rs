@@ -2874,6 +2874,8 @@ pub fn ffi_settings_normalize_batch(
 #[uniffi::export]
 pub fn ffi_endpoint_chat_url(base: String, model: String, key: String) -> String {
     crate::settings_rules::endpoint_chat_url(&base, &model, &key)
+}
+
 // KMK --> filter sector batch exports
 /// Whole-library filter in one crossing; ids kept, order preserved.
 #[uniffi::export]
