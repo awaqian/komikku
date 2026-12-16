@@ -2040,3 +2040,4 @@ object RustCoreBridge {
     /** Mirrors `clamp_batch_limit` in `rust-core/src/uniffi_api.rs`. */
     private const val MAX_BATCH_LIMIT = 64
 }
+}
