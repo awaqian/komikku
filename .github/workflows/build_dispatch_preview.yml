@@ -44,9 +44,19 @@ jobs:
       - name: Create Tag 'r${{ steps.prepare_build.outputs.COMMIT_COUNT }}'
         if: ${{ github.ref }} == "refs/heads/master"
         run: |
-          git tag "r${{ steps.prepare_build.outputs.COMMIT_COUNT }}"
-          git push origin "r${{ steps.prepare_build.outputs.COMMIT_COUNT }}"
-          echo "New tag created: r${{ steps.prepare_build.outputs.COMMIT_COUNT }}"
+          tag="r${{ steps.prepare_build.outputs.COMMIT_COUNT }}"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            tagged_sha=$(git rev-list -n 1 "$tag")
+            if [ "$tagged_sha" = "$(git rev-parse HEAD)" ]; then
+              echo "Tag $tag already exists at HEAD; reusing it"
+              exit 0
+            fi
+            echo "Tag $tag already exists at $tagged_sha, not HEAD" >&2
+            exit 1
+          fi
+          git tag "$tag"
+          git push origin "$tag"
+          echo "New tag created: $tag"
 
       - name: Get branch names
         id: branch_names

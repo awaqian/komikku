@@ -99,9 +99,19 @@ jobs:
       - name: Create Tag '${{ steps.prepare_env.outputs.TAG_NAME }}'
         if: ${{ github.ref }} == "refs/heads/master"
         run: |
-          git tag "${{ steps.prepare_env.outputs.TAG_NAME }}"
-          git push origin "${{ steps.prepare_env.outputs.TAG_NAME }}"
-          echo "New tag created: ${{ steps.prepare_env.outputs.TAG_NAME }}"
+          tag="${{ steps.prepare_env.outputs.TAG_NAME }}"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            tagged_sha=$(git rev-list -n 1 "$tag")
+            if [ "$tagged_sha" = "$(git rev-parse HEAD)" ]; then
+              echo "Tag $tag already exists at HEAD; reusing it"
+              exit 0
+            fi
+            echo "Tag $tag already exists at $tagged_sha, not HEAD" >&2
+            exit 1
+          fi
+          git tag "$tag"
+          git push origin "$tag"
+          echo "New tag created: $tag"
 
       - name: Commit logs
         id: commit_logs
