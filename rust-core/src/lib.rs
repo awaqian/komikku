@@ -69,3 +69,8 @@ pub mod download_batch;
 pub mod db_batch;
 pub mod source_batch;
 // KMK <--
+
+// KMK Wave 4 -->
+pub mod comicinfo;
+pub mod epub;
+// KMK Wave 4 <--

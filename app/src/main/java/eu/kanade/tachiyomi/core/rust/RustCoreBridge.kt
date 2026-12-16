@@ -20,6 +20,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.BatchSplitRequest as UniFfiBatchSpli
 import eu.kanade.tachiyomi.core.rust.uniffi.BubbleInput as UniFfiBubbleInput
 import eu.kanade.tachiyomi.core.rust.uniffi.BubbleLayout as UniFfiBubbleLayout
 import eu.kanade.tachiyomi.core.rust.uniffi.CacheKeyRequest as UniFfiCacheKeyRequest
+import eu.kanade.tachiyomi.core.rust.uniffi.ComicInfoData as UniFfiComicInfoData
 import eu.kanade.tachiyomi.core.rust.uniffi.DedupMangaEntry as UniFfiDedupMangaEntry
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainChapterReadFlag as UniFfiDomainChapterReadFlag
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainRetryAttempt as UniFfiDomainRetryAttempt
@@ -27,6 +28,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.DomainScheduleInput as UniFfiDomainS
 import eu.kanade.tachiyomi.core.rust.uniffi.DownloadMassCandidate as UniFfiDownloadMassCandidate
 import eu.kanade.tachiyomi.core.rust.uniffi.DownloadMassInput as UniFfiDownloadMassInput
 import eu.kanade.tachiyomi.core.rust.uniffi.DownloadMassQueued as UniFfiDownloadMassQueued
+import eu.kanade.tachiyomi.core.rust.uniffi.EpubMetadata as UniFfiEpubMetadata
 import eu.kanade.tachiyomi.core.rust.uniffi.ImageDecodePlanRequest as UniFfiImageDecodePlanRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.ImagePrefetchCandidate as UniFfiImagePrefetchCandidate
 import eu.kanade.tachiyomi.core.rust.uniffi.JobOutcome as UniFfiJobOutcome
@@ -64,6 +66,8 @@ import eu.kanade.tachiyomi.core.rust.uniffi.batchSchedule as rustBatchSchedule
 import eu.kanade.tachiyomi.core.rust.uniffi.cacheKeysBatch as rustCacheKeysBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.cbzExtractMappedToFiles as rustCbzExtractMappedToFiles
 import eu.kanade.tachiyomi.core.rust.uniffi.chapterPrefetchOrder as rustChapterPrefetchOrder
+import eu.kanade.tachiyomi.core.rust.uniffi.comicinfoParsePatchesBatch as rustComicinfoParsePatchesBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.comicinfoSerializeXml as rustComicinfoSerializeXml
 import eu.kanade.tachiyomi.core.rust.uniffi.coreVersion as rustCoreVersion
 import eu.kanade.tachiyomi.core.rust.uniffi.dbLikeContainsPatternsBatch as rustDbLikePatterns
 import eu.kanade.tachiyomi.core.rust.uniffi.dbPlanInChunksBatch as rustDbPlanInChunks
@@ -79,6 +83,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.detectBubbleCandidates as rustDetect
 import eu.kanade.tachiyomi.core.rust.uniffi.detectBubblesBatch as rustDetectBubblesBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.dominantColorsBatch as rustDominantColorsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.downloadPlanMassBatch as rustDownloadPlanMassBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.epubParseBytes as rustEpubParseBytes
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupDigestBatch as rustBackupDigestBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupPackBatch as rustBackupPackBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupSummarizeBatch as rustBackupSummarizeBatch
@@ -2371,6 +2376,109 @@ object RustCoreBridge {
         }
     }
     // KMK <--
+
+
+    // KMK Wave 4 -->
+    /** ComicInfo.xml fields mirrored from the Rust `ComicInfoData` record. */
+    data class RustComicInfo(
+        val title: String? = null,
+        val series: String? = null,
+        val number: String? = null,
+        val summary: String? = null,
+        val writer: String? = null,
+        val penciller: String? = null,
+        val inker: String? = null,
+        val colorist: String? = null,
+        val letterer: String? = null,
+        val coverArtist: String? = null,
+        val translator: String? = null,
+        val genre: String? = null,
+        val tags: String? = null,
+        val web: String? = null,
+        val publishingStatus: String? = null,
+        val categories: String? = null,
+        val source: String? = null,
+        val padding: String? = null,
+    )
+
+    /** Serializes ComicInfo.xml in Rust; null when native is unavailable. */
+    fun comicInfoSerializeXml(info: RustComicInfo): String? {
+        if (!isNativeLoaded) return null
+        return runCatching {
+            rustComicinfoSerializeXml(
+                UniFfiComicInfoData(
+                    title = info.title,
+                    series = info.series,
+                    number = info.number,
+                    summary = info.summary,
+                    writer = info.writer,
+                    penciller = info.penciller,
+                    inker = info.inker,
+                    colorist = info.colorist,
+                    letterer = info.letterer,
+                    coverArtist = info.coverArtist,
+                    translator = info.translator,
+                    genre = info.genre,
+                    tags = info.tags,
+                    web = info.web,
+                    publishingStatus = info.publishingStatus,
+                    categories = info.categories,
+                    source = info.source,
+                    padding = info.padding,
+                ),
+            )
+        }.getOrNull()?.takeIf { it.isNotBlank() }
+    }
+
+    /** Flattened manga metadata patch parsed from ComicInfo.xml in Rust. */
+    data class RustComicInfoPatch(
+        val title: String?,
+        val author: String?,
+        val artist: String?,
+        val description: String?,
+        val genre: String?,
+        val status: Int,
+    )
+
+    /** Parses ComicInfo.xml documents into manga patches in one native call. */
+    fun comicInfoParsePatchesBatch(xmls: List<String>): List<RustComicInfoPatch>? {
+        if (!isNativeLoaded || xmls.isEmpty()) return null
+        val result = runCatching { rustComicinfoParsePatchesBatch(xmls) }.getOrNull() ?: return null
+        if (result.size != xmls.size) return null
+        return result.map {
+            RustComicInfoPatch(it.title, it.author, it.artist, it.description, it.genre, it.status)
+        }
+    }
+
+    /** EPUB OPF metadata mirrored from the Rust `EpubMetadata` record. */
+    data class RustEpubMetadata(
+        val title: String?,
+        val author: String?,
+        val publisher: String?,
+        val description: String?,
+        val scanlator: String?,
+        val dateRaw: String?,
+        val dateUploadMs: Long?,
+        val imagePaths: List<String>,
+    )
+
+    /** Parses EPUB metadata + ordered image paths in Rust; null on failure. */
+    fun epubParseMetadata(bytes: ByteArray): RustEpubMetadata? {
+        if (!isNativeLoaded || bytes.isEmpty()) return null
+        val meta: UniFfiEpubMetadata =
+            runCatching { rustEpubParseBytes(bytes) }.getOrNull() ?: return null
+        return RustEpubMetadata(
+            title = meta.title,
+            author = meta.author,
+            publisher = meta.publisher,
+            description = meta.description,
+            scanlator = meta.scanlator,
+            dateRaw = meta.dateRaw,
+            dateUploadMs = meta.dateUploadMs,
+            imagePaths = meta.imagePaths,
+        )
+    }
+    // KMK Wave 4 <--
 
     // KMK -->
     /** Mirrors `clamp_batch_limit` in `rust-core/src/uniffi_api.rs`. */

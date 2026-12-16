@@ -57,12 +57,31 @@ pub struct LibraryChapterStats {
 /// separators. Applying it more than once produces the same string.
 #[uniffi::export]
 pub fn normalize_search_text(input: String) -> String {
-    let replaced = input
-        .replace(['’', '‘'], "'")
-        .replace(['“', '”'], "\"")
-        .replace(['–', '—'], "-")
-        .replace('…', "...");
-    replaced.trim_matches(is_edge_trim_char).to_owned()
+    // Fast path: pure ASCII needs zero typography replacement passes.
+    if input.is_ascii() {
+        let trimmed = input.trim_matches(is_edge_trim_char);
+        return if trimmed.len() == input.len() {
+            input
+        } else {
+            trimmed.to_owned()
+        };
+    }
+    let mut out = String::with_capacity(input.len());
+    for ch in input.chars() {
+        match ch {
+            '’' | '‘' => out.push('\''),
+            '“' | '”' => out.push('"'),
+            '–' | '—' => out.push('-'),
+            '…' => out.push_str("..."),
+            _ => out.push(ch),
+        }
+    }
+    let trimmed = out.trim_matches(is_edge_trim_char);
+    if trimmed.len() == out.len() {
+        out
+    } else {
+        trimmed.to_owned()
+    }
 }
 
 fn is_edge_trim_char(ch: char) -> bool {
@@ -151,35 +170,215 @@ fn score_titles_into(
     }
 }
 
+/// Myers' bit-parallel Levenshtein distance for patterns of length 1..=64.
+/// Runs in O(text.len()) bit operations with zero heap allocations.
+fn myers_levenshtein_u32(pattern: &[u32], text: &[u32]) -> usize {
+    let m = pattern.len();
+    debug_assert!((1..=64).contains(&m));
+
+    // Fast ASCII lookup table + tiny fallback table for non-ASCII symbols.
+    let mut ascii_peq = [0u64; 128];
+    let mut extra_keys = [0u32; 64];
+    let mut extra_masks = [0u64; 64];
+    let mut extra_len = 0usize;
+
+    for (i, &sym) in pattern.iter().enumerate() {
+        let bit = 1u64 << i;
+        if sym < 128 {
+            ascii_peq[sym as usize] |= bit;
+        } else {
+            let mut found = false;
+            for k in 0..extra_len {
+                if extra_keys[k] == sym {
+                    extra_masks[k] |= bit;
+                    found = true;
+                    break;
+                }
+            }
+            if !found {
+                extra_keys[extra_len] = sym;
+                extra_masks[extra_len] = bit;
+                extra_len += 1;
+            }
+        }
+    }
+
+    let mut pv = !0u64;
+    let mut mv = 0u64;
+    let mut score = m;
+    let high_bit = 1u64 << (m - 1);
+
+    for &sym in text {
+        let eq = if sym < 128 {
+            ascii_peq[sym as usize]
+        } else {
+            let mut mask = 0u64;
+            for k in 0..extra_len {
+                if extra_keys[k] == sym {
+                    mask = extra_masks[k];
+                    break;
+                }
+            }
+            mask
+        };
+        let xv = eq | mv;
+        let xh = (((eq & pv).wrapping_add(pv)) ^ pv) | eq;
+        let mut ph = mv | !(xh | pv);
+        let mut mh = pv & xh;
+
+        if (ph & high_bit) != 0 {
+            score += 1;
+        } else if (mh & high_bit) != 0 {
+            score -= 1;
+        }
+
+        ph = (ph << 1) | 1;
+        mh <<= 1;
+        pv = mh | !(xv | ph);
+        mv = ph & xv;
+    }
+
+    score
+}
+
+fn myers_levenshtein_u16(pattern: &[u16], text: &[u16]) -> usize {
+    let m = pattern.len();
+    debug_assert!((1..=64).contains(&m));
+
+    let mut ascii_peq = [0u64; 128];
+    let mut extra_keys = [0u16; 64];
+    let mut extra_masks = [0u64; 64];
+    let mut extra_len = 0usize;
+
+    for (i, &sym) in pattern.iter().enumerate() {
+        let bit = 1u64 << i;
+        if sym < 128 {
+            ascii_peq[sym as usize] |= bit;
+        } else {
+            let mut found = false;
+            for k in 0..extra_len {
+                if extra_keys[k] == sym {
+                    extra_masks[k] |= bit;
+                    found = true;
+                    break;
+                }
+            }
+            if !found {
+                extra_keys[extra_len] = sym;
+                extra_masks[extra_len] = bit;
+                extra_len += 1;
+            }
+        }
+    }
+
+    let mut pv = !0u64;
+    let mut mv = 0u64;
+    let mut score = m;
+    let high_bit = 1u64 << (m - 1);
+
+    for &sym in text {
+        let eq = if sym < 128 {
+            ascii_peq[sym as usize]
+        } else {
+            let mut mask = 0u64;
+            for k in 0..extra_len {
+                if extra_keys[k] == sym {
+                    mask = extra_masks[k];
+                    break;
+                }
+            }
+            mask
+        };
+        let xv = eq | mv;
+        let xh = (((eq & pv).wrapping_add(pv)) ^ pv) | eq;
+        let mut ph = mv | !(xh | pv);
+        let mut mh = pv & xh;
+
+        if (ph & high_bit) != 0 {
+            score += 1;
+        } else if (mh & high_bit) != 0 {
+            score -= 1;
+        }
+
+        ph = (ph << 1) | 1;
+        mh <<= 1;
+        pv = mh | !(xv | ph);
+        mv = ph & xv;
+    }
+
+    score
+}
+
+fn normalize_lower_chars_into(input: &str, out: &mut Vec<u32>) {
+    out.clear();
+    if input.is_ascii() {
+        let trimmed = input.trim_matches(is_edge_trim_char);
+        out.extend(trimmed.bytes().map(|b| b.to_ascii_lowercase() as u32));
+        return;
+    }
+    let norm = normalize_search_text(input.to_owned()).to_lowercase();
+    out.extend(norm.chars().map(|c| c as u32));
+}
+
 /// Rank candidates by normalized Levenshtein similarity, preserving input order for ties.
+///
+/// Uses O(1) length-difference upper-bound pruning, Myers' bit-parallel O(N)
+/// Levenshtein for patterns <= 64 chars, and reusable scratch buffers.
 #[uniffi::export]
 pub fn rank_search_candidates(
     query: String,
     candidates: Vec<SearchCandidate>,
     minimum_score: f64,
 ) -> Vec<RankedCandidate> {
-    let normalized_query = normalize_search_text(query).to_lowercase();
     let minimum_score = if minimum_score.is_finite() {
         minimum_score.clamp(0.0, 1.0)
     } else {
         0.0
     };
-    let mut ranked: Vec<RankedCandidate> = candidates
-        .into_iter()
-        .enumerate()
-        .filter_map(|(index, candidate)| {
-            let score = normalized_levenshtein(
-                &normalized_query,
-                &normalize_search_text(candidate.title.clone()).to_lowercase(),
-            );
-            (score >= minimum_score).then_some(RankedCandidate {
+    let mut query_chars = Vec::with_capacity(query.len());
+    normalize_lower_chars_into(&query, &mut query_chars);
+
+    let mut cand_chars = Vec::with_capacity(64);
+    let mut previous = Vec::new();
+    let mut current = Vec::new();
+
+    let mut ranked: Vec<RankedCandidate> = Vec::new();
+    for (index, candidate) in candidates.into_iter().enumerate() {
+        normalize_lower_chars_into(&candidate.title, &mut cand_chars);
+        let longest = query_chars.len().max(cand_chars.len());
+        let score = if longest == 0 {
+            1.0
+        } else {
+            // O(1) upper bound: edit distance >= |len_a - len_b|.
+            let len_diff = query_chars.len().abs_diff(cand_chars.len());
+            let max_possible = 1.0 - len_diff as f64 / longest as f64;
+            if max_possible < minimum_score {
+                continue;
+            }
+            let dist = if query_chars.is_empty() {
+                cand_chars.len()
+            } else if cand_chars.is_empty() {
+                query_chars.len()
+            } else if query_chars.len() <= 64 {
+                myers_levenshtein_u32(&query_chars, &cand_chars)
+            } else if cand_chars.len() <= 64 {
+                myers_levenshtein_u32(&cand_chars, &query_chars)
+            } else {
+                dp_levenshtein_u32(&query_chars, &cand_chars, &mut previous, &mut current)
+            };
+            1.0 - dist as f64 / longest as f64
+        };
+
+        if score >= minimum_score {
+            ranked.push(RankedCandidate {
                 id: candidate.id,
                 title: candidate.title,
                 score,
                 input_index: index as u64,
-            })
-        })
-        .collect();
+            });
+        }
+    }
+
     ranked.sort_by(|left, right| {
         right
             .score
@@ -189,32 +388,33 @@ pub fn rank_search_candidates(
     ranked
 }
 
-fn normalized_levenshtein(left: &str, right: &str) -> f64 {
-    let left: Vec<char> = left.chars().collect();
-    let right: Vec<char> = right.chars().collect();
-    let longest = left.len().max(right.len());
-    if longest == 0 {
-        return 1.0;
-    }
-
-    let mut previous: Vec<usize> = (0..=right.len()).collect();
-    let mut current = vec![0; right.len() + 1];
-    for (left_index, left_char) in left.iter().enumerate() {
+fn dp_levenshtein_u32(
+    left: &[u32],
+    right: &[u32],
+    previous: &mut Vec<usize>,
+    current: &mut Vec<usize>,
+) -> usize {
+    previous.clear();
+    previous.extend(0..=right.len());
+    current.clear();
+    current.resize(right.len() + 1, 0);
+    for (left_index, &left_char) in left.iter().enumerate() {
         current[0] = left_index + 1;
-        for (right_index, right_char) in right.iter().enumerate() {
+        for (right_index, &right_char) in right.iter().enumerate() {
             let substitution_cost = usize::from(left_char != right_char);
             current[right_index + 1] = (previous[right_index + 1] + 1)
                 .min(current[right_index] + 1)
                 .min(previous[right_index] + substitution_cost);
         }
-        std::mem::swap(&mut previous, &mut current);
+        std::mem::swap(previous, current);
     }
-    1.0 - previous[right.len()] as f64 / longest as f64
+    previous[right.len()]
 }
 
-/// Same normalized distance as [`normalized_levenshtein`], but over UTF-16 code
-/// units (the unit Kotlin's `CharSequence` indexing sees) with reusable rows, so a
-/// batch of titles does not allocate two vectors per pair.
+/// Same normalized distance as [`normalized_levenshtein`], over UTF-16 code
+/// units (the unit Kotlin's `CharSequence` indexing sees). Uses Myers'
+/// bit-parallel O(N) algorithm for patterns <= 64 units and reusable DP rows
+/// for longer strings.
 fn normalized_levenshtein_utf16(
     left: &[u16],
     right: &[u16],
@@ -224,6 +424,17 @@ fn normalized_levenshtein_utf16(
     let longest = left.len().max(right.len());
     if longest == 0 {
         return 1.0;
+    }
+    if left.is_empty() || right.is_empty() {
+        return 0.0;
+    }
+    if left.len() <= 64 {
+        let dist = myers_levenshtein_u16(left, right);
+        return 1.0 - dist as f64 / longest as f64;
+    }
+    if right.len() <= 64 {
+        let dist = myers_levenshtein_u16(right, left);
+        return 1.0 - dist as f64 / longest as f64;
     }
 
     previous.clear();

@@ -782,6 +782,14 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_chapter_prefetch_order(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_comicinfo_parse_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_comicinfo_parse_patches_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_comicinfo_parse_xml(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_comicinfo_serialize_xml(
+    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_core_version(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_db_like_contains_patterns_batch(
@@ -811,6 +819,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_komikku_rust_core_checksum_func_dominant_colors_batch(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_download_plan_mass_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_epub_parse_bytes(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_eviction_counts_batch(
     ): Int
@@ -1008,6 +1018,14 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_chapter_prefetch_order(`currentIndex`: Int,`pageCount`: Int,`forward`: Int,`backward`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_comicinfo_parse_batch(`xmls`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_comicinfo_parse_patches_batch(`xmls`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_comicinfo_parse_xml(`xml`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_comicinfo_serialize_xml(`info`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_core_version(uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_db_like_contains_patterns_batch(`queries`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -1037,6 +1055,8 @@ internal object UniffiLib {
     external fun uniffi_komikku_rust_core_fn_func_dominant_colors_batch(`pages`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_download_plan_mass_batch(`input`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_epub_parse_bytes(`epubBytes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_eviction_counts_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1305,7 +1325,7 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_komikku_rust_core_checksum_func_rank_recommendation_urls_multi() and 0xFFFF) != 11241) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_komikku_rust_core_checksum_func_rank_search_candidates() and 0xFFFF) != 45858) {
+    if ((lib.uniffi_komikku_rust_core_checksum_func_rank_search_candidates() and 0xFFFF) != 44466) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_score_title_similarities() and 0xFFFF) != 8108) {
@@ -1362,6 +1382,18 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_komikku_rust_core_checksum_func_chapter_prefetch_order() and 0xFFFF) != 21831) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_comicinfo_parse_batch() and 0xFFFF) != 35569) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_comicinfo_parse_patches_batch() and 0xFFFF) != 49272) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_comicinfo_parse_xml() and 0xFFFF) != 54933) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_comicinfo_serialize_xml() and 0xFFFF) != 224) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_komikku_rust_core_checksum_func_core_version() and 0xFFFF) != 46179) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1405,6 +1437,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_download_plan_mass_batch() and 0xFFFF) != 676) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_epub_parse_bytes() and 0xFFFF) != 64692) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_eviction_counts_batch() and 0xFFFF) != 19558) {
@@ -3028,6 +3063,189 @@ public object FfiConverterTypeCacheKeyRequest: FfiConverterRustBuffer<CacheKeyRe
 
 
 /**
+ * Parsed representation of `ComicInfo.xml` (v2.0 + Tachiyomi/Mihon/SY tags).
+ */
+data class ComicInfoData (
+    var `title`: kotlin.String?
+    , 
+    var `series`: kotlin.String?
+    , 
+    var `number`: kotlin.String?
+    , 
+    var `summary`: kotlin.String?
+    , 
+    var `writer`: kotlin.String?
+    , 
+    var `penciller`: kotlin.String?
+    , 
+    var `inker`: kotlin.String?
+    , 
+    var `colorist`: kotlin.String?
+    , 
+    var `letterer`: kotlin.String?
+    , 
+    var `coverArtist`: kotlin.String?
+    , 
+    var `translator`: kotlin.String?
+    , 
+    var `genre`: kotlin.String?
+    , 
+    var `tags`: kotlin.String?
+    , 
+    var `web`: kotlin.String?
+    , 
+    var `publishingStatus`: kotlin.String?
+    , 
+    var `categories`: kotlin.String?
+    , 
+    var `source`: kotlin.String?
+    , 
+    var `padding`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeComicInfoData: FfiConverterRustBuffer<ComicInfoData> {
+    override fun read(buf: ByteBuffer): ComicInfoData {
+        return ComicInfoData(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ComicInfoData) = (
+            FfiConverterOptionalString.allocationSize(value.`title`) +
+            FfiConverterOptionalString.allocationSize(value.`series`) +
+            FfiConverterOptionalString.allocationSize(value.`number`) +
+            FfiConverterOptionalString.allocationSize(value.`summary`) +
+            FfiConverterOptionalString.allocationSize(value.`writer`) +
+            FfiConverterOptionalString.allocationSize(value.`penciller`) +
+            FfiConverterOptionalString.allocationSize(value.`inker`) +
+            FfiConverterOptionalString.allocationSize(value.`colorist`) +
+            FfiConverterOptionalString.allocationSize(value.`letterer`) +
+            FfiConverterOptionalString.allocationSize(value.`coverArtist`) +
+            FfiConverterOptionalString.allocationSize(value.`translator`) +
+            FfiConverterOptionalString.allocationSize(value.`genre`) +
+            FfiConverterOptionalString.allocationSize(value.`tags`) +
+            FfiConverterOptionalString.allocationSize(value.`web`) +
+            FfiConverterOptionalString.allocationSize(value.`publishingStatus`) +
+            FfiConverterOptionalString.allocationSize(value.`categories`) +
+            FfiConverterOptionalString.allocationSize(value.`source`) +
+            FfiConverterOptionalString.allocationSize(value.`padding`)
+    )
+
+    override fun write(value: ComicInfoData, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`title`, buf)
+            FfiConverterOptionalString.write(value.`series`, buf)
+            FfiConverterOptionalString.write(value.`number`, buf)
+            FfiConverterOptionalString.write(value.`summary`, buf)
+            FfiConverterOptionalString.write(value.`writer`, buf)
+            FfiConverterOptionalString.write(value.`penciller`, buf)
+            FfiConverterOptionalString.write(value.`inker`, buf)
+            FfiConverterOptionalString.write(value.`colorist`, buf)
+            FfiConverterOptionalString.write(value.`letterer`, buf)
+            FfiConverterOptionalString.write(value.`coverArtist`, buf)
+            FfiConverterOptionalString.write(value.`translator`, buf)
+            FfiConverterOptionalString.write(value.`genre`, buf)
+            FfiConverterOptionalString.write(value.`tags`, buf)
+            FfiConverterOptionalString.write(value.`web`, buf)
+            FfiConverterOptionalString.write(value.`publishingStatus`, buf)
+            FfiConverterOptionalString.write(value.`categories`, buf)
+            FfiConverterOptionalString.write(value.`source`, buf)
+            FfiConverterOptionalString.write(value.`padding`, buf)
+    }
+}
+
+
+
+/**
+ * Flattened manga metadata derived from `ComicInfoData`, matching
+ * `SManga.copyFromComicInfo(comicInfo)`.
+ */
+data class ComicInfoMangaPatch (
+    var `title`: kotlin.String?
+    , 
+    var `author`: kotlin.String?
+    , 
+    var `artist`: kotlin.String?
+    , 
+    var `description`: kotlin.String?
+    , 
+    var `genre`: kotlin.String?
+    , 
+    var `status`: kotlin.Int
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeComicInfoMangaPatch: FfiConverterRustBuffer<ComicInfoMangaPatch> {
+    override fun read(buf: ByteBuffer): ComicInfoMangaPatch {
+        return ComicInfoMangaPatch(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ComicInfoMangaPatch) = (
+            FfiConverterOptionalString.allocationSize(value.`title`) +
+            FfiConverterOptionalString.allocationSize(value.`author`) +
+            FfiConverterOptionalString.allocationSize(value.`artist`) +
+            FfiConverterOptionalString.allocationSize(value.`description`) +
+            FfiConverterOptionalString.allocationSize(value.`genre`) +
+            FfiConverterInt.allocationSize(value.`status`)
+    )
+
+    override fun write(value: ComicInfoMangaPatch, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`title`, buf)
+            FfiConverterOptionalString.write(value.`author`, buf)
+            FfiConverterOptionalString.write(value.`artist`, buf)
+            FfiConverterOptionalString.write(value.`description`, buf)
+            FfiConverterOptionalString.write(value.`genre`, buf)
+            FfiConverterInt.write(value.`status`, buf)
+    }
+}
+
+
+
+/**
  * Database sector: schema identifier validation result.
  */
 data class DbIdentifierReport (
@@ -3982,6 +4200,90 @@ public object FfiConverterTypeDownloadMassQueued: FfiConverterRustBuffer<Downloa
             FfiConverterLong.write(value.`chapterId`, buf)
             FfiConverterLong.write(value.`sourceId`, buf)
             FfiConverterBoolean.write(value.`unmetered`, buf)
+    }
+}
+
+
+
+/**
+ * Metadata extracted from an EPUB's OPF package document, mirroring
+ * `EpubReader.fillMetadata(manga, chapter)`.
+ */
+data class EpubMetadata (
+    var `title`: kotlin.String?
+    , 
+    var `author`: kotlin.String?
+    , 
+    var `publisher`: kotlin.String?
+    , 
+    var `description`: kotlin.String?
+    , 
+    /**
+     * Scanlator resolved with Kotlin parity: `publisher` if present, else `creator`.
+     */
+    var `scanlator`: kotlin.String?
+    , 
+    /**
+     * Raw date string (`dc:date` or `meta[property=dcterms:modified]`).
+     */
+    var `dateRaw`: kotlin.String?
+    , 
+    /**
+     * Parsed UTC epoch milliseconds (`None` if missing or unparseable).
+     */
+    var `dateUploadMs`: kotlin.Long?
+    , 
+    /**
+     * Ordered image entry paths inside the EPUB archive (relative to archive root).
+     */
+    var `imagePaths`: List<kotlin.String>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeEpubMetadata: FfiConverterRustBuffer<EpubMetadata> {
+    override fun read(buf: ByteBuffer): EpubMetadata {
+        return EpubMetadata(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalLong.read(buf),
+            FfiConverterSequenceString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: EpubMetadata) = (
+            FfiConverterOptionalString.allocationSize(value.`title`) +
+            FfiConverterOptionalString.allocationSize(value.`author`) +
+            FfiConverterOptionalString.allocationSize(value.`publisher`) +
+            FfiConverterOptionalString.allocationSize(value.`description`) +
+            FfiConverterOptionalString.allocationSize(value.`scanlator`) +
+            FfiConverterOptionalString.allocationSize(value.`dateRaw`) +
+            FfiConverterOptionalLong.allocationSize(value.`dateUploadMs`) +
+            FfiConverterSequenceString.allocationSize(value.`imagePaths`)
+    )
+
+    override fun write(value: EpubMetadata, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`title`, buf)
+            FfiConverterOptionalString.write(value.`author`, buf)
+            FfiConverterOptionalString.write(value.`publisher`, buf)
+            FfiConverterOptionalString.write(value.`description`, buf)
+            FfiConverterOptionalString.write(value.`scanlator`, buf)
+            FfiConverterOptionalString.write(value.`dateRaw`, buf)
+            FfiConverterOptionalLong.write(value.`dateUploadMs`, buf)
+            FfiConverterSequenceString.write(value.`imagePaths`, buf)
     }
 }
 
@@ -6803,6 +7105,38 @@ public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteA
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypeEpubMetadata: FfiConverterRustBuffer<EpubMetadata?> {
+    override fun read(buf: ByteBuffer): EpubMetadata? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypeEpubMetadata.read(buf)
+    }
+
+    override fun allocationSize(value: EpubMetadata?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypeEpubMetadata.allocationSize(value)
+        }
+    }
+
+    override fun write(value: EpubMetadata?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypeEpubMetadata.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeMangaDetailsRecord: FfiConverterRustBuffer<MangaDetailsRecord?> {
     override fun read(buf: ByteBuffer): MangaDetailsRecord? {
         if (buf.get().toInt() == 0) {
@@ -7737,6 +8071,62 @@ public object FfiConverterSequenceTypeCacheKeyRequest: FfiConverterRustBuffer<Li
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeCacheKeyRequest.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeComicInfoData: FfiConverterRustBuffer<List<ComicInfoData>> {
+    override fun read(buf: ByteBuffer): List<ComicInfoData> {
+        val len = buf.getInt()
+        return List<ComicInfoData>(len) {
+            FfiConverterTypeComicInfoData.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ComicInfoData>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeComicInfoData.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ComicInfoData>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeComicInfoData.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeComicInfoMangaPatch: FfiConverterRustBuffer<List<ComicInfoMangaPatch>> {
+    override fun read(buf: ByteBuffer): List<ComicInfoMangaPatch> {
+        val len = buf.getInt()
+        return List<ComicInfoMangaPatch>(len) {
+            FfiConverterTypeComicInfoMangaPatch.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ComicInfoMangaPatch>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeComicInfoMangaPatch.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ComicInfoMangaPatch>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeComicInfoMangaPatch.write(it, buf)
         }
     }
 }
@@ -9736,6 +10126,9 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
 
         /**
          * Rank candidates by normalized Levenshtein similarity, preserving input order for ties.
+         *
+         * Uses O(1) length-difference upper-bound pruning, Myers' bit-parallel O(N)
+         * Levenshtein for patterns <= 64 chars, and reusable scratch buffers.
          */ fun `rankSearchCandidates`(`query`: kotlin.String, `candidates`: List<SearchCandidate>, `minimumScore`: kotlin.Double): List<RankedCandidate> {
             return FfiConverterSequenceTypeRankedCandidate.lift(
     uniffiRustCall() { _status ->
@@ -10032,6 +10425,50 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
     )
     }
     
+ fun `comicinfoParseBatch`(`xmls`: List<kotlin.String>): List<ComicInfoData> {
+            return FfiConverterSequenceTypeComicInfoData.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_comicinfo_parse_batch(
+    
+        
+        FfiConverterSequenceString.lower(`xmls`),_status)
+}
+    )
+    }
+    
+ fun `comicinfoParsePatchesBatch`(`xmls`: List<kotlin.String>): List<ComicInfoMangaPatch> {
+            return FfiConverterSequenceTypeComicInfoMangaPatch.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_comicinfo_parse_patches_batch(
+    
+        
+        FfiConverterSequenceString.lower(`xmls`),_status)
+}
+    )
+    }
+    
+ fun `comicinfoParseXml`(`xml`: kotlin.String): ComicInfoData {
+            return FfiConverterTypeComicInfoData.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_comicinfo_parse_xml(
+    
+        
+        FfiConverterString.lower(`xml`),_status)
+}
+    )
+    }
+    
+ fun `comicinfoSerializeXml`(`info`: ComicInfoData): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_comicinfo_serialize_xml(
+    
+        
+        FfiConverterTypeComicInfoData.lower(`info`),_status)
+}
+    )
+    }
+    
 
         /**
          * Version of the Rust core, surfaced in `RustCoreBridge.engineSummary()`.
@@ -10250,6 +10687,17 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
     
         
         FfiConverterTypeDownloadMassInput.lower(`input`),_status)
+}
+    )
+    }
+    
+ fun `epubParseBytes`(`epubBytes`: kotlin.ByteArray): EpubMetadata? {
+            return FfiConverterOptionalTypeEpubMetadata.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_epub_parse_bytes(
+    
+        
+        FfiConverterByteArray.lower(`epubBytes`),_status)
 }
     )
     }

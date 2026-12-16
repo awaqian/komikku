@@ -3345,3 +3345,33 @@ pub fn source_format_sizes_batch(bytes: Vec<i64>) -> Vec<String> {
     crate::source_batch::format_sizes_batch(&bytes)
 }
 // KMK <--
+
+
+// KMK Wave 4: ComicInfo.xml & EPUB native exports -->
+#[uniffi::export]
+pub fn comicinfo_parse_xml(xml: String) -> crate::comicinfo::ComicInfoData {
+    crate::comicinfo::parse_comicinfo_xml(&xml)
+}
+
+#[uniffi::export]
+pub fn comicinfo_parse_batch(xmls: Vec<String>) -> Vec<crate::comicinfo::ComicInfoData> {
+    crate::comicinfo::parse_comicinfo_batch(&xmls)
+}
+
+#[uniffi::export]
+pub fn comicinfo_parse_patches_batch(
+    xmls: Vec<String>,
+) -> Vec<crate::comicinfo::ComicInfoMangaPatch> {
+    crate::comicinfo::parse_comicinfo_patches_batch(&xmls)
+}
+
+#[uniffi::export]
+pub fn comicinfo_serialize_xml(info: crate::comicinfo::ComicInfoData) -> String {
+    crate::comicinfo::serialize_comicinfo_xml(&info)
+}
+
+#[uniffi::export]
+pub fn epub_parse_bytes(epub_bytes: Vec<u8>) -> Option<crate::epub::EpubMetadata> {
+    crate::epub::parse_epub_bytes(&epub_bytes).ok()
+}
+// KMK Wave 4 <--

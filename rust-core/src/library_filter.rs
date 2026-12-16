@@ -208,12 +208,163 @@ pub fn library_filter_batch(
         .collect()
 }
 
+/// Zero-allocation ASCII fast-path case-insensitive substring search.
+/// Falls back to full Unicode `.to_lowercase()` only when non-ASCII bytes appear.
+#[inline]
 fn contains_ci(haystack: &str, needle_lower: &str) -> bool {
+    if needle_lower.is_empty() {
+        return true;
+    }
+    if haystack.is_ascii() && needle_lower.is_ascii() {
+        let h = haystack.as_bytes();
+        let n = needle_lower.as_bytes();
+        if n.len() > h.len() {
+            return false;
+        }
+        let first = n[0];
+        let limit = h.len() - n.len();
+        let mut i = 0;
+        while i <= limit {
+            if h[i].to_ascii_lowercase() == first {
+                let mut matched = true;
+                for k in 1..n.len() {
+                    if h[i + k].to_ascii_lowercase() != n[k] {
+                        matched = false;
+                        break;
+                    }
+                }
+                if matched {
+                    return true;
+                }
+            }
+            i += 1;
+        }
+        return false;
+    }
     haystack.to_lowercase().contains(needle_lower)
 }
 
+#[inline]
 fn opt_contains_ci(value: &Option<String>, needle_lower: &str) -> bool {
     value.as_deref().is_some_and(|v| contains_ci(v, needle_lower))
+}
+
+struct CompiledQueryComponent<'a> {
+    excluded: bool,
+    is_namespace: bool,
+    namespace: &'a str,
+    namespace_empty: bool,
+    tag_lower: Option<String>,
+    tag_empty: bool,
+    text_lower: String,
+    text_empty: bool,
+    source_id_exact: Option<i64>,
+}
+
+impl<'a> CompiledQueryComponent<'a> {
+    fn new(c: &'a LibraryQueryComponent) -> Self {
+        let text_lower = c.text.to_lowercase();
+        let text_empty = text_lower.trim().is_empty();
+        let source_id_exact = text_lower.parse::<i64>().ok().filter(|&id| id != 0);
+        let tag_lower = c.tag.as_ref().map(|t| t.to_lowercase());
+        let tag_empty = c.tag.as_deref().unwrap_or("").trim().is_empty();
+        Self {
+            excluded: c.excluded,
+            is_namespace: c.is_namespace,
+            namespace: &c.namespace,
+            namespace_empty: c.namespace.trim().is_empty(),
+            tag_lower,
+            tag_empty,
+            text_lower,
+            text_empty,
+            source_id_exact,
+        }
+    }
+}
+
+fn item_matches_compiled(
+    item: &LibraryFilterItem,
+    compiled: &[CompiledQueryComponent<'_>],
+    check_genre: bool,
+    has_track_services: bool,
+) -> bool {
+    compiled.iter().all(|c| {
+        if c.is_namespace {
+            return namespace_matches_compiled(item, c);
+        }
+        let query = &c.text_lower;
+        let source_match = c.source_id_exact.is_some_and(|id| id == item.source_id);
+
+        if !c.excluded {
+            // Short-circuit: check cheapest scalar fields before scanning Vec fields.
+            contains_ci(&item.title, query)
+                || source_match
+                || opt_contains_ci(&item.author, query)
+                || opt_contains_ci(&item.artist, query)
+                || opt_contains_ci(&item.source_name, query)
+                || (check_genre && item.genre.iter().any(|g| contains_ci(g, query)))
+                || (has_track_services
+                    && item.track_labels.iter().any(|l| contains_ci(l, query)))
+                || item.search_titles.iter().any(|t| contains_ci(t, query))
+                || item.search_tags.iter().any(|t| contains_ci(&t.name, query))
+                || opt_contains_ci(&item.description, query)
+        } else {
+            c.text_empty
+                || (!contains_ci(&item.title, query)
+                    && !source_match
+                    && !opt_contains_ci(&item.author, query)
+                    && !opt_contains_ci(&item.artist, query)
+                    && !opt_contains_ci(&item.source_name, query)
+                    && !opt_contains_ci(&item.description, query)
+                    && !(has_track_services
+                        && item.track_labels.iter().any(|l| contains_ci(l, query)))
+                    && !(check_genre && item.genre.iter().any(|g| contains_ci(g, query)))
+                    && !item.search_tags.iter().any(|t| contains_ci(&t.name, query))
+                    && !item.search_titles.iter().any(|t| contains_ci(t, query)))
+        }
+    })
+}
+
+fn namespace_matches_compiled(item: &LibraryFilterItem, c: &CompiledQueryComponent<'_>) -> bool {
+    let has_tags = !item.search_tags.is_empty();
+    if !c.excluded {
+        has_tags
+            && item.search_tags.iter().any(|t| {
+                let ns_eq = t
+                    .namespace
+                    .as_deref()
+                    .is_some_and(|n| n.eq_ignore_ascii_case(c.namespace));
+                match &c.tag_lower {
+                    Some(tag) => ns_eq && contains_ci(&t.name, tag),
+                    None => ns_eq,
+                }
+            })
+    } else {
+        if !has_tags {
+            return true;
+        }
+        if c.namespace_empty && c.tag_empty {
+            return true;
+        }
+        let searched_lower = c.tag_lower.as_deref().unwrap_or("");
+        item.search_tags.iter().all(|t| {
+            if c.namespace_empty && !c.tag_empty {
+                !contains_ci(&t.name, searched_lower)
+            } else if c.tag_empty {
+                t.namespace
+                    .as_deref()
+                    .is_none_or(|n| !n.eq_ignore_ascii_case(c.namespace))
+            } else if t.namespace.as_deref().is_none_or(|n| n.trim().is_empty()) {
+                true
+            } else {
+                !contains_ci(&t.name, searched_lower)
+                    || !t
+                        .namespace
+                        .as_deref()
+                        .is_some_and(|n| n.eq_ignore_ascii_case(c.namespace))
+            }
+        })
+    }
 }
 
 /// Per-item predicate of `filterManga`. `check_genre` false when metadata
@@ -225,90 +376,9 @@ pub fn library_item_matches_search(
     check_genre: bool,
     has_track_services: bool,
 ) -> bool {
-    components.iter().all(|c| {
-        if c.is_namespace {
-            return namespace_matches(item, c);
-        }
-        let query = c.text.to_lowercase();
-        let source_id_string = if item.source_id == 0 {
-            None
-        } else {
-            Some(item.source_id.to_string())
-        };
-        let genre_hit = check_genre && item.genre.iter().any(|g| contains_ci(g, &query));
-        let track_hit = has_track_services
-            && item.track_labels.iter().any(|l| contains_ci(l, &query));
-        let tag_hit = item.search_tags.iter().any(|t| contains_ci(&t.name, &query));
-        let title_hit = item.search_titles.iter().any(|t| contains_ci(t, &query));
-        if !c.excluded {
-            contains_ci(&item.title, &query)
-                || opt_contains_ci(&item.author, &query)
-                || opt_contains_ci(&item.artist, &query)
-                || opt_contains_ci(&item.description, &query)
-                || opt_contains_ci(&item.source_name, &query)
-                || source_id_string.as_deref() == Some(query.as_str())
-                || track_hit
-                || genre_hit
-                || tag_hit
-                || title_hit
-        } else {
-            query.trim().is_empty()
-                || (!contains_ci(&item.title, &query)
-                    && !opt_contains_ci(&item.author, &query)
-                    && !opt_contains_ci(&item.artist, &query)
-                    && !opt_contains_ci(&item.description, &query)
-                    && !opt_contains_ci(&item.source_name, &query)
-                    && source_id_string.as_deref() != Some(query.as_str())
-                    && !track_hit
-                    && !genre_hit
-                    && !tag_hit
-                    && !title_hit)
-        }
-    })
-}
-
-fn namespace_matches(item: &LibraryFilterItem, c: &LibraryQueryComponent) -> bool {
-    let has_tags = !item.search_tags.is_empty();
-    if !c.excluded {
-        // Kotlin: searchTags != null && any { ns equal && (tag contains) }
-        // Items without metadata tags carry an empty list here, so no match.
-        has_tags
-            && item.search_tags.iter().any(|t| {
-                let ns_eq = t
-                    .namespace
-                    .as_deref()
-                    .is_some_and(|n| n.eq_ignore_ascii_case(&c.namespace));
-                match &c.tag {
-                    Some(tag) => ns_eq && contains_ci(&t.name, &tag.to_lowercase()),
-                    None => ns_eq,
-                }
-            })
-    } else {
-        let searched = c.tag.as_deref().unwrap_or("");
-        if !has_tags {
-            return true;
-        }
-        if c.namespace.trim().is_empty() && searched.trim().is_empty() {
-            return true;
-        }
-        item.search_tags.iter().all(|t| {
-            if c.namespace.trim().is_empty() && !searched.trim().is_empty() {
-                !contains_ci(&t.name, &searched.to_lowercase())
-            } else if searched.trim().is_empty() {
-                t.namespace
-                    .as_deref()
-                    .is_none_or(|n| !n.eq_ignore_ascii_case(&c.namespace))
-            } else if t.namespace.as_deref().is_none_or(|n| n.trim().is_empty()) {
-                true
-            } else {
-                !contains_ci(&t.name, &searched.to_lowercase())
-                    || !t
-                        .namespace
-                        .as_deref()
-                        .is_some_and(|n| n.eq_ignore_ascii_case(&c.namespace))
-            }
-        })
-    }
+    let compiled: Vec<CompiledQueryComponent<'_>> =
+        components.iter().map(CompiledQueryComponent::new).collect();
+    item_matches_compiled(item, &compiled, check_genre, has_track_services)
 }
 
 /// Whole-list search: ids kept, input order preserved.
@@ -318,9 +388,11 @@ pub fn library_search_batch(
     check_genre: bool,
     has_track_services: bool,
 ) -> Vec<i64> {
+    let compiled: Vec<CompiledQueryComponent<'_>> =
+        components.iter().map(CompiledQueryComponent::new).collect();
     items
         .iter()
-        .filter(|i| library_item_matches_search(i, &components, check_genre, has_track_services))
+        .filter(|i| item_matches_compiled(i, &compiled, check_genre, has_track_services))
         .map(|i| i.id)
         .collect()
 }
@@ -385,19 +457,29 @@ pub fn library_compare(
 }
 
 /// Whole-list sort: ids in display order. Stable, like Kotlin `sortedWith`.
-/// Random sort stays in Kotlin (seeded shuffle).
+/// Uses Schwartzian precomputation of lowercase title keys so O(N log N)
+/// comparisons perform zero heap allocations.
 pub fn library_sort_batch(
-    mut items: Vec<LibraryFilterItem>,
+    items: Vec<LibraryFilterItem>,
     sort_type: i64,
     ascending: bool,
     tag_list: Vec<String>,
 ) -> Vec<i64> {
-    items.sort_by(|a, b| {
-        let primary = library_compare(a, b, sort_type, ascending, &tag_list);
+    let mut keyed: Vec<(usize, String)> = items
+        .iter()
+        .enumerate()
+        .map(|(idx, item)| (idx, item.title.to_lowercase()))
+        .collect();
+    keyed.sort_by(|(ai, a_lower), (bi, b_lower)| {
+        let primary = if sort_type == SORT_ALPHABETICAL {
+            a_lower.cmp(b_lower)
+        } else {
+            library_compare(&items[*ai], &items[*bi], sort_type, ascending, &tag_list)
+        };
         let directed = if ascending { primary } else { primary.reverse() };
-        directed.then_with(|| alphabetical(a, b))
+        directed.then_with(|| a_lower.cmp(b_lower))
     });
-    items.iter().map(|i| i.id).collect()
+    keyed.into_iter().map(|(idx, _)| items[idx].id).collect()
 }
 
 /// Whole-list grouping. Bucket order: first-seen key order for

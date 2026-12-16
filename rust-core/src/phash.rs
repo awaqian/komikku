@@ -133,12 +133,52 @@ pub fn nearest_matches(hashes: &[u64], target: u64, max_distance: u32) -> Vec<us
 ///
 /// Cost is O(n²) popcounts — 10 000 hashes is ~50 M comparisons, measured in the
 /// `bench_backup` example.
+/// Groups indexes whose hashes are connected at `max_distance`.
+///
+/// Uses exact Multi-Index Hashing (MIH, Norouzi et al.) over 4x16-bit flat CSR
+/// tables for `max_distance <= 11` after O(N) exact-hash deduplication:
+/// - `max_distance == 0`: O(N) hash grouping.
+/// - `1..=3`: by pigeonhole principle, at least 1 of 4 16-bit chunks is exact (0 bit flips).
+/// - `4..=7`: at least 1 of 4 16-bit chunks has Hamming distance <= 1 (17 probes/table).
+/// - `8..=11`: at least 1 of 4 16-bit chunks has Hamming distance <= 2 (137 probes/table).
+///
+/// Mathematically 100% exact (zero false negatives / zero false positives),
+/// yielding identical connected components to the O(n^2) baseline.
 pub fn duplicate_groups(hashes: &[u64], max_distance: u32) -> Vec<Vec<usize>> {
     let n = hashes.len();
-    if n == 0 {
+    if n < 2 {
         return Vec::new();
     }
-    let mut parent: Vec<usize> = (0..n).collect();
+
+    // Step 1: O(N) deduplication of identical hashes.
+    let mut unique_map: std::collections::HashMap<u64, usize> =
+        std::collections::HashMap::with_capacity(n);
+    let mut unique_hashes: Vec<u64> = Vec::with_capacity(n);
+    let mut unique_members: Vec<Vec<usize>> = Vec::with_capacity(n);
+
+    for (idx, &h) in hashes.iter().enumerate() {
+        if let Some(&u_idx) = unique_map.get(&h) {
+            unique_members[u_idx].push(idx);
+        } else {
+            let u_idx = unique_hashes.len();
+            unique_map.insert(h, u_idx);
+            unique_hashes.push(h);
+            unique_members.push(vec![idx]);
+        }
+    }
+
+    let u = unique_hashes.len();
+    if max_distance == 0 {
+        let mut groups: Vec<Vec<usize>> = unique_members
+            .into_iter()
+            .filter(|g| g.len() > 1)
+            .collect();
+        groups.sort_by_key(|g| g[0]);
+        return groups;
+    }
+
+    let mut parent: Vec<usize> = (0..u).collect();
+    #[inline(always)]
     fn find(parent: &mut [usize], mut x: usize) -> usize {
         while parent[x] != x {
             parent[x] = parent[parent[x]];
@@ -146,23 +186,125 @@ pub fn duplicate_groups(hashes: &[u64], max_distance: u32) -> Vec<Vec<usize>> {
         }
         x
     }
-    for i in 0..n {
-        for j in (i + 1)..n {
-            if is_near_duplicate(hashes[i], hashes[j], max_distance) {
-                let ri = find(&mut parent, i);
-                let rj = find(&mut parent, j);
-                if ri != rj {
-                    parent[ri.max(rj)] = ri.min(rj);
+    #[inline(always)]
+    fn unite(parent: &mut [usize], a: usize, b: usize) {
+        let ra = find(parent, a);
+        let rb = find(parent, b);
+        if ra != rb {
+            parent[ra.max(rb)] = ra.min(rb);
+        }
+    }
+
+    // Use Multi-Index Hashing when N is large enough to amortize the 4x65536 CSR tables.
+    if u >= 256 && max_distance <= 11 {
+        let max_chunk_dist = max_distance / 4; // 0 for <=3, 1 for 4..=7, 2 for 8..=11
+        const SLOTS: usize = 65_536;
+        let mut counts = vec![0u32; SLOTS];
+        let mut offsets = vec![0u32; SLOTS + 1];
+        let mut entries = vec![0u32; u];
+
+        for chunk in 0..4usize {
+            let shift = chunk * 16;
+            counts.fill(0);
+            for &h in &unique_hashes {
+                let key = ((h >> shift) & 0xFFFF) as usize;
+                counts[key] += 1;
+            }
+            let mut sum = 0u32;
+            for k in 0..SLOTS {
+                offsets[k] = sum;
+                sum += counts[k];
+            }
+            offsets[SLOTS] = sum;
+            counts.copy_from_slice(&offsets[..SLOTS]);
+            for (idx, &h) in unique_hashes.iter().enumerate() {
+                let key = ((h >> shift) & 0xFFFF) as usize;
+                let pos = counts[key] as usize;
+                entries[pos] = idx as u32;
+                counts[key] += 1;
+            }
+
+            // Probe each unique hash against candidate buckets in this chunk table.
+            for (i, &hi) in unique_hashes.iter().enumerate() {
+                let base_key = ((hi >> shift) & 0xFFFF) as usize;
+
+                // Distance 0 in this chunk
+                {
+                    let start = offsets[base_key] as usize;
+                    let end = offsets[base_key + 1] as usize;
+                    for &j_u32 in &entries[start..end] {
+                        let j = j_u32 as usize;
+                        if j > i && is_near_duplicate(hi, unique_hashes[j], max_distance) {
+                            unite(&mut parent, i, j);
+                        }
+                    }
+                }
+
+                // Distance 1 in this chunk
+                if max_chunk_dist >= 1 {
+                    for b1 in 0..16usize {
+                        let k1 = base_key ^ (1 << b1);
+                        let start = offsets[k1] as usize;
+                        let end = offsets[k1 + 1] as usize;
+                        if start == end {
+                            continue;
+                        }
+                        for &j_u32 in &entries[start..end] {
+                            let j = j_u32 as usize;
+                            if j > i && is_near_duplicate(hi, unique_hashes[j], max_distance) {
+                                unite(&mut parent, i, j);
+                            }
+                        }
+                    }
+                }
+
+                // Distance 2 in this chunk
+                if max_chunk_dist >= 2 {
+                    for b1 in 0..16usize {
+                        let k1 = base_key ^ (1 << b1);
+                        for b2 in (b1 + 1)..16usize {
+                            let k2 = k1 ^ (1 << b2);
+                            let start = offsets[k2] as usize;
+                            let end = offsets[k2 + 1] as usize;
+                            if start == end {
+                                continue;
+                            }
+                            for &j_u32 in &entries[start..end] {
+                                let j = j_u32 as usize;
+                                if j > i
+                                    && is_near_duplicate(hi, unique_hashes[j], max_distance)
+                                {
+                                    unite(&mut parent, i, j);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        for (i, &hi) in unique_hashes.iter().enumerate() {
+            for (j, &hj) in unique_hashes.iter().enumerate().skip(i + 1) {
+                if is_near_duplicate(hi, hj, max_distance) {
+                    unite(&mut parent, i, j);
                 }
             }
         }
     }
-    let mut buckets: Vec<Vec<usize>> = vec![Vec::new(); n];
-    for i in 0..n {
-        let root = find(&mut parent, i);
-        buckets[root].push(i);
+
+    let mut buckets: Vec<Vec<usize>> = vec![Vec::new(); u];
+    for (u_idx, members) in unique_members.into_iter().enumerate() {
+        let root = find(&mut parent, u_idx);
+        buckets[root].extend(members);
     }
-    let mut groups: Vec<Vec<usize>> = buckets.into_iter().filter(|g| g.len() > 1).collect();
+    let mut groups: Vec<Vec<usize>> = buckets
+        .into_iter()
+        .filter(|g| g.len() > 1)
+        .map(|mut g| {
+            g.sort_unstable();
+            g
+        })
+        .collect();
     groups.sort_by_key(|g| g[0]);
     groups
 }
