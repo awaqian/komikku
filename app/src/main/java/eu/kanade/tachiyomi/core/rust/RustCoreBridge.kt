@@ -53,7 +53,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.SyncQueuedEntry as UniFfiSyncQueuedE
 import eu.kanade.tachiyomi.core.rust.uniffi.TrackerStatusItem as UniFfiTrackerStatusItem
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationJobSpec as UniFfiTranslationJobSpec
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationProgress as UniFfiTranslationProgress
-import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiChapterNameRow
+import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiChapterNameRow as RustChapterNameRow
 import eu.kanade.tachiyomi.core.rust.uniffi.batchCacheNames as rustBatchCacheNames
 import eu.kanade.tachiyomi.core.rust.uniffi.batchCategoryIds as rustBatchCategoryIds
 import eu.kanade.tachiyomi.core.rust.uniffi.batchParseMangaDetails as rustBatchParseMangaDetails
@@ -2200,7 +2200,7 @@ object RustCoreBridge {
     fun sourceParseChapterNumbers(rows: List<Triple<String, String, Double?>>): List<Double>? {
         if (!isNativeLoaded || rows.isEmpty()) return null
         val input = rows.map {
-            UniFfiChapterNameRow(
+            RustChapterNameRow(
                 mangaTitle = it.first,
                 chapterName = it.second,
                 knownNumber = it.third ?: Double.NaN,
