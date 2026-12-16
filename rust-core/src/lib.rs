@@ -59,3 +59,4 @@ pub mod settings_rules;
 // KMK -->
 pub mod dedup;
 // KMK <--
+pub mod download_batch;

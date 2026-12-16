@@ -25,6 +25,9 @@ import eu.kanade.tachiyomi.core.rust.uniffi.DomainChapterReadFlag as UniFfiDomai
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainRetryAttempt as UniFfiDomainRetryAttempt
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainScheduleInput as UniFfiDomainScheduleInput
 import eu.kanade.tachiyomi.core.rust.uniffi.JobOutcome as UniFfiJobOutcome
+import eu.kanade.tachiyomi.core.rust.uniffi.DownloadMassCandidate as UniFfiDownloadMassCandidate
+import eu.kanade.tachiyomi.core.rust.uniffi.DownloadMassInput as UniFfiDownloadMassInput
+import eu.kanade.tachiyomi.core.rust.uniffi.DownloadMassQueued as UniFfiDownloadMassQueued
 import eu.kanade.tachiyomi.core.rust.uniffi.LumaImageInput as UniFfiLumaImageInput
 import eu.kanade.tachiyomi.core.rust.uniffi.PageDetectRequest as UniFfiPageDetectRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.PageKeyRequest as UniFfiPageKeyRequest
@@ -56,6 +59,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.decodeAndResize as rustDecodeAndResi
 import eu.kanade.tachiyomi.core.rust.uniffi.detectBubbleCandidates as rustDetectBubbleCandidates
 import eu.kanade.tachiyomi.core.rust.uniffi.detectBubblesBatch as rustDetectBubblesBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.dominantColorsBatch as rustDominantColorsBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.downloadPlanMassBatch as rustDownloadPlanMassBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupDigestBatch as rustBackupDigestBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupPackBatch as rustBackupPackBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupUnpackBatch as rustBackupUnpackBatch
@@ -1549,6 +1553,91 @@ object RustCoreBridge {
     ): List<UniFfiLibraryGroupBucket>? {
         if (!isNativeLoaded || items.isEmpty()) return null
         return runCatching { rustLibraryGroupBatch(items, groupType) }.getOrNull()
+    /** One chapter considered for mass download; estimates <= 0 mean unknown. */
+    data class MassDownloadCandidate(
+        val chapterId: Long,
+        val mangaId: Long,
+        val sourceId: Long,
+        val sourceOrder: Long,
+        val priority: Long,
+        val downloaded: Boolean,
+        val unmetered: Boolean,
+        val estBytes: Long,
+        val estPages: Long,
+    )
+
+    /** One entry already in the download queue. */
+    data class MassDownloadQueued(val chapterId: Long, val sourceId: Long, val unmetered: Boolean)
+
+    /** Global mass-download plan: enqueue order, estimates, warning metrics. */
+    data class MassDownloadPlan(
+        val ids: List<Long>,
+        val perManga: Map<Long, Long>,
+        val perSource: Map<Long, Long>,
+        val totalEstBytes: Long,
+        val totalEstPages: Long,
+        val unknownEstimates: Long,
+        val dedupDropped: Long,
+        val downloadedDropped: Long,
+        val queuedDropped: Long,
+        val queuedNonUnmetered: Long,
+        val maxPerSource: Long,
+        val warnQueued: Boolean,
+        val warnPerSource: Boolean,
+    )
+
+    /**
+     * Plans a mass download for every manga at once in one native call:
+     * priority order, global dedup, size/page estimates and the queue warning
+     * metrics. Returns null when native is unavailable or fails, so callers
+     * fall back to the Kotlin queueing path unchanged.
+     */
+    fun planMassDownload(
+        candidates: List<MassDownloadCandidate>,
+        queued: List<MassDownloadQueued>,
+        warnQueuedThreshold: Long,
+        warnPerSourceThreshold: Long,
+    ): MassDownloadPlan? {
+        if (!isNativeLoaded || candidates.isEmpty()) return null
+        val plan = runCatching {
+            rustDownloadPlanMassBatch(
+                UniFfiDownloadMassInput(
+                    candidates = candidates.map {
+                        UniFfiDownloadMassCandidate(
+                            chapterId = it.chapterId,
+                            mangaId = it.mangaId,
+                            sourceId = it.sourceId,
+                            sourceOrder = it.sourceOrder,
+                            priority = it.priority,
+                            downloaded = it.downloaded,
+                            unmetered = it.unmetered,
+                            estBytes = it.estBytes,
+                            estPages = it.estPages,
+                        )
+                    },
+                    queued = queued.map {
+                        UniFfiDownloadMassQueued(it.chapterId, it.sourceId, it.unmetered)
+                    },
+                    warnQueuedThreshold = warnQueuedThreshold,
+                    warnPerSourceThreshold = warnPerSourceThreshold,
+                ),
+            )
+        }.getOrNull() ?: return null
+        return MassDownloadPlan(
+            ids = plan.ids,
+            perManga = plan.perManga.associate { it.id to it.count },
+            perSource = plan.perSource.associate { it.id to it.count },
+            totalEstBytes = plan.totalEstBytes,
+            totalEstPages = plan.totalEstPages,
+            unknownEstimates = plan.unknownEstimates,
+            dedupDropped = plan.dedupDropped,
+            downloadedDropped = plan.downloadedDropped,
+            queuedDropped = plan.queuedDropped,
+            queuedNonUnmetered = plan.queuedNonUnmetered,
+            maxPerSource = plan.maxPerSource,
+            warnQueued = plan.warnQueued,
+            warnPerSource = plan.warnPerSource,
+        )
     }
     // KMK <--
 
