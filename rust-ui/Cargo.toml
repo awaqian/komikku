@@ -1,0 +1,23 @@
+[package]
+name = "komikku_rust_ui"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Prototype Slint UI for Komikku core screens (library, browse, reader) beside Compose, toward 100% Rust."
+
+[lib]
+name = "komikku_rust_ui"
+crate-type = ["cdylib", "rlib"]
+
+# Host prototype binary. On Android the same crate is loaded as a cdylib
+# through the android-activity backend (feature below); Compose stays the
+# production UI until parity is proven screen by screen.
+[[bin]]
+name = "komikku-rust-ui"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
