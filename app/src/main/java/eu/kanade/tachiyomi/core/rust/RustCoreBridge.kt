@@ -1682,6 +1682,8 @@ object RustCoreBridge {
             warnPerSource = plan.warnPerSource,
         )
     }
+
+    /**
      * Whole data-migration list planned in one native crossing, or null to
      * fall back to the Kotlin strategy factory. Strategy: 0 noop,
      * 1 initial (only ALWAYS), 2 version range; indices in execution order.

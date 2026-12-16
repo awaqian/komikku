@@ -1,9 +1,7 @@
 package mihon.core.migration
 
-// KMK -->
-import eu.kanade.tachiyomi.core.rust.RustCoreBridge
-// KMK <--
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import kotlinx.coroutines.runBlocking
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getAndSet
