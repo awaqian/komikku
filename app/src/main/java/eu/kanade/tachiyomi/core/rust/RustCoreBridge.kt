@@ -1507,6 +1507,8 @@ object RustCoreBridge {
     ): List<UniFfiLibraryGroupBucket>? {
         if (!isNativeLoaded || items.isEmpty()) return null
         return runCatching { rustLibraryGroupBatch(items, groupType) }.getOrNull()
+    }
+
     /** One chapter considered for mass download; estimates <= 0 mean unknown. */
     data class MassDownloadCandidate(
         val chapterId: Long,
