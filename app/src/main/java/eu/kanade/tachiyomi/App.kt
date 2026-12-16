@@ -61,6 +61,9 @@ import eu.kanade.tachiyomi.di.AppModule
 import eu.kanade.tachiyomi.di.PreferenceModule
 import eu.kanade.tachiyomi.di.SYPreferenceModule
 import eu.kanade.tachiyomi.network.NetworkHelper
+// KMK -->
+import eu.kanade.tachiyomi.telemetry.TelemetryReporter
+// KMK <--
 import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegate
 import eu.kanade.tachiyomi.util.CrashLogUtil
 import eu.kanade.tachiyomi.util.system.DeviceUtil
@@ -198,6 +201,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         Injekt.get<PrivacyPreferences>().analytics.changes()
             .onEach { applyTelemetryPreference(it) }
             .launchIn(scope)
+        // Anonymous app_open/heartbeat counter, gated by the same preference.
+        TelemetryReporter.start(scope) { Injekt.get<PrivacyPreferences>().analytics.get() }
         // KMK <--
 
         basePreferences.hardwareBitmapThreshold.let { preference ->
