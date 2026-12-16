@@ -3100,6 +3100,7 @@ pub fn download_plan_mass_batch(input: DownloadMassInput) -> DownloadMassPlan {
         warn_queued: plan.warn_queued,
         warn_per_source: plan.warn_per_source,
     }
+}
 // KMK --> export/import sector exports
 /// Import-preview summary of one backup payload (export_proto).
 #[derive(Debug, Clone, uniffi::Record)]
@@ -3136,6 +3137,7 @@ pub fn ffi_backup_summarize_batch(payloads: Vec<Vec<u8>>) -> Vec<BackupSummaryRe
             error: s.error,
         })
         .collect()
+}
 // KMK --> tracker sector batch exports
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct TrackerStatusItem {
@@ -3168,6 +3170,8 @@ pub fn tracker_mal_status_from_api_batch(items: Vec<MalStatusItem>) -> Vec<i64> 
     let pairs: Vec<(Option<String>, bool)> =
         items.into_iter().map(|i| (i.status, i.is_rereading)).collect();
     mal_status_from_api_batch(&pairs)
+}
+
 /// One page decode-plan request inside `image_decode_plans_batch`.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct ImageDecodePlanRequest {
