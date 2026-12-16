@@ -501,3 +501,116 @@ export component AppWindow inherits Window {
         }
     }
 }
+
+// UI-3 screens: Settings, Backup, Migrate, Stats, Onboarding, Login.
+export struct SettingRowUi { title: string, section: string, enabled: bool }
+export struct StatRowUi { label: string, value: string }
+export struct MigrateRowUi { title: string, source: string, chapters: int, selected: bool }
+
+component RowTitle inherits Text { color: #ffffff; font-size: 16px; }
+component RowSub inherits Text { color: #9a9aa5; font-size: 13px; }
+
+export component SettingsScreen inherits VerticalLayout {
+    in property <[SettingRowUi]> rows;
+    callback toggle(int);
+    padding: 12px; spacing: 8px;
+    Text { text: "Settings"; font-size: 24px; color: #ffffff; }
+    Flickable { VerticalLayout { spacing: 8px;
+        for row[idx] in root.rows: Rectangle { height: 56px; background: #26262f; border-radius: 8px;
+            HorizontalLayout { padding: 12px;
+                VerticalLayout { RowTitle { text: row.title; } RowSub { text: row.section; } }
+                Text { text: row.enabled ? "On" : "Off"; color: row.enabled ? #7ee2a8 : #9a9aa5; horizontal-alignment: right; }
+            }
+            TouchArea { clicked => { root.toggle(idx); } }
+        }
+    } }
+}
+
+export component BackupScreen inherits VerticalLayout {
+    in property <int> progress-pct;
+    in property <string> phase;
+    callback create-backup();
+    callback restore-backup();
+    padding: 12px; spacing: 10px;
+    Text { text: "Backup"; font-size: 24px; color: #ffffff; }
+    RowSub { text: root.phase + " · " + root.progress-pct + "%"; }
+    Rectangle { height: 8px; background: #26262f; border-radius: 4px;
+        Rectangle { width: parent.width * root.progress-pct / 100; background: #7ee2a8; border-radius: 4px; } }
+    Rectangle { height: 48px; background: #2e2e3a; border-radius: 8px;
+        Text { text: "Create backup"; color: #ffffff; horizontal-alignment: center; vertical-alignment: center; }
+        TouchArea { clicked => { root.create-backup(); } } }
+    Rectangle { height: 48px; background: #26262f; border-radius: 8px;
+        Text { text: "Restore backup"; color: #ffffff; horizontal-alignment: center; vertical-alignment: center; }
+        TouchArea { clicked => { root.restore-backup(); } } }
+}
+
+export component MigrateScreen inherits VerticalLayout {
+    in property <[MigrateRowUi]> rows;
+    in property <int> selected-count;
+    callback toggle(int);
+    callback migrate();
+    padding: 12px; spacing: 8px;
+    Text { text: "Migrate"; font-size: 24px; color: #ffffff; }
+    RowSub { text: root.selected-count + " selected"; }
+    Flickable { VerticalLayout { spacing: 8px;
+        for row[idx] in root.rows: Rectangle { height: 56px; background: #26262f; border-radius: 8px;
+            HorizontalLayout { padding: 12px;
+                VerticalLayout { RowTitle { text: row.title; } RowSub { text: row.source + " · " + row.chapters + " chapters"; } }
+                Text { text: row.selected ? "✓" : "○"; color: #ffffff; horizontal-alignment: right; }
+            }
+            TouchArea { clicked => { root.toggle(idx); } }
+        }
+    } }
+    Rectangle { height: 48px; background: root.selected-count > 0 ? #2e2e3a : #1c1c22; border-radius: 8px;
+        Text { text: "Migrate selected"; color: #ffffff; horizontal-alignment: center; vertical-alignment: center; }
+        TouchArea { clicked => { root.migrate(); } } }
+}
+
+export component StatsScreen inherits VerticalLayout {
+    in property <[StatRowUi]> rows;
+    padding: 12px; spacing: 8px;
+    Text { text: "Stats"; font-size: 24px; color: #ffffff; }
+    for row in root.rows: Rectangle { height: 48px; background: #26262f; border-radius: 8px;
+        HorizontalLayout { padding: 12px;
+            RowTitle { text: row.label; }
+            Text { text: row.value; color: #ffffff; horizontal-alignment: right; }
+        } }
+}
+
+export component OnboardingScreen inherits VerticalLayout {
+    in property <string> step-title;
+    in property <int> progress-pct;
+    in property <bool> can-continue;
+    callback next-step();
+    callback back-step();
+    padding: 16px; spacing: 12px;
+    Text { text: root.step-title; font-size: 28px; color: #ffffff; }
+    Rectangle { height: 8px; background: #26262f; border-radius: 4px;
+        Rectangle { width: parent.width * root.progress-pct / 100; background: #7ee2a8; border-radius: 4px; } }
+    Rectangle { vertical-stretch: 1; }
+    HorizontalLayout { spacing: 10px;
+        Rectangle { height: 48px; background: #26262f; border-radius: 8px;
+            Text { text: "Back"; color: #ffffff; horizontal-alignment: center; vertical-alignment: center; }
+            TouchArea { clicked => { root.back-step(); } } }
+        Rectangle { height: 48px; background: root.can-continue ? #2e2e3a : #1c1c22; border-radius: 8px;
+            Text { text: "Continue"; color: #ffffff; horizontal-alignment: center; vertical-alignment: center; }
+            TouchArea { clicked => { root.next-step(); } } }
+    }
+}
+
+export component LoginScreen inherits VerticalLayout {
+    in property <string> service;
+    in property <string> error;
+    in property <bool> can-submit;
+    callback submit();
+    padding: 16px; spacing: 12px;
+    Text { text: "Login · " + root.service; font-size: 24px; color: #ffffff; }
+    Rectangle { height: 48px; background: #26262f; border-radius: 8px;
+        Text { x: 12px; text: "Username"; color: #9a9aa5; vertical-alignment: center; } }
+    Rectangle { height: 48px; background: #26262f; border-radius: 8px;
+        Text { x: 12px; text: "Password"; color: #9a9aa5; vertical-alignment: center; } }
+    if root.error != "": Text { text: root.error; color: #e27e7e; }
+    Rectangle { height: 48px; background: root.can-submit ? #2e2e3a : #1c1c22; border-radius: 8px;
+        Text { text: "Login"; color: #ffffff; horizontal-alignment: center; vertical-alignment: center; }
+        TouchArea { clicked => { root.submit(); } } }
+}
