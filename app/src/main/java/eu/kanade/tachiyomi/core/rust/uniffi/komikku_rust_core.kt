@@ -832,6 +832,10 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_image_cache_keys_batch(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_image_decode_plans_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_image_prefetch_priority_batch(
+    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_layout_bubbles(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_layout_bubbles_batch(
@@ -999,6 +1003,10 @@ internal object UniffiLib {
     external fun uniffi_komikku_rust_core_fn_func_half_starts_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_image_cache_keys_batch(`keys`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_image_decode_plans_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_image_prefetch_priority_batch(`batches`: RustBuffer.ByValue,`maxCounts`: RustBuffer.ByValue,`budgets`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_layout_bubbles(`bubbles`: RustBuffer.ByValue,`viewportWidthDp`: Int,`viewportHeightDp`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1319,6 +1327,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_image_cache_keys_batch() and 0xFFFF) != 55350) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_image_decode_plans_batch() and 0xFFFF) != 28900) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_image_prefetch_priority_batch() and 0xFFFF) != 3794) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_layout_bubbles() and 0xFFFF) != 41550) {
@@ -3126,6 +3140,195 @@ public object FfiConverterTypeDomainScheduleOutput: FfiConverterRustBuffer<Domai
             FfiConverterBoolean.write(value.`inWindow`, buf)
             FfiConverterOptionalLong.write(value.`day`, buf)
             FfiConverterInt.write(value.`interval`, buf)
+    }
+}
+
+
+
+/**
+ * Planned decode for one page; rects are x/y/width/height, second rect
+ * zero-sized when the page is not split.
+ */
+data class ImageDecodePlan (
+    var `sampleSize`: kotlin.UInt
+    , 
+    var `decodedWidth`: kotlin.UInt
+    , 
+    var `decodedHeight`: kotlin.UInt
+    , 
+    var `isWide`: kotlin.Boolean
+    , 
+    var `firstRect`: List<kotlin.UInt>
+    , 
+    var `secondRect`: List<kotlin.UInt>
+    , 
+    var `estBytes`: kotlin.ULong
+    , 
+    var `valid`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeImageDecodePlan: FfiConverterRustBuffer<ImageDecodePlan> {
+    override fun read(buf: ByteBuffer): ImageDecodePlan {
+        return ImageDecodePlan(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceUInt.read(buf),
+            FfiConverterSequenceUInt.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ImageDecodePlan) = (
+            FfiConverterUInt.allocationSize(value.`sampleSize`) +
+            FfiConverterUInt.allocationSize(value.`decodedWidth`) +
+            FfiConverterUInt.allocationSize(value.`decodedHeight`) +
+            FfiConverterBoolean.allocationSize(value.`isWide`) +
+            FfiConverterSequenceUInt.allocationSize(value.`firstRect`) +
+            FfiConverterSequenceUInt.allocationSize(value.`secondRect`) +
+            FfiConverterULong.allocationSize(value.`estBytes`) +
+            FfiConverterBoolean.allocationSize(value.`valid`)
+    )
+
+    override fun write(value: ImageDecodePlan, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`sampleSize`, buf)
+            FfiConverterUInt.write(value.`decodedWidth`, buf)
+            FfiConverterUInt.write(value.`decodedHeight`, buf)
+            FfiConverterBoolean.write(value.`isWide`, buf)
+            FfiConverterSequenceUInt.write(value.`firstRect`, buf)
+            FfiConverterSequenceUInt.write(value.`secondRect`, buf)
+            FfiConverterULong.write(value.`estBytes`, buf)
+            FfiConverterBoolean.write(value.`valid`, buf)
+    }
+}
+
+
+
+/**
+ * One page decode-plan request inside `image_decode_plans_batch`.
+ */
+data class ImageDecodePlanRequest (
+    var `srcWidth`: kotlin.UInt
+    , 
+    var `srcHeight`: kotlin.UInt
+    , 
+    var `targetWidth`: kotlin.UInt
+    , 
+    var `targetHeight`: kotlin.UInt
+    , 
+    var `maxDimension`: kotlin.UInt
+    , 
+    var `splitWide`: kotlin.Boolean
+    , 
+    var `sidePadding`: kotlin.UInt
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeImageDecodePlanRequest: FfiConverterRustBuffer<ImageDecodePlanRequest> {
+    override fun read(buf: ByteBuffer): ImageDecodePlanRequest {
+        return ImageDecodePlanRequest(
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterUInt.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ImageDecodePlanRequest) = (
+            FfiConverterUInt.allocationSize(value.`srcWidth`) +
+            FfiConverterUInt.allocationSize(value.`srcHeight`) +
+            FfiConverterUInt.allocationSize(value.`targetWidth`) +
+            FfiConverterUInt.allocationSize(value.`targetHeight`) +
+            FfiConverterUInt.allocationSize(value.`maxDimension`) +
+            FfiConverterBoolean.allocationSize(value.`splitWide`) +
+            FfiConverterUInt.allocationSize(value.`sidePadding`)
+    )
+
+    override fun write(value: ImageDecodePlanRequest, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`srcWidth`, buf)
+            FfiConverterUInt.write(value.`srcHeight`, buf)
+            FfiConverterUInt.write(value.`targetWidth`, buf)
+            FfiConverterUInt.write(value.`targetHeight`, buf)
+            FfiConverterUInt.write(value.`maxDimension`, buf)
+            FfiConverterBoolean.write(value.`splitWide`, buf)
+            FfiConverterUInt.write(value.`sidePadding`, buf)
+    }
+}
+
+
+
+/**
+ * One prefetch candidate; state 0 ready, 1 queued, 2 missing, 3 error.
+ */
+data class ImagePrefetchCandidate (
+    var `index`: kotlin.UInt
+    , 
+    var `distance`: kotlin.Int
+    , 
+    var `state`: kotlin.UInt
+    , 
+    var `estBytes`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeImagePrefetchCandidate: FfiConverterRustBuffer<ImagePrefetchCandidate> {
+    override fun read(buf: ByteBuffer): ImagePrefetchCandidate {
+        return ImagePrefetchCandidate(
+            FfiConverterUInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ImagePrefetchCandidate) = (
+            FfiConverterUInt.allocationSize(value.`index`) +
+            FfiConverterInt.allocationSize(value.`distance`) +
+            FfiConverterUInt.allocationSize(value.`state`) +
+            FfiConverterULong.allocationSize(value.`estBytes`)
+    )
+
+    override fun write(value: ImagePrefetchCandidate, buf: ByteBuffer) {
+            FfiConverterUInt.write(value.`index`, buf)
+            FfiConverterInt.write(value.`distance`, buf)
+            FfiConverterUInt.write(value.`state`, buf)
+            FfiConverterULong.write(value.`estBytes`, buf)
     }
 }
 
@@ -6000,6 +6203,90 @@ public object FfiConverterSequenceTypeDomainScheduleOutput: FfiConverterRustBuff
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeImageDecodePlan: FfiConverterRustBuffer<List<ImageDecodePlan>> {
+    override fun read(buf: ByteBuffer): List<ImageDecodePlan> {
+        val len = buf.getInt()
+        return List<ImageDecodePlan>(len) {
+            FfiConverterTypeImageDecodePlan.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ImageDecodePlan>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeImageDecodePlan.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ImageDecodePlan>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeImageDecodePlan.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeImageDecodePlanRequest: FfiConverterRustBuffer<List<ImageDecodePlanRequest>> {
+    override fun read(buf: ByteBuffer): List<ImageDecodePlanRequest> {
+        val len = buf.getInt()
+        return List<ImageDecodePlanRequest>(len) {
+            FfiConverterTypeImageDecodePlanRequest.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ImageDecodePlanRequest>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeImageDecodePlanRequest.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ImageDecodePlanRequest>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeImageDecodePlanRequest.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeImagePrefetchCandidate: FfiConverterRustBuffer<List<ImagePrefetchCandidate>> {
+    override fun read(buf: ByteBuffer): List<ImagePrefetchCandidate> {
+        val len = buf.getInt()
+        return List<ImagePrefetchCandidate>(len) {
+            FfiConverterTypeImagePrefetchCandidate.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ImagePrefetchCandidate>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeImagePrefetchCandidate.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ImagePrefetchCandidate>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeImagePrefetchCandidate.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeJobOutcome: FfiConverterRustBuffer<List<JobOutcome>> {
     override fun read(buf: ByteBuffer): List<JobOutcome> {
         val len = buf.getInt()
@@ -7064,6 +7351,34 @@ public object FfiConverterSequenceSequenceTypeBatchPlacedOverlay: FfiConverterRu
 /**
  * @suppress
  */
+public object FfiConverterSequenceSequenceTypeImagePrefetchCandidate: FfiConverterRustBuffer<List<List<ImagePrefetchCandidate>>> {
+    override fun read(buf: ByteBuffer): List<List<ImagePrefetchCandidate>> {
+        val len = buf.getInt()
+        return List<List<ImagePrefetchCandidate>>(len) {
+            FfiConverterSequenceTypeImagePrefetchCandidate.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<List<ImagePrefetchCandidate>>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterSequenceTypeImagePrefetchCandidate.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<List<ImagePrefetchCandidate>>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterSequenceTypeImagePrefetchCandidate.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceSequenceTypeRecommendationCount: FfiConverterRustBuffer<List<List<RecommendationCount>>> {
     override fun read(buf: ByteBuffer): List<List<RecommendationCount>> {
         val len = buf.getInt()
@@ -7897,6 +8212,37 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
     
         
         FfiConverterSequenceString.lower(`keys`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Plan decode sample-size/split for a whole page list in one FFI call.
+         */ fun `imageDecodePlansBatch`(`requests`: List<ImageDecodePlanRequest>): List<ImageDecodePlan> {
+            return FfiConverterSequenceTypeImageDecodePlan.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_image_decode_plans_batch(
+    
+        
+        FfiConverterSequenceTypeImageDecodePlanRequest.lower(`requests`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Order prefetch candidates for several chapters/windows in one FFI call.
+         * `limits` pairs each candidate list with (max_count, budget_bytes).
+         */ fun `imagePrefetchPriorityBatch`(`batches`: List<List<ImagePrefetchCandidate>>, `maxCounts`: List<kotlin.UInt>, `budgets`: List<kotlin.ULong>): List<List<kotlin.UInt>> {
+            return FfiConverterSequenceSequenceUInt.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_image_prefetch_priority_batch(
+    
+        
+        FfiConverterSequenceSequenceTypeImagePrefetchCandidate.lower(`batches`),
+        FfiConverterSequenceUInt.lower(`maxCounts`),
+        FfiConverterSequenceULong.lower(`budgets`),_status)
 }
     )
     }
