@@ -12,6 +12,7 @@ import eu.kanade.tachiyomi.source.online.all.EHentai
 import eu.kanade.tachiyomi.source.online.all.Lanraragi
 import eu.kanade.tachiyomi.source.online.all.MangaDex
 import eu.kanade.tachiyomi.source.online.all.MergedSource
+import eu.kanade.tachiyomi.source.wasm.WasmSourceCatalog
 import eu.kanade.tachiyomi.source.online.all.NHentai
 import eu.kanade.tachiyomi.source.online.all.Pururin
 import eu.kanade.tachiyomi.source.online.english.EightMuses
@@ -161,6 +162,19 @@ class AndroidSourceManager(
                             registerStubSource(StubSource.from(it))
                         }
                     }
+                    // KMK full100-wasm -->
+                    // WASM source modules berdampingan with APK extensions:
+                    // an installed extension with the same id wins, the WASM
+                    // module is the fallback when no extension provides it.
+                    runCatching { WasmSourceCatalog.load(context) }
+                        .getOrDefault(emptyList())
+                        .forEach { wasmSource ->
+                            if (wasmSource.id !in mutableMap) {
+                                mutableMap[wasmSource.id] = wasmSource
+                                registerStubSource(StubSource.from(wasmSource))
+                            }
+                        }
+                    // KMK full100-wasm <--
                     sourcesMapFlow.value = mutableMap
                     _isInitialized.value = true
                 }

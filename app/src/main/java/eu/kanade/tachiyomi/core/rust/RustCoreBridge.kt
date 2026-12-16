@@ -93,6 +93,8 @@ import eu.kanade.tachiyomi.core.rust.uniffi.ffiDhashLumaBatch as rustDhashLumaBa
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiDuplicateGroupsFromLumaBatch as rustDuplicateGroupsFromLumaBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiEndpointChatUrl as rustEndpointChatUrl
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiOpenBackup as rustOpenBackup
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiWasmSourceCall as rustWasmSourceCall
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiWasmSourceManifest as rustWasmSourceManifest
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiSealBackup as rustSealBackup
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiSettingsNormalizeBatch as rustSettingsNormalizeBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.halfStartsBatch as rustHalfStartsBatch
@@ -2478,6 +2480,20 @@ object RustCoreBridge {
         )
     }
     // KMK Wave 4 <--
+
+    // KMK full100-wasm -->
+    /** Run one JSON request against a WASM source module; null if native absent. */
+    fun wasmSourceCall(moduleBytes: ByteArray, requestJson: String): String? {
+        if (!isNativeLoaded || moduleBytes.isEmpty()) return null
+        return runCatching { rustWasmSourceCall(moduleBytes, requestJson) }.getOrNull()
+    }
+
+    /** Manifest JSON of a WASM source module; null if native absent. */
+    fun wasmSourceManifest(moduleBytes: ByteArray): String? {
+        if (!isNativeLoaded || moduleBytes.isEmpty()) return null
+        return runCatching { rustWasmSourceManifest(moduleBytes) }.getOrNull()
+    }
+    // KMK full100-wasm <--
 
     // KMK -->
     /** Mirrors `clamp_batch_limit` in `rust-core/src/uniffi_api.rs`. */

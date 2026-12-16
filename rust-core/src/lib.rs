@@ -70,6 +70,10 @@ pub mod db_batch;
 pub mod source_batch;
 // KMK <--
 
+// KMK full100-wasm -->
+#[cfg(feature = "wasm-host")]
+pub mod wasm_source;
+// KMK full100-wasm <--
 // KMK Wave 4 -->
 pub mod comicinfo;
 pub mod epub;

@@ -23,9 +23,11 @@ test = false
 required-features = ["cli"]
 
 [features]
-default = ["backup-codec"]
+default = ["backup-codec", "wasm-host"]
 uniffi = ["backup-codec"]
 backup-codec = ["dep:aes-gcm", "dep:argon2", "dep:getrandom"]
+# Pure-Rust WASM interpreter for source modules (no JIT: Android-safe, arm64).
+wasm-host = ["dep:wasmi"]
 # Opt-in only: `cli` drags in `uniffi/cli` (clap + camino) for the binding
 # generator binary. The shipped cdylib must not link it.
 cli = ["uniffi/cli"]
@@ -46,6 +48,7 @@ jpeg-encoder = "0.7"
 md-5 = "0.10"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+wasmi = { version = "0.47", optional = true, default-features = false, features = ["std"] }
 
 [dev-dependencies]
 proptest = "1.12"

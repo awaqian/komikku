@@ -3375,3 +3375,21 @@ pub fn epub_parse_bytes(epub_bytes: Vec<u8>) -> Option<crate::epub::EpubMetadata
     crate::epub::parse_epub_bytes(&epub_bytes).ok()
 }
 // KMK Wave 4 <--
+
+// KMK full100-wasm -->
+/// Run one JSON request against a WASM source module (`komikku-wasm-source/1`).
+/// Returns JSON; `{"error":...}` on any failure so callers fall back to the
+/// APK extension of the same source.
+#[cfg(feature = "wasm-host")]
+#[uniffi::export]
+pub fn ffi_wasm_source_call(module_bytes: Vec<u8>, request_json: String) -> String {
+    crate::wasm_source::wasm_source_call(&module_bytes, &request_json)
+}
+
+/// Manifest JSON of a WASM source module, or `{"error":...}`.
+#[cfg(feature = "wasm-host")]
+#[uniffi::export]
+pub fn ffi_wasm_source_manifest(module_bytes: Vec<u8>) -> String {
+    crate::wasm_source::wasm_source_manifest(&module_bytes)
+}
+// KMK full100-wasm <--
