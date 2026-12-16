@@ -1,0 +1,16 @@
+[package]
+name = "asurascans-wasm-source"
+version = "1.0.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Asura Scans source as a Rust WASM module for Komikku (asuracomic.net series/chapter parsing)."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = "symbols"
+panic = "abort"

@@ -1,0 +1,10 @@
+# UniFFI codegen settings for the Kotlin/Android binding.
+#
+# `package_name` keeps the generated bindings inside the app's namespace
+# instead of a top-level `uniffi.*` package, so R8 keep rules and imports stay
+# scoped to `eu.kanade.tachiyomi.core.rust`.
+# `cdylib_name` must match `libkomikku_rust_core.so` that `build-android.sh`
+# installs into `app/src/main/jniLibs/arm64-v8a/`.
+[bindings.kotlin]
+package_name = "eu.kanade.tachiyomi.core.rust.uniffi"
+cdylib_name = "komikku_rust_core"

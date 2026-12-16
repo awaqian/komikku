@@ -1,0 +1,617 @@
+// Komikku UI-1 screens in Slint, beside Compose: Home, Library,
+// Manga detail, Reader asli (modes/zoom/translate overlay), Browse.
+// Data comes from Rust view-models in src/screens.rs; no Kotlin.
+
+export struct MangaCard { title: string, unread: int, downloaded: int }
+export struct SourceRow { name: string, lang: string, pinned: bool }
+export struct ContinueRow { title: string, chapter: string, progress-permille: int }
+export struct ChapterRow { name: string, read: bool, bookmarked: bool, downloaded: bool }
+export struct BubbleRow {
+    x-permille: int, y-permille: int, w-permille: int, h-permille: int,
+    translated: string,
+}
+
+export struct ExtensionRow {
+    name: string,
+    lang: string,
+    version: string,
+    installed: bool,
+    update-available: bool,
+}
+
+export struct SearchRow {
+    title: string,
+    source: string,
+    in-library: bool,
+}
+
+export struct HistoryRow {
+    manga: string,
+    chapter: string,
+    progress-pct: int,
+}
+
+export struct UpdateRow {
+    manga: string,
+    chapter: string,
+    downloaded: bool,
+}
+
+export struct FeedRow {
+    manga: string,
+    source: string,
+    chapter: string,
+}
+
+component BottomBar inherits Rectangle {
+    in property <int> current;
+    callback select(int);
+    height: 56px;
+    background: #1c1c22;
+    HorizontalLayout {
+        for label[idx] in ["Home", "Library", "Browse", "Search", "History", "Updates", "Feed"]: Rectangle {
+            background: idx == root.current ? #2e2e3a : transparent;
+            Text {
+                text: label;
+                color: idx == root.current ? #ffffff : #9a9aa5;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            TouchArea { clicked => { root.select(idx); } }
+        }
+    }
+}
+
+component HomeScreen inherits VerticalLayout {
+    in property <[ContinueRow]> continue-rows;
+    in property <int> updates-badge;
+    in property <int> unread-total;
+    callback resume(int);
+    padding: 12px; spacing: 10px;
+    Text { text: "Home"; font-size: 24px; color: #ffffff; }
+    Text {
+        text: root.unread-total + " unread · " + root.updates-badge + " new chapters";
+        color: #9a9aa5; font-size: 14px;
+    }
+    Text { text: "Continue reading"; font-size: 18px; color: #ffffff; }
+    Flickable {
+        VerticalLayout {
+            spacing: 8px;
+            for row[idx] in root.continue-rows: Rectangle {
+                height: 72px; background: #26262f; border-radius: 8px;
+                VerticalLayout {
+                    padding: 12px; spacing: 6px;
+                    Text { text: row.title; color: #ffffff; font-size: 16px; }
+                    Text { text: row.chapter; color: #9a9aa5; font-size: 13px; }
+                    Rectangle {
+                        height: 4px; background: #3a3a48; border-radius: 2px;
+                        Rectangle {
+                            width: parent.width * row.progress-permille / 1000;
+                            height: 4px; background: #7aa2f7; border-radius: 2px;
+                        }
+                    }
+                }
+                TouchArea { clicked => { root.resume(idx); } }
+            }
+        }
+    }
+}
+
+component LibraryScreen inherits VerticalLayout {
+    in property <[MangaCard]> cards;
+    in property <string> query;
+    in property <string> category;
+    callback search(string);
+    callback open-manga(int);
+    padding: 12px; spacing: 10px;
+    Text { text: "Library"; font-size: 24px; color: #ffffff; }
+    Rectangle {
+        height: 40px; background: #26262f; border-radius: 8px;
+        Text {
+            x: 12px;
+            text: root.query == "" ? "Search library" : root.query;
+            color: #9a9aa5; vertical-alignment: center;
+        }
+    }
+    if root.category != "": Text {
+        text: "Category: " + root.category; color: #9a9aa5; font-size: 13px;
+    }
+    Flickable {
+        VerticalLayout {
+            spacing: 8px;
+            for card[idx] in root.cards: Rectangle {
+                height: 72px; background: #26262f; border-radius: 8px;
+                HorizontalLayout {
+                    padding: 12px; spacing: 12px;
+                    Rectangle { width: 48px; background: #3a3a48; border-radius: 4px; }
+                    VerticalLayout {
+                        Text { text: card.title; color: #ffffff; font-size: 16px; }
+                        Text {
+                            text: card.unread + " unread · " + card.downloaded + " downloaded";
+                            color: #9a9aa5; font-size: 13px;
+                        }
+                    }
+                }
+                TouchArea { clicked => { root.open-manga(idx); } }
+            }
+        }
+    }
+}
+
+component BrowseScreen inherits VerticalLayout {
+    in property <[SourceRow]> sources;
+    in property <[ExtensionRow]> extensions;
+    in property <[SearchRow]> search-hits;
+    in property <[HistoryRow]> history;
+    in property <[UpdateRow]> updates;
+    in property <[FeedRow]> feed;
+    in-out property <int> browse-tab: 0;
+    callback open-source(int);
+    padding: 12px; spacing: 10px;
+    Text { text: "Browse"; font-size: 24px; color: #ffffff; }
+    Flickable {
+        VerticalLayout {
+            spacing: 8px;
+            for source[idx] in root.sources: Rectangle {
+                height: 56px; background: #26262f; border-radius: 8px;
+                HorizontalLayout {
+                    padding: 12px;
+                    Text { text: source.name; color: #ffffff; font-size: 16px; }
+                    Text {
+                        text: (source.pinned ? "pinned · " : "") + source.lang;
+                        color: #9a9aa5; horizontal-alignment: right;
+                    }
+                }
+                TouchArea { clicked => { root.open-source(idx); } }
+            }
+        }
+    }
+}
+
+component DetailScreen inherits VerticalLayout {
+    in property <string> title;
+    in property <string> author;
+    in property <string> description;
+    in property <string> status;
+    in property <string> source-name;
+    in property <bool> favorite;
+    in property <[ChapterRow]> chapters;
+    callback toggle-favorite();
+    callback open-chapter(int);
+    callback back();
+    padding: 12px; spacing: 10px;
+    HorizontalLayout {
+        Text { text: "‹"; color: #ffffff; font-size: 22px;
+            TouchArea { clicked => { root.back(); } } }
+        Text { text: root.title; font-size: 22px; color: #ffffff; }
+        Text {
+            text: root.favorite ? "♥" : "♡"; color: #7aa2f7; font-size: 22px;
+            horizontal-alignment: right;
+            TouchArea { clicked => { root.toggle-favorite(); } }
+        }
+    }
+    Text {
+        text: root.author + " · " + root.status + " · " + root.source-name;
+        color: #9a9aa5; font-size: 13px;
+    }
+    Text { text: root.description; color: #d6d6de; font-size: 14px; wrap: word-wrap; }
+    Flickable {
+        VerticalLayout {
+            spacing: 6px;
+            for chapter[idx] in root.chapters: Rectangle {
+                height: 52px; background: #26262f; border-radius: 8px;
+                HorizontalLayout {
+                    padding: 12px;
+                    Text {
+                        text: (chapter.bookmarked ? "★ " : "") + chapter.name;
+                        color: chapter.read ? #9a9aa5 : #ffffff; font-size: 15px;
+                    }
+                    Text {
+                        text: chapter.downloaded ? "downloaded" : "";
+                        color: #9a9aa5; font-size: 12px; horizontal-alignment: right;
+                    }
+                }
+                TouchArea { clicked => { root.open-chapter(idx); } }
+            }
+        }
+    }
+}
+
+component ReaderScreen inherits VerticalLayout {
+    in property <string> chapter-title;
+    in-out property <int> page;
+    in property <int> page-count;
+    in property <string> mode-label;
+    in-out property <int> zoom-permille: 1000;
+    in property <bool> translate-enabled;
+    in property <[BubbleRow]> bubbles;
+    callback next-page();
+    callback prev-page();
+    callback toggle-translate();
+    callback cycle-mode();
+    callback back();
+    padding: 12px; spacing: 10px;
+    HorizontalLayout {
+        Text { text: "‹"; color: #ffffff; font-size: 22px;
+            TouchArea { clicked => { root.back(); } } }
+        Text { text: root.chapter-title; font-size: 18px; color: #ffffff; }
+        Text {
+            text: root.mode-label; color: #7aa2f7; font-size: 13px;
+            horizontal-alignment: right;
+            TouchArea { clicked => { root.cycle-mode(); } }
+        }
+        Text {
+            text: root.translate-enabled ? "訳 on" : "訳 off";
+            color: #7aa2f7; font-size: 13px; horizontal-alignment: right;
+            TouchArea { clicked => { root.toggle-translate(); } }
+        }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        background: #101014; border-radius: 8px; clip: true;
+        Text {
+            text: "Page " + (root.page + 1) + " / " + root.page-count
+                + " · zoom " + root.zoom-permille / 10 + "%";
+            color: #9a9aa5; horizontal-alignment: center; vertical-alignment: center;
+        }
+        for bubble in root.bubbles: Rectangle {
+            visible: root.translate-enabled;
+            x: parent.width * bubble.x-permille / 1000;
+            y: parent.height * bubble.y-permille / 1000;
+            width: parent.width * bubble.w-permille / 1000;
+            height: parent.height * bubble.h-permille / 1000;
+            background: #ffffff; border-radius: 6px;
+            Text {
+                text: bubble.translated; color: #16161c; font-size: 13px;
+                horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap;
+            }
+        }
+        HorizontalLayout {
+            TouchArea { clicked => { root.prev-page(); } }
+            TouchArea {
+                clicked => { root.next-page(); }
+                double-clicked => {
+                    root.zoom-permille = root.zoom-permille > 1000 ? 1000 : 2500;
+                }
+            }
+        }
+    }
+    Rectangle {
+        height: 4px; background: #3a3a48; border-radius: 2px;
+        Rectangle {
+            width: parent.width * (root.page + 1) / root.page-count;
+            height: 4px; background: #7aa2f7; border-radius: 2px;
+        }
+    }
+    Text {
+        text: (root.page + 1) + " / " + root.page-count;
+        color: #9a9aa5; horizontal-alignment: center;
+    }
+}
+
+component ExtensionsScreen inherits VerticalLayout {
+    in property <[ExtensionRow]> extensions;
+    callback toggle-extension(int);
+    padding: 12px; spacing: 10px;
+    Text { text: "Extensions"; font-size: 24px; color: #ffffff; }
+    Flickable { VerticalLayout { spacing: 8px;
+        for ext[idx] in root.extensions: Rectangle {
+            height: 56px; background: #26262f; border-radius: 8px;
+            HorizontalLayout { padding: 12px;
+                VerticalLayout {
+                    Text { text: ext.name; color: #ffffff; font-size: 16px; }
+                    Text { text: ext.lang + " · v" + ext.version + (ext.update-available ? " · update" : ""); color: #9a9aa5; font-size: 13px; }
+                }
+                Text { text: ext.installed ? "Installed" : "Install"; color: #9a9aa5; horizontal-alignment: right; }
+            }
+            TouchArea { clicked => { root.toggle-extension(idx); } }
+        }
+    } }
+}
+
+component SearchScreen inherits VerticalLayout {
+    in property <[SearchRow]> hits;
+    in property <string> query;
+    callback open-hit(int);
+    padding: 12px; spacing: 10px;
+    Text { text: "Search"; font-size: 24px; color: #ffffff; }
+    Rectangle { height: 40px; background: #26262f; border-radius: 8px;
+        Text { x: 12px; text: root.query == "" ? "Search all sources" : root.query; color: #9a9aa5; vertical-alignment: center; } }
+    Flickable { VerticalLayout { spacing: 8px;
+        for hit[idx] in root.hits: Rectangle {
+            height: 56px; background: #26262f; border-radius: 8px;
+            HorizontalLayout { padding: 12px;
+                VerticalLayout {
+                    Text { text: hit.title; color: #ffffff; font-size: 16px; }
+                    Text { text: hit.source + (hit.in-library ? " · in library" : ""); color: #9a9aa5; font-size: 13px; }
+                }
+            }
+            TouchArea { clicked => { root.open-hit(idx); } }
+        }
+    } }
+}
+
+component HistoryScreen inherits VerticalLayout {
+    in property <[HistoryRow]> entries;
+    callback resume(int);
+    padding: 12px; spacing: 10px;
+    Text { text: "History"; font-size: 24px; color: #ffffff; }
+    Flickable { VerticalLayout { spacing: 8px;
+        for entry[idx] in root.entries: Rectangle {
+            height: 56px; background: #26262f; border-radius: 8px;
+            HorizontalLayout { padding: 12px;
+                VerticalLayout {
+                    Text { text: entry.manga; color: #ffffff; font-size: 16px; }
+                    Text { text: entry.chapter + " · " + entry.progress-pct + "%"; color: #9a9aa5; font-size: 13px; }
+                }
+            }
+            TouchArea { clicked => { root.resume(idx); } }
+        }
+    } }
+}
+
+component UpdatesScreen inherits VerticalLayout {
+    in property <[UpdateRow]> entries;
+    callback open-update(int);
+    padding: 12px; spacing: 10px;
+    Text { text: "Updates"; font-size: 24px; color: #ffffff; }
+    Flickable { VerticalLayout { spacing: 8px;
+        for entry[idx] in root.entries: Rectangle {
+            height: 56px; background: #26262f; border-radius: 8px;
+            HorizontalLayout { padding: 12px;
+                VerticalLayout {
+                    Text { text: entry.manga; color: #ffffff; font-size: 16px; }
+                    Text { text: entry.chapter + (entry.downloaded ? " · downloaded" : ""); color: #9a9aa5; font-size: 13px; }
+                }
+            }
+            TouchArea { clicked => { root.open-update(idx); } }
+        }
+    } }
+}
+
+component FeedScreen inherits VerticalLayout {
+    in property <[FeedRow]> entries;
+    callback open-feed(int);
+    padding: 12px; spacing: 10px;
+    Text { text: "Feed"; font-size: 24px; color: #ffffff; }
+    Flickable { VerticalLayout { spacing: 8px;
+        for entry[idx] in root.entries: Rectangle {
+            height: 56px; background: #26262f; border-radius: 8px;
+            HorizontalLayout { padding: 12px;
+                VerticalLayout {
+                    Text { text: entry.manga; color: #ffffff; font-size: 16px; }
+                    Text { text: entry.source + " · " + entry.chapter; color: #9a9aa5; font-size: 13px; }
+                }
+            }
+            TouchArea { clicked => { root.open-feed(idx); } }
+        }
+    } }
+}
+
+export component AppWindow inherits Window {
+    title: "Komikku (Rust UI)";
+    preferred-width: 420px;
+    preferred-height: 800px;
+    background: #16161c;
+
+    // 0 Home, 1 Library, 2 Browse, 3 Detail, 4 Reader, 5 Search, 6 History, 7 Updates, 8 Feed
+    in-out property <int> screen: 0;
+    in property <[ContinueRow]> continue-rows;
+    in property <int> updates-badge;
+    in property <int> unread-total;
+    in property <[MangaCard]> cards;
+    in property <[SourceRow]> sources;
+    in property <[ExtensionRow]> extensions;
+    in property <[SearchRow]> search-hits;
+    in property <[HistoryRow]> history;
+    in property <[UpdateRow]> updates;
+    in property <[FeedRow]> feed;
+    in-out property <int> browse-tab: 0;
+    in property <string> query;
+    in property <string> category;
+    in property <string> detail-title;
+    in property <string> detail-author;
+    in property <string> detail-description;
+    in property <string> detail-status;
+    in property <string> detail-source;
+    in-out property <bool> detail-favorite;
+    in property <[ChapterRow]> chapters;
+    in-out property <int> page: 0;
+    in property <int> page-count: 1;
+    in property <string> chapter-title;
+    in property <string> mode-label: "LTR";
+    in-out property <bool> translate-enabled;
+    in property <[BubbleRow]> bubbles;
+
+    callback open-manga(int);
+    callback open-source(int);
+    callback open-chapter(int);
+
+    VerticalLayout {
+        if root.screen == 0: HomeScreen {
+            continue-rows: root.continue-rows;
+            updates-badge: root.updates-badge;
+            unread-total: root.unread-total;
+            resume(idx) => { root.screen = 4; }
+        }
+        if root.screen == 1: LibraryScreen {
+            cards: root.cards;
+            query: root.query;
+            category: root.category;
+            open-manga(idx) => { root.open-manga(idx); root.screen = 3; }
+        }
+        if root.screen == 2 && root.browse-tab == 0: BrowseScreen {
+            sources: root.sources;
+            extensions: root.extensions;
+            search-hits: root.search-hits;
+            history: root.history;
+            updates: root.updates;
+            feed: root.feed;
+            browse-tab <=> root.browse-tab;
+            open-source(idx) => { root.open-source(idx); }
+        }
+        if root.screen == 2 && root.browse-tab == 1: ExtensionsScreen {
+            extensions: root.extensions;
+            toggle-extension(idx) => { }
+        }
+        if root.screen == 3: DetailScreen {
+            title: root.detail-title;
+            author: root.detail-author;
+            description: root.detail-description;
+            status: root.detail-status;
+            source-name: root.detail-source;
+            favorite: root.detail-favorite;
+            chapters: root.chapters;
+            toggle-favorite => { root.detail-favorite = !root.detail-favorite; }
+            open-chapter(idx) => { root.open-chapter(idx); root.screen = 4; }
+            back => { root.screen = 1; }
+        }
+        if root.screen == 4: ReaderScreen {
+            chapter-title: root.chapter-title;
+            page <=> root.page;
+            page-count: root.page-count;
+            mode-label: root.mode-label;
+            translate-enabled: root.translate-enabled;
+            bubbles: root.bubbles;
+            next-page => { if (root.page + 1 < root.page-count) { root.page += 1; } }
+            prev-page => { if (root.page > 0) { root.page -= 1; } }
+            toggle-translate => { root.translate-enabled = !root.translate-enabled; }
+            cycle-mode => { }
+            back => { root.screen = 3; }
+        }
+        if root.screen == 5: SearchScreen {
+            hits: root.search-hits;
+            query: root.query;
+            open-hit(idx) => { root.screen = 3; }
+        }
+        if root.screen == 6: HistoryScreen {
+            entries: root.history;
+            resume(idx) => { root.screen = 4; }
+        }
+        if root.screen == 7: UpdatesScreen {
+            entries: root.updates;
+            open-update(idx) => { root.screen = 3; }
+        }
+        if root.screen == 8: FeedScreen {
+            entries: root.feed;
+            open-feed(idx) => { root.screen = 3; }
+        }
+        if root.screen != 3 && root.screen != 4: BottomBar {
+            current: root.screen <= 2 ? root.screen : root.screen - 2;
+            select(idx) => { root.screen = idx <= 2 ? idx : idx + 2; }
+        }
+    }
+}
+
+// UI-3 screens: Settings, Backup, Migrate, Stats, Onboarding, Login.
+export struct SettingRowUi { title: string, section: string, enabled: bool }
+export struct StatRowUi { label: string, value: string }
+export struct MigrateRowUi { title: string, source: string, chapters: int, selected: bool }
+
+component RowTitle inherits Text { color: #ffffff; font-size: 16px; }
+component RowSub inherits Text { color: #9a9aa5; font-size: 13px; }
+
+export component SettingsScreen inherits VerticalLayout {
+    in property <[SettingRowUi]> rows;
+    callback toggle(int);
+    padding: 12px; spacing: 8px;
+    Text { text: "Settings"; font-size: 24px; color: #ffffff; }
+    Flickable { VerticalLayout { spacing: 8px;
+        for row[idx] in root.rows: Rectangle { height: 56px; background: #26262f; border-radius: 8px;
+            HorizontalLayout { padding: 12px;
+                VerticalLayout { RowTitle { text: row.title; } RowSub { text: row.section; } }
+                Text { text: row.enabled ? "On" : "Off"; color: row.enabled ? #7ee2a8 : #9a9aa5; horizontal-alignment: right; }
+            }
+            TouchArea { clicked => { root.toggle(idx); } }
+        }
+    } }
+}
+
+export component BackupScreen inherits VerticalLayout {
+    in property <int> progress-pct;
+    in property <string> phase;
+    callback create-backup();
+    callback restore-backup();
+    padding: 12px; spacing: 10px;
+    Text { text: "Backup"; font-size: 24px; color: #ffffff; }
+    RowSub { text: root.phase + " · " + root.progress-pct + "%"; }
+    Rectangle { height: 8px; background: #26262f; border-radius: 4px;
+        Rectangle { width: parent.width * root.progress-pct / 100; background: #7ee2a8; border-radius: 4px; } }
+    Rectangle { height: 48px; background: #2e2e3a; border-radius: 8px;
+        Text { text: "Create backup"; color: #ffffff; horizontal-alignment: center; vertical-alignment: center; }
+        TouchArea { clicked => { root.create-backup(); } } }
+    Rectangle { height: 48px; background: #26262f; border-radius: 8px;
+        Text { text: "Restore backup"; color: #ffffff; horizontal-alignment: center; vertical-alignment: center; }
+        TouchArea { clicked => { root.restore-backup(); } } }
+}
+
+export component MigrateScreen inherits VerticalLayout {
+    in property <[MigrateRowUi]> rows;
+    in property <int> selected-count;
+    callback toggle(int);
+    callback migrate();
+    padding: 12px; spacing: 8px;
+    Text { text: "Migrate"; font-size: 24px; color: #ffffff; }
+    RowSub { text: root.selected-count + " selected"; }
+    Flickable { VerticalLayout { spacing: 8px;
+        for row[idx] in root.rows: Rectangle { height: 56px; background: #26262f; border-radius: 8px;
+            HorizontalLayout { padding: 12px;
+                VerticalLayout { RowTitle { text: row.title; } RowSub { text: row.source + " · " + row.chapters + " chapters"; } }
+                Text { text: row.selected ? "✓" : "○"; color: #ffffff; horizontal-alignment: right; }
+            }
+            TouchArea { clicked => { root.toggle(idx); } }
+        }
+    } }
+    Rectangle { height: 48px; background: root.selected-count > 0 ? #2e2e3a : #1c1c22; border-radius: 8px;
+        Text { text: "Migrate selected"; color: #ffffff; horizontal-alignment: center; vertical-alignment: center; }
+        TouchArea { clicked => { root.migrate(); } } }
+}
+
+export component StatsScreen inherits VerticalLayout {
+    in property <[StatRowUi]> rows;
+    padding: 12px; spacing: 8px;
+    Text { text: "Stats"; font-size: 24px; color: #ffffff; }
+    for row in root.rows: Rectangle { height: 48px; background: #26262f; border-radius: 8px;
+        HorizontalLayout { padding: 12px;
+            RowTitle { text: row.label; }
+            Text { text: row.value; color: #ffffff; horizontal-alignment: right; }
+        } }
+}
+
+export component OnboardingScreen inherits VerticalLayout {
+    in property <string> step-title;
+    in property <int> progress-pct;
+    in property <bool> can-continue;
+    callback next-step();
+    callback back-step();
+    padding: 16px; spacing: 12px;
+    Text { text: root.step-title; font-size: 28px; color: #ffffff; }
+    Rectangle { height: 8px; background: #26262f; border-radius: 4px;
+        Rectangle { width: parent.width * root.progress-pct / 100; background: #7ee2a8; border-radius: 4px; } }
+    Rectangle { vertical-stretch: 1; }
+    HorizontalLayout { spacing: 10px;
+        Rectangle { height: 48px; background: #26262f; border-radius: 8px;
+            Text { text: "Back"; color: #ffffff; horizontal-alignment: center; vertical-alignment: center; }
+            TouchArea { clicked => { root.back-step(); } } }
+        Rectangle { height: 48px; background: root.can-continue ? #2e2e3a : #1c1c22; border-radius: 8px;
+            Text { text: "Continue"; color: #ffffff; horizontal-alignment: center; vertical-alignment: center; }
+            TouchArea { clicked => { root.next-step(); } } }
+    }
+}
+
+export component LoginScreen inherits VerticalLayout {
+    in property <string> service;
+    in property <string> error;
+    in property <bool> can-submit;
+    callback submit();
+    padding: 16px; spacing: 12px;
+    Text { text: "Login · " + root.service; font-size: 24px; color: #ffffff; }
+    Rectangle { height: 48px; background: #26262f; border-radius: 8px;
+        Text { x: 12px; text: "Username"; color: #9a9aa5; vertical-alignment: center; } }
+    Rectangle { height: 48px; background: #26262f; border-radius: 8px;
+        Text { x: 12px; text: "Password"; color: #9a9aa5; vertical-alignment: center; } }
+    if root.error != "": Text { text: root.error; color: #e27e7e; }
+    Rectangle { height: 48px; background: root.can-submit ? #2e2e3a : #1c1c22; border-radius: 8px;
+        Text { text: "Login"; color: #ffffff; horizontal-alignment: center; vertical-alignment: center; }
+        TouchArea { clicked => { root.submit(); } } }
+}

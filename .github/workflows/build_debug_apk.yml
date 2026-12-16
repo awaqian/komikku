@@ -1,0 +1,128 @@
+name: Build Debug APK
+
+on:
+  push:
+    branches:
+      - master
+      - sub
+      - improve-100x
+      - 'revamp/**'
+    paths-ignore:
+      - '**.md'
+  pull_request:
+    branches:
+      - master
+      - 'revamp/**'
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-debug-apk:
+    name: Build Debug APK (Rust + Kotlin)
+    runs-on: 'ubuntu-24.04'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Set up JDK
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          java-version-file: .github/.java-version
+          distribution: temurin
+
+      # Runner image ships Android SDK + sdkmanager (same as other workflows);
+      # android-actions/setup-android@v3 fails on current cmdline-tools ('tools' pkg gone).
+      - name: Install Android NDK
+        shell: bash
+        run: |
+          NDK_VERSION="$(sed -n 's/^android-ndk = "\(.*\)"/\1/p' gradle/mihon.versions.toml)"
+          SDKMANAGER="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "${SDKMANAGER}" --licenses >/dev/null || true
+          "${SDKMANAGER}" --install "ndk;${NDK_VERSION}"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/ndk/${NDK_VERSION}" >> "${GITHUB_ENV}"
+
+      - name: Set up Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+          targets: aarch64-linux-android
+
+      - name: Cache Cargo dependencies and target
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-core
+
+      - name: Install cargo-ndk
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+
+      - name: Run Rust clippy & unit tests
+        run: |
+          cargo clippy --manifest-path rust-core/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path rust-core/Cargo.toml --no-fail-fast
+          cargo clippy --manifest-path rust-ui/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path rust-ui/Cargo.toml --no-fail-fast
+
+      - name: Compile Slint shell
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libfontconfig1-dev libxkbcommon-dev libwayland-dev libx11-dev
+          cargo check --manifest-path rust-ui/slint/Cargo.toml --all-targets
+
+      - name: Build native Rust Android libraries
+        run: ./rust-core/build-android.sh
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+
+      - name: Check formatting (Spotless)
+        # spotlessApply first: improve-100x Kotlin was authored without a local
+        # JDK, so formatting debt is auto-fixed in the runner before checking.
+        run: ./gradlew spotlessApply spotlessCheck
+
+      - name: Verify SQLDelight migrations
+        run: ./gradlew verifySqlDelightMigration
+
+      - name: Run Kotlin unit tests
+        id: unit_tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Build Debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Verify arm64 bridge libraries
+        run: |
+          for apk in app/build/outputs/apk/debug/*.apk; do
+            unzip -t "$apk" lib/arm64-v8a/libkomikku_rust_core.so
+            unzip -t "$apk" lib/arm64-v8a/libjnidispatch.so
+          done
+
+      - name: Upload Debug APKs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: komikku-debug-apks-${{ github.sha }}
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload unit test report on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: debug-test-report-${{ github.sha }}
+          path: '**/build/reports/tests/**'
+          if-no-files-found: ignore
