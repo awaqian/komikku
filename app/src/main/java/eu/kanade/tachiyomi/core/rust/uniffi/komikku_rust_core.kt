@@ -818,6 +818,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_ffi_duplicate_groups_from_luma_batch(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_endpoint_chat_url(
+    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_ffi_hash_distance(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_ffi_luma_from_rgb(
@@ -825,6 +827,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_komikku_rust_core_checksum_func_ffi_open_backup(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_ffi_seal_backup(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_settings_normalize_batch(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_ffi_verify_backup_digest(
     ): Int
@@ -986,6 +990,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_ffi_duplicate_groups_from_luma_batch(`images`: RustBuffer.ByValue,`maxDistance`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_ffi_endpoint_chat_url(`base`: RustBuffer.ByValue,`model`: RustBuffer.ByValue,`key`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_ffi_hash_distance(`a`: Long,`b`: Long,uniffi_out_err: Pointer, 
     ): Int
     external fun uniffi_komikku_rust_core_fn_func_ffi_luma_from_rgb(`rgb`: RustBuffer.ByValue,`width`: Int,`height`: Int,uniffi_out_err: Pointer, 
@@ -993,6 +999,8 @@ internal object UniffiLib {
     external fun uniffi_komikku_rust_core_fn_func_ffi_open_backup(`password`: RustBuffer.ByValue,`blob`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_ffi_seal_backup(`password`: RustBuffer.ByValue,`raw`: RustBuffer.ByValue,`mCostKib`: Int,`tCost`: Int,`pCost`: Int,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_ffi_settings_normalize_batch(`inputs`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_ffi_verify_backup_digest(`raw`: RustBuffer.ByValue,`expectedHex`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Byte
@@ -1300,6 +1308,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_duplicate_groups_from_luma_batch() and 0xFFFF) != 39950) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_endpoint_chat_url() and 0xFFFF) != 11523) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_hash_distance() and 0xFFFF) != 55857) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1310,6 +1321,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_seal_backup() and 0xFFFF) != 48287) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_settings_normalize_batch() and 0xFFFF) != 32966) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_verify_backup_digest() and 0xFFFF) != 25654) {
@@ -4026,6 +4040,108 @@ public object FfiConverterTypeSearchCandidate: FfiConverterRustBuffer<SearchCand
 
 
 /**
+ * One settings row to validate/normalize. `kind` selects the rule:
+ * 0 opacity slider, 1 overlay alpha, 2 font scale slider, 3 overlay font
+ * scale, 4 webtoon side padding, 5 base URL (-> models+chat URLs),
+ * 6 model id (trim), 7 api key (masked summary, never echoed whole).
+ */
+data class SettingInput (
+    var `kind`: kotlin.Int
+    , 
+    var `intValue`: kotlin.Int
+    , 
+    var `textValue`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSettingInput: FfiConverterRustBuffer<SettingInput> {
+    override fun read(buf: ByteBuffer): SettingInput {
+        return SettingInput(
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SettingInput) = (
+            FfiConverterInt.allocationSize(value.`kind`) +
+            FfiConverterInt.allocationSize(value.`intValue`) +
+            FfiConverterString.allocationSize(value.`textValue`)
+    )
+
+    override fun write(value: SettingInput, buf: ByteBuffer) {
+            FfiConverterInt.write(value.`kind`, buf)
+            FfiConverterInt.write(value.`intValue`, buf)
+            FfiConverterString.write(value.`textValue`, buf)
+    }
+}
+
+
+
+/**
+ * Normalized result; unused fields are 0 / empty. `error` is "" when valid,
+ * else a stable code: `unknown_kind`, `blank_url`, `blank_model`,
+ * `blank_key`, `bad_scheme`.
+ */
+data class SettingOutput (
+    var `intValue`: kotlin.Int
+    , 
+    var `textValue`: kotlin.String
+    , 
+    var `secondaryText`: kotlin.String
+    , 
+    var `error`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSettingOutput: FfiConverterRustBuffer<SettingOutput> {
+    override fun read(buf: ByteBuffer): SettingOutput {
+        return SettingOutput(
+            FfiConverterInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SettingOutput) = (
+            FfiConverterInt.allocationSize(value.`intValue`) +
+            FfiConverterString.allocationSize(value.`textValue`) +
+            FfiConverterString.allocationSize(value.`secondaryText`) +
+            FfiConverterString.allocationSize(value.`error`)
+    )
+
+    override fun write(value: SettingOutput, buf: ByteBuffer) {
+            FfiConverterInt.write(value.`intValue`, buf)
+            FfiConverterString.write(value.`textValue`, buf)
+            FfiConverterString.write(value.`secondaryText`, buf)
+            FfiConverterString.write(value.`error`, buf)
+    }
+}
+
+
+
+/**
  * One query of a smart search together with every candidate title that query
  * returned, so a whole multi-query search fits in a single batch call.
  */
@@ -6420,6 +6536,62 @@ public object FfiConverterSequenceTypeSearchCandidate: FfiConverterRustBuffer<Li
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeSettingInput: FfiConverterRustBuffer<List<SettingInput>> {
+    override fun read(buf: ByteBuffer): List<SettingInput> {
+        val len = buf.getInt()
+        return List<SettingInput>(len) {
+            FfiConverterTypeSettingInput.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SettingInput>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSettingInput.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SettingInput>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSettingInput.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeSettingOutput: FfiConverterRustBuffer<List<SettingOutput>> {
+    override fun read(buf: ByteBuffer): List<SettingOutput> {
+        val len = buf.getInt()
+        return List<SettingOutput>(len) {
+            FfiConverterTypeSettingOutput.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SettingOutput>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSettingOutput.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SettingOutput>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSettingOutput.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeSmartSearchQuery: FfiConverterRustBuffer<List<SmartSearchQuery>> {
     override fun read(buf: ByteBuffer): List<SmartSearchQuery> {
         val len = buf.getInt()
@@ -7796,6 +7968,22 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
     
 
         /**
+         * Normalized chat-completions URL when endpoint settings are complete, else "".
+         */ fun `ffiEndpointChatUrl`(`base`: kotlin.String, `model`: kotlin.String, `key`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_endpoint_chat_url(
+    
+        
+        FfiConverterString.lower(`base`),
+        FfiConverterString.lower(`model`),
+        FfiConverterString.lower(`key`),_status)
+}
+    )
+    }
+    
+
+        /**
          * Hamming distance between two 64-bit hashes.
          */ fun `ffiHashDistance`(`a`: kotlin.ULong, `b`: kotlin.ULong): kotlin.UInt {
             return FfiConverterUInt.lift(
@@ -7854,6 +8042,20 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
         FfiConverterUInt.lower(`mCostKib`),
         FfiConverterUInt.lower(`tCost`),
         FfiConverterUInt.lower(`pCost`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Settings validation/normalization for a whole screen in one crossing.
+         */ fun `ffiSettingsNormalizeBatch`(`inputs`: List<SettingInput>): List<SettingOutput> {
+            return FfiConverterSequenceTypeSettingOutput.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_settings_normalize_batch(
+    
+        
+        FfiConverterSequenceTypeSettingInput.lower(`inputs`),_status)
 }
     )
     }

@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.ui.reader.translator
 
+// KMK -->
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
+// KMK <--
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -62,8 +65,18 @@ fun TranslationOverlayLayer(
         return
     }
 
-    val alpha = (opacityPercent.coerceIn(55, 100) / 100f)
-    val fontScale = (fontScalePercent.coerceIn(70, 150) / 100f)
+    // KMK -->
+    val normalized = remember(opacityPercent, fontScalePercent) {
+        RustCoreBridge.settingsNormalizeBatch(
+            listOf(
+                RustCoreBridge.SettingRow(kind = 1, intValue = opacityPercent),
+                RustCoreBridge.SettingRow(kind = 3, intValue = fontScalePercent),
+            ),
+        )
+    }
+    val alpha = ((normalized?.getOrNull(0)?.intValue ?: opacityPercent.coerceIn(55, 100)) / 100f)
+    val fontScale = ((normalized?.getOrNull(1)?.intValue ?: fontScalePercent.coerceIn(70, 150)) / 100f)
+    // KMK <--
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val density = LocalDensity.current
