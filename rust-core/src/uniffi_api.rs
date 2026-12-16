@@ -2860,3 +2860,210 @@ mod archive_batch_tests {
     }
 }
 // KMK <--
+
+// KMK -->
+/// Settings validation/normalization for a whole screen in one crossing.
+#[uniffi::export]
+pub fn ffi_settings_normalize_batch(
+    inputs: Vec<crate::settings_rules::SettingInput>,
+) -> Vec<crate::settings_rules::SettingOutput> {
+    crate::settings_rules::settings_normalize_batch(&inputs)
+}
+
+/// Normalized chat-completions URL when endpoint settings are complete, else "".
+#[uniffi::export]
+pub fn ffi_endpoint_chat_url(base: String, model: String, key: String) -> String {
+    crate::settings_rules::endpoint_chat_url(&base, &model, &key)
+}
+
+// KMK --> filter sector batch exports
+/// Whole-library filter in one crossing; ids kept, order preserved.
+#[uniffi::export]
+pub fn library_filter_batch(
+    items: Vec<crate::library_filter::LibraryFilterItem>,
+    config: crate::library_filter::LibraryFilterConfig,
+) -> Vec<i64> {
+    crate::library_filter::library_filter_batch(items, config)
+}
+
+/// Whole-library text/namespace search in one crossing.
+#[uniffi::export]
+pub fn library_search_batch(
+    items: Vec<crate::library_filter::LibraryFilterItem>,
+    components: Vec<crate::library_filter::LibraryQueryComponent>,
+    check_genre: bool,
+    has_track_services: bool,
+) -> Vec<i64> {
+    crate::library_filter::library_search_batch(items, components, check_genre, has_track_services)
+}
+
+/// Whole-library sort in one crossing; ids in display order.
+#[uniffi::export]
+pub fn library_sort_batch(
+    items: Vec<crate::library_filter::LibraryFilterItem>,
+    sort_type: i64,
+    ascending: bool,
+    tag_list: Vec<String>,
+) -> Vec<i64> {
+    crate::library_filter::library_sort_batch(items, sort_type, ascending, tag_list)
+}
+
+/// Whole-library grouping in one crossing.
+#[uniffi::export]
+pub fn library_group_batch(
+    items: Vec<crate::library_filter::LibraryFilterItem>,
+    group_type: i32,
+) -> Vec<crate::library_filter::LibraryGroupBucket> {
+    crate::library_filter::library_group_batch(items, group_type)
+}
+// KMK --> dedup sector batch exports
+use crate::dedup::{
+    DedupChapterMatch, DedupChapterNumberGroup, DedupMangaEntry, DedupMangaGroup,
+    DedupNewChapters,
+};
+
+/// Indices kept by `distinctBy { url }` for a whole source chapter list.
+#[uniffi::export]
+pub fn dedup_keep_indices_batch(urls: Vec<String>) -> Vec<i64> {
+    crate::dedup::dedup_keep_indices(&urls)
+}
+
+/// New/removed chapter detection for a whole manga in one crossing.
+#[uniffi::export]
+pub fn dedup_detect_new_chapters_batch(
+    source_urls: Vec<String>,
+    db_urls: Vec<String>,
+) -> DedupNewChapters {
+    crate::dedup::detect_new_chapters(&source_urls, &db_urls)
+}
+
+/// Duplicate library manga groups (same lowercase title, different id).
+#[uniffi::export]
+pub fn dedup_duplicate_manga_groups_batch(
+    entries: Vec<DedupMangaEntry>,
+) -> Vec<DedupMangaGroup> {
+    crate::dedup::duplicate_manga_groups(&entries)
+}
+
+/// Colliding recognized chapter numbers inside one manga.
+#[uniffi::export]
+pub fn dedup_duplicate_chapter_numbers_batch(
+    numbers: Vec<f64>,
+) -> Vec<DedupChapterNumberGroup> {
+    crate::dedup::duplicate_chapter_number_groups(&numbers)
+}
+
+// Referenced so the record types stay part of the exported surface docs.
+#[allow(dead_code)]
+fn dedup_record_anchor(_: DedupChapterMatch) {}
+// KMK --> download sector batch exports
+use crate::download_batch::{
+    plan_mass_download, MassCandidate, MassDownloadInput, MassQueuedEntry,
+};
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DownloadMassCandidate {
+    pub chapter_id: i64,
+    pub manga_id: i64,
+    pub source_id: i64,
+    pub source_order: i64,
+    pub priority: i64,
+    pub downloaded: bool,
+    pub unmetered: bool,
+    pub est_bytes: i64,
+    pub est_pages: i64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DownloadMassQueued {
+    pub chapter_id: i64,
+    pub source_id: i64,
+    pub unmetered: bool,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DownloadMassInput {
+    pub candidates: Vec<DownloadMassCandidate>,
+    pub queued: Vec<DownloadMassQueued>,
+    pub warn_queued_threshold: i64,
+    pub warn_per_source_threshold: i64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DownloadCount {
+    pub id: i64,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct DownloadMassPlan {
+    pub ids: Vec<i64>,
+    pub per_manga: Vec<DownloadCount>,
+    pub per_source: Vec<DownloadCount>,
+    pub total_est_bytes: i64,
+    pub total_est_pages: i64,
+    pub unknown_estimates: i64,
+    pub dedup_dropped: i64,
+    pub downloaded_dropped: i64,
+    pub queued_dropped: i64,
+    pub queued_non_unmetered: i64,
+    pub max_per_source: i64,
+    pub warn_queued: bool,
+    pub warn_per_source: bool,
+}
+
+/// Mass-download plan for every manga at once: queue order by priority,
+/// global dedup, size/page estimates and warning metrics in one crossing.
+#[uniffi::export]
+pub fn download_plan_mass_batch(input: DownloadMassInput) -> DownloadMassPlan {
+    let plan = plan_mass_download(&MassDownloadInput {
+        candidates: input
+            .candidates
+            .into_iter()
+            .map(|c| MassCandidate {
+                chapter_id: c.chapter_id,
+                manga_id: c.manga_id,
+                source_id: c.source_id,
+                source_order: c.source_order,
+                priority: c.priority,
+                downloaded: c.downloaded,
+                unmetered: c.unmetered,
+                est_bytes: c.est_bytes,
+                est_pages: c.est_pages,
+            })
+            .collect(),
+        queued: input
+            .queued
+            .into_iter()
+            .map(|e| MassQueuedEntry {
+                chapter_id: e.chapter_id,
+                source_id: e.source_id,
+                unmetered: e.unmetered,
+            })
+            .collect(),
+        warn_queued_threshold: input.warn_queued_threshold,
+        warn_per_source_threshold: input.warn_per_source_threshold,
+    });
+    let counts = |pairs: Vec<(i64, i64)>| {
+        pairs
+            .into_iter()
+            .map(|(id, count)| DownloadCount { id, count })
+            .collect()
+    };
+    DownloadMassPlan {
+        ids: plan.ids,
+        per_manga: counts(plan.per_manga),
+        per_source: counts(plan.per_source),
+        total_est_bytes: plan.total_est_bytes,
+        total_est_pages: plan.total_est_pages,
+        unknown_estimates: plan.unknown_estimates,
+        dedup_dropped: plan.dedup_dropped,
+        downloaded_dropped: plan.downloaded_dropped,
+        queued_dropped: plan.queued_dropped,
+        queued_non_unmetered: plan.queued_non_unmetered,
+        max_per_source: plan.max_per_source,
+        warn_queued: plan.warn_queued,
+        warn_per_source: plan.warn_per_source,
+    }
+}
+// KMK <--

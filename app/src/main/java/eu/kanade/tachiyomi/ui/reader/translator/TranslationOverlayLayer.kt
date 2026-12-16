@@ -37,8 +37,8 @@ import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.core.rust.RustLayoutInputBubble
 import eu.kanade.tachiyomi.core.rust.RustLayoutPageRequest
 import eu.kanade.tachiyomi.core.rust.RustOverlayRequest
-import tachiyomi.presentation.core.theme.Im0oTokens
 import kotlin.math.roundToInt
+import tachiyomi.presentation.core.theme.Im0oTokens
 
 /**
  * Non-destructive draggable speech-bubble overlay rendered on top of the active reader page.
@@ -62,8 +62,16 @@ fun TranslationOverlayLayer(
         return
     }
 
-    val alpha = (opacityPercent.coerceIn(55, 100) / 100f)
-    val fontScale = (fontScalePercent.coerceIn(70, 150) / 100f)
+    val normalized = remember(opacityPercent, fontScalePercent) {
+        RustCoreBridge.settingsNormalizeBatch(
+            listOf(
+                RustCoreBridge.SettingRow(kind = 1, intValue = opacityPercent),
+                RustCoreBridge.SettingRow(kind = 3, intValue = fontScalePercent),
+            ),
+        )
+    }
+    val alpha = ((normalized?.getOrNull(0)?.intValue ?: opacityPercent.coerceIn(55, 100)) / 100f)
+    val fontScale = ((normalized?.getOrNull(1)?.intValue ?: fontScalePercent.coerceIn(70, 150)) / 100f)
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val density = LocalDensity.current
@@ -81,7 +89,6 @@ fun TranslationOverlayLayer(
                     font_scale = fontScale,
                 )
             }
-            // KMK -->
             // layout_bubbles_batch crossing; bridge falls back to the legacy
             // per-page layout (then pure Kotlin) when native is absent.
             RustCoreBridge.layoutBubblesBatch(
@@ -94,14 +101,12 @@ fun TranslationOverlayLayer(
                     ),
                 ),
             )[pageResult.pageIndex].orEmpty()
-            // KMK <--
         }
 
         val bubbleMap = remember(pageResult.cacheKey) {
             pageResult.bubbles.associateBy { it.id }
         }
 
-        // KMK -->
         // Viewport-clamped placement from the Rust batch placer; null on
         // native absence/failure keeps the Compose geometry below.
         val placed = remember(pageResult.cacheKey, vwPx, vhPx, fontScale) {
@@ -116,17 +121,14 @@ fun TranslationOverlayLayer(
                 ),
             )?.firstOrNull()?.associateBy { it.id }
         }
-        // KMK <--
 
         Box(modifier = Modifier.fillMaxSize()) {
             laidOut.forEach { laid ->
                 key(laid.id) {
                     val sourceBubble = bubbleMap[laid.id]
-                    // KMK -->
                     val placement = placed?.get(laid.id)
                     val targetWidthDp = placement?.let { (it.width / density.density).dp }
                         ?: (laid.rect.width * vwDp).dp.coerceIn(76.dp, 260.dp)
-                    // KMK <--
                     var drag by remember(laid.id) { mutableStateOf(Offset.Zero) }
                     var showSourcePeek by remember(laid.id) { mutableStateOf(false) }
                     val displayText = if (showSourcePeek && sourceBubble != null && sourceBubble.sourceText.isNotBlank()) {
@@ -138,21 +140,17 @@ fun TranslationOverlayLayer(
                     Surface(
                         modifier = Modifier
                             .offset {
-                                // KMK -->
                                 if (placement != null) {
                                     IntOffset(
                                         (placement.x + drag.x).roundToInt(),
                                         (placement.y + drag.y).roundToInt(),
                                     )
                                 } else {
-                                    // KMK <--
                                     IntOffset(
                                         (laid.rect.left * vwPx + drag.x).roundToInt(),
                                         (laid.rect.top * vhPx + drag.y).roundToInt(),
                                     )
-                                    // KMK -->
                                 }
-                                // KMK <--
                             }
                             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                             .widthIn(min = 68.dp, max = targetWidthDp)
@@ -188,9 +186,7 @@ fun TranslationOverlayLayer(
                             Text(
                                 text = displayText,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                // KMK -->
                                 fontSize = (placement?.fontSizeSp ?: laid.font_size_sp).sp,
-                                // KMK <--
                                 lineHeight = laid.line_height_sp.sp,
                                 fontWeight = FontWeight.Medium,
                                 textAlign = TextAlign.Center,

@@ -2,6 +2,10 @@ package eu.kanade.tachiyomi.ui.reader.translator
 
 import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.core.rust.RustRetryAttempt
+import java.io.IOException
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -24,10 +28,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
-import java.io.IOException
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-import kotlin.random.Random
 
 sealed class TranslationFailure(message: String) : Exception(message) {
     class NotConfigured(reason: String) : TranslationFailure(reason)
@@ -75,7 +75,6 @@ class OpenAiCompatibleTranslator(
             preferences.apiKey.get().isNotBlank()
     }
 
-    // KMK -->
     /**
      * Fetch the model list from the configured OpenAI-compatible endpoint
      * (`GET {baseUrl}/v1/models`) using the stored API key.
@@ -119,6 +118,7 @@ class OpenAiCompatibleTranslator(
     }
 
     internal fun normalizeModelsUrl(rawBaseUrl: String): String {
+        rustNormalizedUrls(rawBaseUrl)?.let { return it.first }
         val trimmed = rawBaseUrl.trim().trimEnd('/')
         return when {
             trimmed.endsWith("/models") -> trimmed
@@ -175,7 +175,6 @@ class OpenAiCompatibleTranslator(
             )
         }
     }
-    // KMK <--
 
     suspend fun translateOcrRegions(
         regions: List<OcrRegion>,
@@ -215,12 +214,21 @@ class OpenAiCompatibleTranslator(
     }
 
     internal fun normalizeChatCompletionsUrl(rawBaseUrl: String): String {
+        rustNormalizedUrls(rawBaseUrl)?.let { return it.second }
         val trimmed = rawBaseUrl.trim().trimEnd('/')
         return when {
             trimmed.endsWith("/chat/completions") -> trimmed
             trimmed.endsWith("/v1") -> "$trimmed/chat/completions"
             else -> "$trimmed/v1/chat/completions"
         }
+    }
+
+    /** Rust settings batch (kind 5); null on native absence/invalid scheme -> Kotlin rules. */
+    private fun rustNormalizedUrls(rawBaseUrl: String): Pair<String, String>? {
+        val row = RustCoreBridge.SettingRow(kind = 5, textValue = rawBaseUrl)
+        val out = RustCoreBridge.settingsNormalizeBatch(listOf(row))?.singleOrNull() ?: return null
+        if (out.error.isNotEmpty()) return null
+        return out.textValue to out.secondaryText
     }
 
     private fun resolveEndpointOrThrow(): String {
@@ -255,9 +263,7 @@ class OpenAiCompatibleTranslator(
             } catch (e: RetryableHttpException) {
                 lastError = e.failure
                 if (attempt == maxAttempts - 1) throw e.failure
-                // KMK -->
                 val backoffMs = computeBackoffMs(attempt, e.retryAfterMs)
-                // KMK <--
                 delay(backoffMs)
             } catch (e: IOException) {
                 val safeMsg = (e.message ?: "Koneksi terputus").replace(apiKey, "[REDACTED]")
@@ -326,7 +332,6 @@ class OpenAiCompatibleTranslator(
         }
     }
 
-    // KMK -->
     /**
      * Retry delay through the Rust domain batch (`batch_retry_delays`), which also
      * applies the `Retry-After` selection. Jitter is sampled here so the random
@@ -339,7 +344,6 @@ class OpenAiCompatibleTranslator(
         )?.firstOrNull()
         return native ?: retryAfterMs ?: RetryBackoff.delayMs(attempt, Random.Default)
     }
-    // KMK <--
 
     private class RetryableHttpException(
         val failure: TranslationFailure.ApiRejected,
@@ -371,7 +375,6 @@ class OpenAiCompatibleTranslator(
      * around the payload that happens to contain brackets cannot truncate it.
      */
     private fun extractJsonArraySlice(raw: String): String {
-        // KMK -->
         // Rust domain batch slices first; the slice is only trusted once it passes
         // the same array-of-objects predicate, otherwise the Kotlin parser decides
         // (including its widest-range parse-error path).
@@ -383,7 +386,6 @@ class OpenAiCompatibleTranslator(
         ) {
             return nativeSlice
         }
-        // KMK <--
         return TranslationResponseParser.extractJsonArraySlice(raw) { candidate ->
             // Require an array of objects, so a numeric reference in prose ("see [1]") is not mistaken
             // for the payload.

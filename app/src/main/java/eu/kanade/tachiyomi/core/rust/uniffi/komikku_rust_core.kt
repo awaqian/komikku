@@ -786,11 +786,21 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_decode_and_resize(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_dedup_detect_new_chapters_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_dedup_duplicate_chapter_numbers_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_dedup_duplicate_manga_groups_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_dedup_keep_indices_batch(
+    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_detect_bubble_candidates(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_detect_bubbles_batch(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_dominant_colors_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_download_plan_mass_batch(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_eviction_counts_batch(
     ): Int
@@ -818,6 +828,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_ffi_duplicate_groups_from_luma_batch(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_endpoint_chat_url(
+    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_ffi_hash_distance(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_ffi_luma_from_rgb(
@@ -825,6 +837,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_komikku_rust_core_checksum_func_ffi_open_backup(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_ffi_seal_backup(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_settings_normalize_batch(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_ffi_verify_backup_digest(
     ): Int
@@ -835,6 +849,14 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_komikku_rust_core_checksum_func_layout_bubbles(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_layout_bubbles_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_library_filter_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_library_group_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_library_search_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_library_sort_batch(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_merge_regions_batch(
     ): Int
@@ -954,11 +976,21 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_decode_and_resize(`bytes`: RustBuffer.ByValue,`maxWidth`: Int,`maxHeight`: Int,`jpegQuality`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_dedup_detect_new_chapters_batch(`sourceUrls`: RustBuffer.ByValue,`dbUrls`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_dedup_duplicate_chapter_numbers_batch(`numbers`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_dedup_duplicate_manga_groups_batch(`entries`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_dedup_keep_indices_batch(`urls`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_detect_bubble_candidates(`bytes`: RustBuffer.ByValue,`maxRegions`: Int,`rtlReadingOrder`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_detect_bubbles_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_dominant_colors_batch(`pages`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_download_plan_mass_batch(`input`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_eviction_counts_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -986,6 +1018,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_ffi_duplicate_groups_from_luma_batch(`images`: RustBuffer.ByValue,`maxDistance`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_ffi_endpoint_chat_url(`base`: RustBuffer.ByValue,`model`: RustBuffer.ByValue,`key`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_ffi_hash_distance(`a`: Long,`b`: Long,uniffi_out_err: Pointer, 
     ): Int
     external fun uniffi_komikku_rust_core_fn_func_ffi_luma_from_rgb(`rgb`: RustBuffer.ByValue,`width`: Int,`height`: Int,uniffi_out_err: Pointer, 
@@ -993,6 +1027,8 @@ internal object UniffiLib {
     external fun uniffi_komikku_rust_core_fn_func_ffi_open_backup(`password`: RustBuffer.ByValue,`blob`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_ffi_seal_backup(`password`: RustBuffer.ByValue,`raw`: RustBuffer.ByValue,`mCostKib`: Int,`tCost`: Int,`pCost`: Int,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_ffi_settings_normalize_batch(`inputs`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_ffi_verify_backup_digest(`raw`: RustBuffer.ByValue,`expectedHex`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Byte
@@ -1003,6 +1039,14 @@ internal object UniffiLib {
     external fun uniffi_komikku_rust_core_fn_func_layout_bubbles(`bubbles`: RustBuffer.ByValue,`viewportWidthDp`: Int,`viewportHeightDp`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_layout_bubbles_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_library_filter_batch(`items`: RustBuffer.ByValue,`config`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_library_group_batch(`items`: RustBuffer.ByValue,`groupType`: Int,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_library_search_batch(`items`: RustBuffer.ByValue,`components`: RustBuffer.ByValue,`checkGenre`: Byte,`hasTrackServices`: Byte,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_library_sort_batch(`items`: RustBuffer.ByValue,`sortType`: Long,`ascending`: Byte,`tagList`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_merge_regions_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1252,6 +1296,18 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_komikku_rust_core_checksum_func_decode_and_resize() and 0xFFFF) != 7059) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_dedup_detect_new_chapters_batch() and 0xFFFF) != 38778) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_dedup_duplicate_chapter_numbers_batch() and 0xFFFF) != 58432) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_dedup_duplicate_manga_groups_batch() and 0xFFFF) != 47532) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_dedup_keep_indices_batch() and 0xFFFF) != 61015) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_komikku_rust_core_checksum_func_detect_bubble_candidates() and 0xFFFF) != 30350) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1259,6 +1315,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_dominant_colors_batch() and 0xFFFF) != 10279) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_download_plan_mass_batch() and 0xFFFF) != 676) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_eviction_counts_batch() and 0xFFFF) != 19558) {
@@ -1300,6 +1359,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_duplicate_groups_from_luma_batch() and 0xFFFF) != 39950) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_endpoint_chat_url() and 0xFFFF) != 11523) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_hash_distance() and 0xFFFF) != 55857) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1310,6 +1372,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_seal_backup() and 0xFFFF) != 48287) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_settings_normalize_batch() and 0xFFFF) != 32966) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_verify_backup_digest() and 0xFFFF) != 25654) {
@@ -1325,6 +1390,18 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_layout_bubbles_batch() and 0xFFFF) != 9275) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_library_filter_batch() and 0xFFFF) != 4471) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_library_group_batch() and 0xFFFF) != 45474) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_library_search_batch() and 0xFFFF) != 60920) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_library_sort_batch() and 0xFFFF) != 10627) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_merge_regions_batch() and 0xFFFF) != 40244) {
@@ -2739,6 +2816,237 @@ public object FfiConverterTypeCacheKeyRequest: FfiConverterRustBuffer<CacheKeyRe
 
 
 /**
+ * Per-source-chapter classification against the DB list, in one call.
+ */
+data class DedupChapterMatch (
+    /**
+     * Index into the source list.
+     */
+    var `sourceIndex`: kotlin.Long
+    , 
+    /**
+     * Index into the DB list with the same URL, or -1 when the chapter is new.
+     */
+    var `dbIndex`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDedupChapterMatch: FfiConverterRustBuffer<DedupChapterMatch> {
+    override fun read(buf: ByteBuffer): DedupChapterMatch {
+        return DedupChapterMatch(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DedupChapterMatch) = (
+            FfiConverterLong.allocationSize(value.`sourceIndex`) +
+            FfiConverterLong.allocationSize(value.`dbIndex`)
+    )
+
+    override fun write(value: DedupChapterMatch, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`sourceIndex`, buf)
+            FfiConverterLong.write(value.`dbIndex`, buf)
+    }
+}
+
+
+
+/**
+ * Chapter numbers colliding inside one manga (duplicate uploads/scanlators).
+ */
+data class DedupChapterNumberGroup (
+    var `chapterNumber`: kotlin.Double
+    , 
+    var `indices`: List<kotlin.Long>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDedupChapterNumberGroup: FfiConverterRustBuffer<DedupChapterNumberGroup> {
+    override fun read(buf: ByteBuffer): DedupChapterNumberGroup {
+        return DedupChapterNumberGroup(
+            FfiConverterDouble.read(buf),
+            FfiConverterSequenceLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DedupChapterNumberGroup) = (
+            FfiConverterDouble.allocationSize(value.`chapterNumber`) +
+            FfiConverterSequenceLong.allocationSize(value.`indices`)
+    )
+
+    override fun write(value: DedupChapterNumberGroup, buf: ByteBuffer) {
+            FfiConverterDouble.write(value.`chapterNumber`, buf)
+            FfiConverterSequenceLong.write(value.`indices`, buf)
+    }
+}
+
+
+
+/**
+ * One library row for duplicate detection.
+ */
+data class DedupMangaEntry (
+    var `id`: kotlin.Long
+    , 
+    var `title`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDedupMangaEntry: FfiConverterRustBuffer<DedupMangaEntry> {
+    override fun read(buf: ByteBuffer): DedupMangaEntry {
+        return DedupMangaEntry(
+            FfiConverterLong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DedupMangaEntry) = (
+            FfiConverterLong.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`title`)
+    )
+
+    override fun write(value: DedupMangaEntry, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`id`, buf)
+            FfiConverterString.write(value.`title`, buf)
+    }
+}
+
+
+
+/**
+ * A set of library rows sharing one normalized title.
+ */
+data class DedupMangaGroup (
+    /**
+     * `title.lowercase()` shared by the group (Kotlin `lowercase()`, locale-free).
+     */
+    var `normalizedTitle`: kotlin.String
+    , 
+    /**
+     * Row indices in input order; always at least two distinct ids.
+     */
+    var `indices`: List<kotlin.Long>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDedupMangaGroup: FfiConverterRustBuffer<DedupMangaGroup> {
+    override fun read(buf: ByteBuffer): DedupMangaGroup {
+        return DedupMangaGroup(
+            FfiConverterString.read(buf),
+            FfiConverterSequenceLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DedupMangaGroup) = (
+            FfiConverterString.allocationSize(value.`normalizedTitle`) +
+            FfiConverterSequenceLong.allocationSize(value.`indices`)
+    )
+
+    override fun write(value: DedupMangaGroup, buf: ByteBuffer) {
+            FfiConverterString.write(value.`normalizedTitle`, buf)
+            FfiConverterSequenceLong.write(value.`indices`, buf)
+    }
+}
+
+
+
+/**
+ * Whole-list result of [`detect_new_chapters`].
+ */
+data class DedupNewChapters (
+    /**
+     * One entry per source chapter, in source order.
+     */
+    var `matches`: List<DedupChapterMatch>
+    , 
+    /**
+     * Source indices with no DB counterpart (new chapters), ascending.
+     */
+    var `newIndices`: List<kotlin.Long>
+    , 
+    /**
+     * DB indices absent from the source list (removed chapters), ascending.
+     */
+    var `removedDbIndices`: List<kotlin.Long>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDedupNewChapters: FfiConverterRustBuffer<DedupNewChapters> {
+    override fun read(buf: ByteBuffer): DedupNewChapters {
+        return DedupNewChapters(
+            FfiConverterSequenceTypeDedupChapterMatch.read(buf),
+            FfiConverterSequenceLong.read(buf),
+            FfiConverterSequenceLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DedupNewChapters) = (
+            FfiConverterSequenceTypeDedupChapterMatch.allocationSize(value.`matches`) +
+            FfiConverterSequenceLong.allocationSize(value.`newIndices`) +
+            FfiConverterSequenceLong.allocationSize(value.`removedDbIndices`)
+    )
+
+    override fun write(value: DedupNewChapters, buf: ByteBuffer) {
+            FfiConverterSequenceTypeDedupChapterMatch.write(value.`matches`, buf)
+            FfiConverterSequenceLong.write(value.`newIndices`, buf)
+            FfiConverterSequenceLong.write(value.`removedDbIndices`, buf)
+    }
+}
+
+
+
+/**
  * Whole-document payload of a refresh. Kotlin: `DomainBatchRequest`.
  */
 data class DomainBatchRequest (
@@ -3131,6 +3439,301 @@ public object FfiConverterTypeDomainScheduleOutput: FfiConverterRustBuffer<Domai
 
 
 
+data class DownloadCount (
+    var `id`: kotlin.Long
+    , 
+    var `count`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDownloadCount: FfiConverterRustBuffer<DownloadCount> {
+    override fun read(buf: ByteBuffer): DownloadCount {
+        return DownloadCount(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DownloadCount) = (
+            FfiConverterLong.allocationSize(value.`id`) +
+            FfiConverterLong.allocationSize(value.`count`)
+    )
+
+    override fun write(value: DownloadCount, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`id`, buf)
+            FfiConverterLong.write(value.`count`, buf)
+    }
+}
+
+
+
+data class DownloadMassCandidate (
+    var `chapterId`: kotlin.Long
+    , 
+    var `mangaId`: kotlin.Long
+    , 
+    var `sourceId`: kotlin.Long
+    , 
+    var `sourceOrder`: kotlin.Long
+    , 
+    var `priority`: kotlin.Long
+    , 
+    var `downloaded`: kotlin.Boolean
+    , 
+    var `unmetered`: kotlin.Boolean
+    , 
+    var `estBytes`: kotlin.Long
+    , 
+    var `estPages`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDownloadMassCandidate: FfiConverterRustBuffer<DownloadMassCandidate> {
+    override fun read(buf: ByteBuffer): DownloadMassCandidate {
+        return DownloadMassCandidate(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DownloadMassCandidate) = (
+            FfiConverterLong.allocationSize(value.`chapterId`) +
+            FfiConverterLong.allocationSize(value.`mangaId`) +
+            FfiConverterLong.allocationSize(value.`sourceId`) +
+            FfiConverterLong.allocationSize(value.`sourceOrder`) +
+            FfiConverterLong.allocationSize(value.`priority`) +
+            FfiConverterBoolean.allocationSize(value.`downloaded`) +
+            FfiConverterBoolean.allocationSize(value.`unmetered`) +
+            FfiConverterLong.allocationSize(value.`estBytes`) +
+            FfiConverterLong.allocationSize(value.`estPages`)
+    )
+
+    override fun write(value: DownloadMassCandidate, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`chapterId`, buf)
+            FfiConverterLong.write(value.`mangaId`, buf)
+            FfiConverterLong.write(value.`sourceId`, buf)
+            FfiConverterLong.write(value.`sourceOrder`, buf)
+            FfiConverterLong.write(value.`priority`, buf)
+            FfiConverterBoolean.write(value.`downloaded`, buf)
+            FfiConverterBoolean.write(value.`unmetered`, buf)
+            FfiConverterLong.write(value.`estBytes`, buf)
+            FfiConverterLong.write(value.`estPages`, buf)
+    }
+}
+
+
+
+data class DownloadMassInput (
+    var `candidates`: List<DownloadMassCandidate>
+    , 
+    var `queued`: List<DownloadMassQueued>
+    , 
+    var `warnQueuedThreshold`: kotlin.Long
+    , 
+    var `warnPerSourceThreshold`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDownloadMassInput: FfiConverterRustBuffer<DownloadMassInput> {
+    override fun read(buf: ByteBuffer): DownloadMassInput {
+        return DownloadMassInput(
+            FfiConverterSequenceTypeDownloadMassCandidate.read(buf),
+            FfiConverterSequenceTypeDownloadMassQueued.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DownloadMassInput) = (
+            FfiConverterSequenceTypeDownloadMassCandidate.allocationSize(value.`candidates`) +
+            FfiConverterSequenceTypeDownloadMassQueued.allocationSize(value.`queued`) +
+            FfiConverterLong.allocationSize(value.`warnQueuedThreshold`) +
+            FfiConverterLong.allocationSize(value.`warnPerSourceThreshold`)
+    )
+
+    override fun write(value: DownloadMassInput, buf: ByteBuffer) {
+            FfiConverterSequenceTypeDownloadMassCandidate.write(value.`candidates`, buf)
+            FfiConverterSequenceTypeDownloadMassQueued.write(value.`queued`, buf)
+            FfiConverterLong.write(value.`warnQueuedThreshold`, buf)
+            FfiConverterLong.write(value.`warnPerSourceThreshold`, buf)
+    }
+}
+
+
+
+data class DownloadMassPlan (
+    var `ids`: List<kotlin.Long>
+    , 
+    var `perManga`: List<DownloadCount>
+    , 
+    var `perSource`: List<DownloadCount>
+    , 
+    var `totalEstBytes`: kotlin.Long
+    , 
+    var `totalEstPages`: kotlin.Long
+    , 
+    var `unknownEstimates`: kotlin.Long
+    , 
+    var `dedupDropped`: kotlin.Long
+    , 
+    var `downloadedDropped`: kotlin.Long
+    , 
+    var `queuedDropped`: kotlin.Long
+    , 
+    var `queuedNonUnmetered`: kotlin.Long
+    , 
+    var `maxPerSource`: kotlin.Long
+    , 
+    var `warnQueued`: kotlin.Boolean
+    , 
+    var `warnPerSource`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDownloadMassPlan: FfiConverterRustBuffer<DownloadMassPlan> {
+    override fun read(buf: ByteBuffer): DownloadMassPlan {
+        return DownloadMassPlan(
+            FfiConverterSequenceLong.read(buf),
+            FfiConverterSequenceTypeDownloadCount.read(buf),
+            FfiConverterSequenceTypeDownloadCount.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DownloadMassPlan) = (
+            FfiConverterSequenceLong.allocationSize(value.`ids`) +
+            FfiConverterSequenceTypeDownloadCount.allocationSize(value.`perManga`) +
+            FfiConverterSequenceTypeDownloadCount.allocationSize(value.`perSource`) +
+            FfiConverterLong.allocationSize(value.`totalEstBytes`) +
+            FfiConverterLong.allocationSize(value.`totalEstPages`) +
+            FfiConverterLong.allocationSize(value.`unknownEstimates`) +
+            FfiConverterLong.allocationSize(value.`dedupDropped`) +
+            FfiConverterLong.allocationSize(value.`downloadedDropped`) +
+            FfiConverterLong.allocationSize(value.`queuedDropped`) +
+            FfiConverterLong.allocationSize(value.`queuedNonUnmetered`) +
+            FfiConverterLong.allocationSize(value.`maxPerSource`) +
+            FfiConverterBoolean.allocationSize(value.`warnQueued`) +
+            FfiConverterBoolean.allocationSize(value.`warnPerSource`)
+    )
+
+    override fun write(value: DownloadMassPlan, buf: ByteBuffer) {
+            FfiConverterSequenceLong.write(value.`ids`, buf)
+            FfiConverterSequenceTypeDownloadCount.write(value.`perManga`, buf)
+            FfiConverterSequenceTypeDownloadCount.write(value.`perSource`, buf)
+            FfiConverterLong.write(value.`totalEstBytes`, buf)
+            FfiConverterLong.write(value.`totalEstPages`, buf)
+            FfiConverterLong.write(value.`unknownEstimates`, buf)
+            FfiConverterLong.write(value.`dedupDropped`, buf)
+            FfiConverterLong.write(value.`downloadedDropped`, buf)
+            FfiConverterLong.write(value.`queuedDropped`, buf)
+            FfiConverterLong.write(value.`queuedNonUnmetered`, buf)
+            FfiConverterLong.write(value.`maxPerSource`, buf)
+            FfiConverterBoolean.write(value.`warnQueued`, buf)
+            FfiConverterBoolean.write(value.`warnPerSource`, buf)
+    }
+}
+
+
+
+data class DownloadMassQueued (
+    var `chapterId`: kotlin.Long
+    , 
+    var `sourceId`: kotlin.Long
+    , 
+    var `unmetered`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDownloadMassQueued: FfiConverterRustBuffer<DownloadMassQueued> {
+    override fun read(buf: ByteBuffer): DownloadMassQueued {
+        return DownloadMassQueued(
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DownloadMassQueued) = (
+            FfiConverterLong.allocationSize(value.`chapterId`) +
+            FfiConverterLong.allocationSize(value.`sourceId`) +
+            FfiConverterBoolean.allocationSize(value.`unmetered`)
+    )
+
+    override fun write(value: DownloadMassQueued, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`chapterId`, buf)
+            FfiConverterLong.write(value.`sourceId`, buf)
+            FfiConverterBoolean.write(value.`unmetered`, buf)
+    }
+}
+
+
+
 /**
  * One finished job reported to [`queue_mark_done_batch`] / [`queue_tick`].
  * Kotlin: `JobOutcome`.
@@ -3254,6 +3857,422 @@ public object FfiConverterTypeLibraryChapterStats: FfiConverterRustBuffer<Librar
             FfiConverterLong.write(value.`total`, buf)
             FfiConverterLong.write(value.`read`, buf)
             FfiConverterLong.write(value.`unread`, buf)
+    }
+}
+
+
+
+/**
+ * Filter settings of one `applyFilters` pass.
+ */
+data class LibraryFilterConfig (
+    var `filterDownloaded`: kotlin.Int
+    , 
+    var `filterUnread`: kotlin.Int
+    , 
+    var `filterStarted`: kotlin.Int
+    , 
+    var `filterBookmarked`: kotlin.Int
+    , 
+    var `filterCompleted`: kotlin.Int
+    , 
+    var `filterIntervalCustom`: kotlin.Int
+    , 
+    var `filterLewd`: kotlin.Int
+    , 
+    var `skipOutsideReleasePeriod`: kotlin.Boolean
+    , 
+    /**
+     * Empty means no tracker logged in: tracking filter is ignored.
+     */
+    var `includedTrackers`: List<kotlin.Long>
+    , 
+    var `excludedTrackers`: List<kotlin.Long>
+    , 
+    var `trackingLoggedIn`: kotlin.Boolean
+    , 
+    var `filterCategories`: kotlin.Boolean
+    , 
+    var `includedCategories`: List<kotlin.Long>
+    , 
+    var `excludedCategories`: List<kotlin.Long>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLibraryFilterConfig: FfiConverterRustBuffer<LibraryFilterConfig> {
+    override fun read(buf: ByteBuffer): LibraryFilterConfig {
+        return LibraryFilterConfig(
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceLong.read(buf),
+            FfiConverterSequenceLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceLong.read(buf),
+            FfiConverterSequenceLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LibraryFilterConfig) = (
+            FfiConverterInt.allocationSize(value.`filterDownloaded`) +
+            FfiConverterInt.allocationSize(value.`filterUnread`) +
+            FfiConverterInt.allocationSize(value.`filterStarted`) +
+            FfiConverterInt.allocationSize(value.`filterBookmarked`) +
+            FfiConverterInt.allocationSize(value.`filterCompleted`) +
+            FfiConverterInt.allocationSize(value.`filterIntervalCustom`) +
+            FfiConverterInt.allocationSize(value.`filterLewd`) +
+            FfiConverterBoolean.allocationSize(value.`skipOutsideReleasePeriod`) +
+            FfiConverterSequenceLong.allocationSize(value.`includedTrackers`) +
+            FfiConverterSequenceLong.allocationSize(value.`excludedTrackers`) +
+            FfiConverterBoolean.allocationSize(value.`trackingLoggedIn`) +
+            FfiConverterBoolean.allocationSize(value.`filterCategories`) +
+            FfiConverterSequenceLong.allocationSize(value.`includedCategories`) +
+            FfiConverterSequenceLong.allocationSize(value.`excludedCategories`)
+    )
+
+    override fun write(value: LibraryFilterConfig, buf: ByteBuffer) {
+            FfiConverterInt.write(value.`filterDownloaded`, buf)
+            FfiConverterInt.write(value.`filterUnread`, buf)
+            FfiConverterInt.write(value.`filterStarted`, buf)
+            FfiConverterInt.write(value.`filterBookmarked`, buf)
+            FfiConverterInt.write(value.`filterCompleted`, buf)
+            FfiConverterInt.write(value.`filterIntervalCustom`, buf)
+            FfiConverterInt.write(value.`filterLewd`, buf)
+            FfiConverterBoolean.write(value.`skipOutsideReleasePeriod`, buf)
+            FfiConverterSequenceLong.write(value.`includedTrackers`, buf)
+            FfiConverterSequenceLong.write(value.`excludedTrackers`, buf)
+            FfiConverterBoolean.write(value.`trackingLoggedIn`, buf)
+            FfiConverterBoolean.write(value.`filterCategories`, buf)
+            FfiConverterSequenceLong.write(value.`includedCategories`, buf)
+            FfiConverterSequenceLong.write(value.`excludedCategories`, buf)
+    }
+}
+
+
+
+/**
+ * One library row. Kotlin: `LibraryFilterItem`.
+ */
+data class LibraryFilterItem (
+    var `id`: kotlin.Long
+    , 
+    var `title`: kotlin.String
+    , 
+    var `author`: kotlin.String?
+    , 
+    var `artist`: kotlin.String?
+    , 
+    var `description`: kotlin.String?
+    , 
+    var `genre`: List<kotlin.String>
+    , 
+    var `sourceId`: kotlin.Long
+    , 
+    var `sourceName`: kotlin.String?
+    , 
+    var `status`: kotlin.Long
+    , 
+    var `categories`: List<kotlin.Long>
+    , 
+    var `trackerIds`: List<kotlin.Long>
+    , 
+    var `trackStatuses`: List<kotlin.Int>
+    , 
+    /**
+     * Localized tracker name/status strings for text search (`filterTracks`).
+     */
+    var `trackLabels`: List<kotlin.String>
+    , 
+    var `searchTags`: List<LibrarySearchTag>
+    , 
+    var `searchTitles`: List<kotlin.String>
+    , 
+    var `downloaded`: kotlin.Boolean
+    , 
+    var `unreadCount`: kotlin.Long
+    , 
+    var `hasStarted`: kotlin.Boolean
+    , 
+    var `hasBookmarks`: kotlin.Boolean
+    , 
+    var `fetchInterval`: kotlin.Long
+    , 
+    var `lewd`: kotlin.Boolean
+    , 
+    var `lastRead`: kotlin.Long
+    , 
+    var `lastUpdate`: kotlin.Long
+    , 
+    var `totalChapters`: kotlin.Long
+    , 
+    var `latestUpload`: kotlin.Long
+    , 
+    var `chapterFetchedAt`: kotlin.Long
+    , 
+    var `dateAdded`: kotlin.Long
+    , 
+    /**
+     * Mean 10-point tracker score; `None` sorts as -1.0 like Kotlin.
+     */
+    var `trackerScore`: kotlin.Double?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLibraryFilterItem: FfiConverterRustBuffer<LibraryFilterItem> {
+    override fun read(buf: ByteBuffer): LibraryFilterItem {
+        return LibraryFilterItem(
+            FfiConverterLong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterSequenceLong.read(buf),
+            FfiConverterSequenceLong.read(buf),
+            FfiConverterSequenceInt.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceTypeLibrarySearchTag.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterOptionalDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LibraryFilterItem) = (
+            FfiConverterLong.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterOptionalString.allocationSize(value.`author`) +
+            FfiConverterOptionalString.allocationSize(value.`artist`) +
+            FfiConverterOptionalString.allocationSize(value.`description`) +
+            FfiConverterSequenceString.allocationSize(value.`genre`) +
+            FfiConverterLong.allocationSize(value.`sourceId`) +
+            FfiConverterOptionalString.allocationSize(value.`sourceName`) +
+            FfiConverterLong.allocationSize(value.`status`) +
+            FfiConverterSequenceLong.allocationSize(value.`categories`) +
+            FfiConverterSequenceLong.allocationSize(value.`trackerIds`) +
+            FfiConverterSequenceInt.allocationSize(value.`trackStatuses`) +
+            FfiConverterSequenceString.allocationSize(value.`trackLabels`) +
+            FfiConverterSequenceTypeLibrarySearchTag.allocationSize(value.`searchTags`) +
+            FfiConverterSequenceString.allocationSize(value.`searchTitles`) +
+            FfiConverterBoolean.allocationSize(value.`downloaded`) +
+            FfiConverterLong.allocationSize(value.`unreadCount`) +
+            FfiConverterBoolean.allocationSize(value.`hasStarted`) +
+            FfiConverterBoolean.allocationSize(value.`hasBookmarks`) +
+            FfiConverterLong.allocationSize(value.`fetchInterval`) +
+            FfiConverterBoolean.allocationSize(value.`lewd`) +
+            FfiConverterLong.allocationSize(value.`lastRead`) +
+            FfiConverterLong.allocationSize(value.`lastUpdate`) +
+            FfiConverterLong.allocationSize(value.`totalChapters`) +
+            FfiConverterLong.allocationSize(value.`latestUpload`) +
+            FfiConverterLong.allocationSize(value.`chapterFetchedAt`) +
+            FfiConverterLong.allocationSize(value.`dateAdded`) +
+            FfiConverterOptionalDouble.allocationSize(value.`trackerScore`)
+    )
+
+    override fun write(value: LibraryFilterItem, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`id`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterOptionalString.write(value.`author`, buf)
+            FfiConverterOptionalString.write(value.`artist`, buf)
+            FfiConverterOptionalString.write(value.`description`, buf)
+            FfiConverterSequenceString.write(value.`genre`, buf)
+            FfiConverterLong.write(value.`sourceId`, buf)
+            FfiConverterOptionalString.write(value.`sourceName`, buf)
+            FfiConverterLong.write(value.`status`, buf)
+            FfiConverterSequenceLong.write(value.`categories`, buf)
+            FfiConverterSequenceLong.write(value.`trackerIds`, buf)
+            FfiConverterSequenceInt.write(value.`trackStatuses`, buf)
+            FfiConverterSequenceString.write(value.`trackLabels`, buf)
+            FfiConverterSequenceTypeLibrarySearchTag.write(value.`searchTags`, buf)
+            FfiConverterSequenceString.write(value.`searchTitles`, buf)
+            FfiConverterBoolean.write(value.`downloaded`, buf)
+            FfiConverterLong.write(value.`unreadCount`, buf)
+            FfiConverterBoolean.write(value.`hasStarted`, buf)
+            FfiConverterBoolean.write(value.`hasBookmarks`, buf)
+            FfiConverterLong.write(value.`fetchInterval`, buf)
+            FfiConverterBoolean.write(value.`lewd`, buf)
+            FfiConverterLong.write(value.`lastRead`, buf)
+            FfiConverterLong.write(value.`lastUpdate`, buf)
+            FfiConverterLong.write(value.`totalChapters`, buf)
+            FfiConverterLong.write(value.`latestUpload`, buf)
+            FfiConverterLong.write(value.`chapterFetchedAt`, buf)
+            FfiConverterLong.write(value.`dateAdded`, buf)
+            FfiConverterOptionalDouble.write(value.`trackerScore`, buf)
+    }
+}
+
+
+
+data class LibraryGroupBucket (
+    var `key`: kotlin.Long
+    , 
+    var `ids`: List<kotlin.Long>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLibraryGroupBucket: FfiConverterRustBuffer<LibraryGroupBucket> {
+    override fun read(buf: ByteBuffer): LibraryGroupBucket {
+        return LibraryGroupBucket(
+            FfiConverterLong.read(buf),
+            FfiConverterSequenceLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LibraryGroupBucket) = (
+            FfiConverterLong.allocationSize(value.`key`) +
+            FfiConverterSequenceLong.allocationSize(value.`ids`)
+    )
+
+    override fun write(value: LibraryGroupBucket, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`key`, buf)
+            FfiConverterSequenceLong.write(value.`ids`, buf)
+    }
+}
+
+
+
+/**
+ * One parsed search component (`Text` or `Namespace` from exh search).
+ */
+data class LibraryQueryComponent (
+    var `excluded`: kotlin.Boolean
+    , 
+    /**
+     * True for a namespace component, false for plain text.
+     */
+    var `isNamespace`: kotlin.Boolean
+    , 
+    var `text`: kotlin.String
+    , 
+    var `namespace`: kotlin.String
+    , 
+    var `tag`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLibraryQueryComponent: FfiConverterRustBuffer<LibraryQueryComponent> {
+    override fun read(buf: ByteBuffer): LibraryQueryComponent {
+        return LibraryQueryComponent(
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LibraryQueryComponent) = (
+            FfiConverterBoolean.allocationSize(value.`excluded`) +
+            FfiConverterBoolean.allocationSize(value.`isNamespace`) +
+            FfiConverterString.allocationSize(value.`text`) +
+            FfiConverterString.allocationSize(value.`namespace`) +
+            FfiConverterOptionalString.allocationSize(value.`tag`)
+    )
+
+    override fun write(value: LibraryQueryComponent, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`excluded`, buf)
+            FfiConverterBoolean.write(value.`isNamespace`, buf)
+            FfiConverterString.write(value.`text`, buf)
+            FfiConverterString.write(value.`namespace`, buf)
+            FfiConverterOptionalString.write(value.`tag`, buf)
+    }
+}
+
+
+
+data class LibrarySearchTag (
+    var `namespace`: kotlin.String?
+    , 
+    var `name`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLibrarySearchTag: FfiConverterRustBuffer<LibrarySearchTag> {
+    override fun read(buf: ByteBuffer): LibrarySearchTag {
+        return LibrarySearchTag(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LibrarySearchTag) = (
+            FfiConverterOptionalString.allocationSize(value.`namespace`) +
+            FfiConverterString.allocationSize(value.`name`)
+    )
+
+    override fun write(value: LibrarySearchTag, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`namespace`, buf)
+            FfiConverterString.write(value.`name`, buf)
     }
 }
 
@@ -4020,6 +5039,108 @@ public object FfiConverterTypeSearchCandidate: FfiConverterRustBuffer<SearchCand
     override fun write(value: SearchCandidate, buf: ByteBuffer) {
             FfiConverterString.write(value.`id`, buf)
             FfiConverterString.write(value.`title`, buf)
+    }
+}
+
+
+
+/**
+ * One settings row to validate/normalize. `kind` selects the rule:
+ * 0 opacity slider, 1 overlay alpha, 2 font scale slider, 3 overlay font
+ * scale, 4 webtoon side padding, 5 base URL (-> models+chat URLs),
+ * 6 model id (trim), 7 api key (masked summary, never echoed whole).
+ */
+data class SettingInput (
+    var `kind`: kotlin.Int
+    , 
+    var `intValue`: kotlin.Int
+    , 
+    var `textValue`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSettingInput: FfiConverterRustBuffer<SettingInput> {
+    override fun read(buf: ByteBuffer): SettingInput {
+        return SettingInput(
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SettingInput) = (
+            FfiConverterInt.allocationSize(value.`kind`) +
+            FfiConverterInt.allocationSize(value.`intValue`) +
+            FfiConverterString.allocationSize(value.`textValue`)
+    )
+
+    override fun write(value: SettingInput, buf: ByteBuffer) {
+            FfiConverterInt.write(value.`kind`, buf)
+            FfiConverterInt.write(value.`intValue`, buf)
+            FfiConverterString.write(value.`textValue`, buf)
+    }
+}
+
+
+
+/**
+ * Normalized result; unused fields are 0 / empty. `error` is "" when valid,
+ * else a stable code: `unknown_kind`, `blank_url`, `blank_model`,
+ * `blank_key`, `bad_scheme`.
+ */
+data class SettingOutput (
+    var `intValue`: kotlin.Int
+    , 
+    var `textValue`: kotlin.String
+    , 
+    var `secondaryText`: kotlin.String
+    , 
+    var `error`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSettingOutput: FfiConverterRustBuffer<SettingOutput> {
+    override fun read(buf: ByteBuffer): SettingOutput {
+        return SettingOutput(
+            FfiConverterInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SettingOutput) = (
+            FfiConverterInt.allocationSize(value.`intValue`) +
+            FfiConverterString.allocationSize(value.`textValue`) +
+            FfiConverterString.allocationSize(value.`secondaryText`) +
+            FfiConverterString.allocationSize(value.`error`)
+    )
+
+    override fun write(value: SettingOutput, buf: ByteBuffer) {
+            FfiConverterInt.write(value.`intValue`, buf)
+            FfiConverterString.write(value.`textValue`, buf)
+            FfiConverterString.write(value.`secondaryText`, buf)
+            FfiConverterString.write(value.`error`, buf)
     }
 }
 
@@ -4936,6 +6057,38 @@ public object FfiConverterOptionalLong: FfiConverterRustBuffer<kotlin.Long?> {
 /**
  * @suppress
  */
+public object FfiConverterOptionalDouble: FfiConverterRustBuffer<kotlin.Double?> {
+    override fun read(buf: ByteBuffer): kotlin.Double? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterDouble.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Double?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterDouble.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Double?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterDouble.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
     override fun read(buf: ByteBuffer): kotlin.String? {
         if (buf.get().toInt() == 0) {
@@ -5178,6 +6331,34 @@ public object FfiConverterSequenceUInt: FfiConverterRustBuffer<List<kotlin.UInt>
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterUInt.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceInt: FfiConverterRustBuffer<List<kotlin.Int>> {
+    override fun read(buf: ByteBuffer): List<kotlin.Int> {
+        val len = buf.getInt()
+        return List<kotlin.Int>(len) {
+            FfiConverterInt.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.Int>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterInt.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.Int>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterInt.write(it, buf)
         }
     }
 }
@@ -5860,6 +7041,118 @@ public object FfiConverterSequenceTypeCacheKeyRequest: FfiConverterRustBuffer<Li
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeDedupChapterMatch: FfiConverterRustBuffer<List<DedupChapterMatch>> {
+    override fun read(buf: ByteBuffer): List<DedupChapterMatch> {
+        val len = buf.getInt()
+        return List<DedupChapterMatch>(len) {
+            FfiConverterTypeDedupChapterMatch.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DedupChapterMatch>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDedupChapterMatch.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<DedupChapterMatch>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDedupChapterMatch.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeDedupChapterNumberGroup: FfiConverterRustBuffer<List<DedupChapterNumberGroup>> {
+    override fun read(buf: ByteBuffer): List<DedupChapterNumberGroup> {
+        val len = buf.getInt()
+        return List<DedupChapterNumberGroup>(len) {
+            FfiConverterTypeDedupChapterNumberGroup.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DedupChapterNumberGroup>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDedupChapterNumberGroup.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<DedupChapterNumberGroup>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDedupChapterNumberGroup.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeDedupMangaEntry: FfiConverterRustBuffer<List<DedupMangaEntry>> {
+    override fun read(buf: ByteBuffer): List<DedupMangaEntry> {
+        val len = buf.getInt()
+        return List<DedupMangaEntry>(len) {
+            FfiConverterTypeDedupMangaEntry.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DedupMangaEntry>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDedupMangaEntry.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<DedupMangaEntry>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDedupMangaEntry.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeDedupMangaGroup: FfiConverterRustBuffer<List<DedupMangaGroup>> {
+    override fun read(buf: ByteBuffer): List<DedupMangaGroup> {
+        val len = buf.getInt()
+        return List<DedupMangaGroup>(len) {
+            FfiConverterTypeDedupMangaGroup.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DedupMangaGroup>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDedupMangaGroup.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<DedupMangaGroup>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDedupMangaGroup.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeDomainChapterReadFlag: FfiConverterRustBuffer<List<DomainChapterReadFlag>> {
     override fun read(buf: ByteBuffer): List<DomainChapterReadFlag> {
         val len = buf.getInt()
@@ -6000,6 +7293,90 @@ public object FfiConverterSequenceTypeDomainScheduleOutput: FfiConverterRustBuff
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeDownloadCount: FfiConverterRustBuffer<List<DownloadCount>> {
+    override fun read(buf: ByteBuffer): List<DownloadCount> {
+        val len = buf.getInt()
+        return List<DownloadCount>(len) {
+            FfiConverterTypeDownloadCount.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DownloadCount>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDownloadCount.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<DownloadCount>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDownloadCount.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeDownloadMassCandidate: FfiConverterRustBuffer<List<DownloadMassCandidate>> {
+    override fun read(buf: ByteBuffer): List<DownloadMassCandidate> {
+        val len = buf.getInt()
+        return List<DownloadMassCandidate>(len) {
+            FfiConverterTypeDownloadMassCandidate.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DownloadMassCandidate>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDownloadMassCandidate.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<DownloadMassCandidate>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDownloadMassCandidate.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeDownloadMassQueued: FfiConverterRustBuffer<List<DownloadMassQueued>> {
+    override fun read(buf: ByteBuffer): List<DownloadMassQueued> {
+        val len = buf.getInt()
+        return List<DownloadMassQueued>(len) {
+            FfiConverterTypeDownloadMassQueued.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<DownloadMassQueued>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeDownloadMassQueued.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<DownloadMassQueued>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeDownloadMassQueued.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeJobOutcome: FfiConverterRustBuffer<List<JobOutcome>> {
     override fun read(buf: ByteBuffer): List<JobOutcome> {
         val len = buf.getInt()
@@ -6046,6 +7423,118 @@ public object FfiConverterSequenceTypeLibraryChapterCount: FfiConverterRustBuffe
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeLibraryChapterCount.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeLibraryFilterItem: FfiConverterRustBuffer<List<LibraryFilterItem>> {
+    override fun read(buf: ByteBuffer): List<LibraryFilterItem> {
+        val len = buf.getInt()
+        return List<LibraryFilterItem>(len) {
+            FfiConverterTypeLibraryFilterItem.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<LibraryFilterItem>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeLibraryFilterItem.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<LibraryFilterItem>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeLibraryFilterItem.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeLibraryGroupBucket: FfiConverterRustBuffer<List<LibraryGroupBucket>> {
+    override fun read(buf: ByteBuffer): List<LibraryGroupBucket> {
+        val len = buf.getInt()
+        return List<LibraryGroupBucket>(len) {
+            FfiConverterTypeLibraryGroupBucket.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<LibraryGroupBucket>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeLibraryGroupBucket.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<LibraryGroupBucket>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeLibraryGroupBucket.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeLibraryQueryComponent: FfiConverterRustBuffer<List<LibraryQueryComponent>> {
+    override fun read(buf: ByteBuffer): List<LibraryQueryComponent> {
+        val len = buf.getInt()
+        return List<LibraryQueryComponent>(len) {
+            FfiConverterTypeLibraryQueryComponent.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<LibraryQueryComponent>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeLibraryQueryComponent.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<LibraryQueryComponent>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeLibraryQueryComponent.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeLibrarySearchTag: FfiConverterRustBuffer<List<LibrarySearchTag>> {
+    override fun read(buf: ByteBuffer): List<LibrarySearchTag> {
+        val len = buf.getInt()
+        return List<LibrarySearchTag>(len) {
+            FfiConverterTypeLibrarySearchTag.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<LibrarySearchTag>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeLibrarySearchTag.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<LibrarySearchTag>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeLibrarySearchTag.write(it, buf)
         }
     }
 }
@@ -6410,6 +7899,62 @@ public object FfiConverterSequenceTypeSearchCandidate: FfiConverterRustBuffer<Li
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeSearchCandidate.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeSettingInput: FfiConverterRustBuffer<List<SettingInput>> {
+    override fun read(buf: ByteBuffer): List<SettingInput> {
+        val len = buf.getInt()
+        return List<SettingInput>(len) {
+            FfiConverterTypeSettingInput.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SettingInput>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSettingInput.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SettingInput>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSettingInput.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeSettingOutput: FfiConverterRustBuffer<List<SettingOutput>> {
+    override fun read(buf: ByteBuffer): List<SettingOutput> {
+        val len = buf.getInt()
+        return List<SettingOutput>(len) {
+            FfiConverterTypeSettingOutput.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<SettingOutput>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeSettingOutput.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<SettingOutput>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeSettingOutput.write(it, buf)
         }
     }
 }
@@ -7562,6 +9107,63 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
     
 
         /**
+         * New/removed chapter detection for a whole manga in one crossing.
+         */ fun `dedupDetectNewChaptersBatch`(`sourceUrls`: List<kotlin.String>, `dbUrls`: List<kotlin.String>): DedupNewChapters {
+            return FfiConverterTypeDedupNewChapters.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_dedup_detect_new_chapters_batch(
+    
+        
+        FfiConverterSequenceString.lower(`sourceUrls`),
+        FfiConverterSequenceString.lower(`dbUrls`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Colliding recognized chapter numbers inside one manga.
+         */ fun `dedupDuplicateChapterNumbersBatch`(`numbers`: List<kotlin.Double>): List<DedupChapterNumberGroup> {
+            return FfiConverterSequenceTypeDedupChapterNumberGroup.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_dedup_duplicate_chapter_numbers_batch(
+    
+        
+        FfiConverterSequenceDouble.lower(`numbers`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Duplicate library manga groups (same lowercase title, different id).
+         */ fun `dedupDuplicateMangaGroupsBatch`(`entries`: List<DedupMangaEntry>): List<DedupMangaGroup> {
+            return FfiConverterSequenceTypeDedupMangaGroup.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_dedup_duplicate_manga_groups_batch(
+    
+        
+        FfiConverterSequenceTypeDedupMangaEntry.lower(`entries`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Indices kept by `distinctBy { url }` for a whole source chapter list.
+         */ fun `dedupKeepIndicesBatch`(`urls`: List<kotlin.String>): List<kotlin.Long> {
+            return FfiConverterSequenceLong.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_dedup_keep_indices_batch(
+    
+        
+        FfiConverterSequenceString.lower(`urls`),_status)
+}
+    )
+    }
+    
+
+        /**
          * Detects speech-bubble candidates (bright, connected, text-dense blobs).
          */ fun `detectBubbleCandidates`(`bytes`: kotlin.ByteArray, `maxRegions`: kotlin.Int, `rtlReadingOrder`: kotlin.Boolean): List<RectF> {
             return FfiConverterSequenceTypeRectF.lift(
@@ -7600,6 +9202,21 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
     
         
         FfiConverterSequenceSequenceUInt.lower(`pages`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Mass-download plan for every manga at once: queue order by priority,
+         * global dedup, size/page estimates and warning metrics in one crossing.
+         */ fun `downloadPlanMassBatch`(`input`: DownloadMassInput): DownloadMassPlan {
+            return FfiConverterTypeDownloadMassPlan.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_download_plan_mass_batch(
+    
+        
+        FfiConverterTypeDownloadMassInput.lower(`input`),_status)
 }
     )
     }
@@ -7796,6 +9413,22 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
     
 
         /**
+         * Normalized chat-completions URL when endpoint settings are complete, else "".
+         */ fun `ffiEndpointChatUrl`(`base`: kotlin.String, `model`: kotlin.String, `key`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_endpoint_chat_url(
+    
+        
+        FfiConverterString.lower(`base`),
+        FfiConverterString.lower(`model`),
+        FfiConverterString.lower(`key`),_status)
+}
+    )
+    }
+    
+
+        /**
          * Hamming distance between two 64-bit hashes.
          */ fun `ffiHashDistance`(`a`: kotlin.ULong, `b`: kotlin.ULong): kotlin.UInt {
             return FfiConverterUInt.lift(
@@ -7854,6 +9487,20 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
         FfiConverterUInt.lower(`mCostKib`),
         FfiConverterUInt.lower(`tCost`),
         FfiConverterUInt.lower(`pCost`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Settings validation/normalization for a whole screen in one crossing.
+         */ fun `ffiSettingsNormalizeBatch`(`inputs`: List<SettingInput>): List<SettingOutput> {
+            return FfiConverterSequenceTypeSettingOutput.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_settings_normalize_batch(
+    
+        
+        FfiConverterSequenceTypeSettingInput.lower(`inputs`),_status)
 }
     )
     }
@@ -7927,6 +9574,70 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
     
         
         FfiConverterSequenceTypePageLayoutRequest.lower(`requests`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Whole-library filter in one crossing; ids kept, order preserved.
+         */ fun `libraryFilterBatch`(`items`: List<LibraryFilterItem>, `config`: LibraryFilterConfig): List<kotlin.Long> {
+            return FfiConverterSequenceLong.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_library_filter_batch(
+    
+        
+        FfiConverterSequenceTypeLibraryFilterItem.lower(`items`),
+        FfiConverterTypeLibraryFilterConfig.lower(`config`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Whole-library grouping in one crossing.
+         */ fun `libraryGroupBatch`(`items`: List<LibraryFilterItem>, `groupType`: kotlin.Int): List<LibraryGroupBucket> {
+            return FfiConverterSequenceTypeLibraryGroupBucket.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_library_group_batch(
+    
+        
+        FfiConverterSequenceTypeLibraryFilterItem.lower(`items`),
+        FfiConverterInt.lower(`groupType`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Whole-library text/namespace search in one crossing.
+         */ fun `librarySearchBatch`(`items`: List<LibraryFilterItem>, `components`: List<LibraryQueryComponent>, `checkGenre`: kotlin.Boolean, `hasTrackServices`: kotlin.Boolean): List<kotlin.Long> {
+            return FfiConverterSequenceLong.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_library_search_batch(
+    
+        
+        FfiConverterSequenceTypeLibraryFilterItem.lower(`items`),
+        FfiConverterSequenceTypeLibraryQueryComponent.lower(`components`),
+        FfiConverterBoolean.lower(`checkGenre`),
+        FfiConverterBoolean.lower(`hasTrackServices`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Whole-library sort in one crossing; ids in display order.
+         */ fun `librarySortBatch`(`items`: List<LibraryFilterItem>, `sortType`: kotlin.Long, `ascending`: kotlin.Boolean, `tagList`: List<kotlin.String>): List<kotlin.Long> {
+            return FfiConverterSequenceLong.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_library_sort_batch(
+    
+        
+        FfiConverterSequenceTypeLibraryFilterItem.lower(`items`),
+        FfiConverterLong.lower(`sortType`),
+        FfiConverterBoolean.lower(`ascending`),
+        FfiConverterSequenceString.lower(`tagList`),_status)
 }
     )
     }
