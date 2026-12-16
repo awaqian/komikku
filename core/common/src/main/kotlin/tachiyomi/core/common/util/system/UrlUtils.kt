@@ -30,5 +30,4 @@ object UrlUtils {
             else -> false
         }
     }
-
 }

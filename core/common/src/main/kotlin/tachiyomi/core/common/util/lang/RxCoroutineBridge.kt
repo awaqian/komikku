@@ -1,5 +1,6 @@
 package tachiyomi.core.common.util.lang
 
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -12,6 +13,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import rx.Emitter
 import rx.Observable
 import rx.Subscriber
+import rx.Subscription
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -59,6 +61,9 @@ private suspend fun <T> Observable<T>.awaitOne(): T = suspendCancellableCoroutin
         ),
     )
 }
+
+internal fun <T> CancellableContinuation<T>.unsubscribeOnCancellation(sub: Subscription) =
+    invokeOnCancellation { sub.unsubscribe() }
 
 @OptIn(ExperimentalCoroutinesApi::class, DelicateCoroutinesApi::class)
 fun <T> runAsObservable(
