@@ -33,6 +33,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.LibraryFilterItem as UniFfiLibraryFi
 import eu.kanade.tachiyomi.core.rust.uniffi.LibraryGroupBucket as UniFfiLibraryGroupBucket
 import eu.kanade.tachiyomi.core.rust.uniffi.LibraryQueryComponent as UniFfiLibraryQueryComponent
 import eu.kanade.tachiyomi.core.rust.uniffi.LumaImageInput as UniFfiLumaImageInput
+import eu.kanade.tachiyomi.core.rust.uniffi.MigrationSourceIdPair as UniFfiMigrationSourceIdPair
 import eu.kanade.tachiyomi.core.rust.uniffi.PageDetectRequest as UniFfiPageDetectRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.PageKeyRequest as UniFfiPageKeyRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.PageLayoutRequest as UniFfiPageLayoutRequest
@@ -90,6 +91,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.mergeRegionsBatch as rustMergeRegion
 import eu.kanade.tachiyomi.core.rust.uniffi.pageBytesHash as rustPageBytesHash
 import eu.kanade.tachiyomi.core.rust.uniffi.pageHashesBatch as rustPageHashesBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.placeOverlaysBatch as rustPlaceOverlaysBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.planMigrationBatch as rustPlanMigrationBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.prefetchPlansBatch as rustPrefetchPlansBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.preparePageKeysBatch as rustPreparePageKeysBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.queueCancelChapter as rustQueueCancelChapter
@@ -103,6 +105,8 @@ import eu.kanade.tachiyomi.core.rust.uniffi.queueProgressBatch as rustQueueProgr
 import eu.kanade.tachiyomi.core.rust.uniffi.queueReprioritize as rustQueueReprioritize
 import eu.kanade.tachiyomi.core.rust.uniffi.queueTick as rustQueueTick
 import eu.kanade.tachiyomi.core.rust.uniffi.rankRecommendationUrlsMulti as rustRankRecommendationUrlsMulti
+import eu.kanade.tachiyomi.core.rust.uniffi.remapPinnedSourcesBatch as rustRemapPinnedSourcesBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.remapSourceIdsBatch as rustRemapSourceIdsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncAnilistUpdateVarsBatch as rustSyncAnilistUpdateVarsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncChapterDiffBatch as rustSyncChapterDiffBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncChapterMergeBatch as rustSyncChapterMergeBatch
@@ -403,6 +407,13 @@ data class RustMalUpdate(
     val startDate: String?,
     val finishDate: String?,
 )
+
+/** Data-migration plan for [RustCoreBridge.planMigrationBatch]. */
+data class RustMigrationPlan(
+    val strategy: Int,
+    val runIndices: List<Int>,
+)
+// KMK <--
 
 /**
  * Facade over `komikku_rust_core` UniFFI library with an automatic pure-Kotlin fallback
@@ -1595,6 +1606,44 @@ object RustCoreBridge {
             warnPerSource = plan.warnPerSource,
         )
     }
+     * Whole data-migration list planned in one native crossing, or null to
+     * fall back to the Kotlin strategy factory. Strategy: 0 noop,
+     * 1 initial (only ALWAYS), 2 version range; indices in execution order.
+     */
+    fun planMigrationBatch(old: Int, new: Int, versions: List<Float>): RustMigrationPlan? {
+        if (!isNativeLoaded) return null
+        val result = runCatching { rustPlanMigrationBatch(old, new, versions) }.getOrNull()
+            ?: return null
+        if (result.strategy !in 0..2) return null
+        if (result.runIndices.any { it < 0 || it >= versions.size }) return null
+        if (result.runIndices.distinct().size != result.runIndices.size) return null
+        return RustMigrationPlan(result.strategy, result.runIndices.map { it.toInt() })
+    }
+
+    /** Source ids remapped through sequential renames, or null for Kotlin. */
+    fun remapSourceIdsBatch(ids: List<Long>, pairs: List<Pair<Long, Long>>): List<Long>? {
+        if (!isNativeLoaded || ids.isEmpty() || pairs.isEmpty()) return null
+        val result = runCatching {
+            rustRemapSourceIdsBatch(ids, pairs.map { UniFfiMigrationSourceIdPair(it.first, it.second) })
+        }.getOrNull() ?: return null
+        return result.takeIf { it.size == ids.size }
+    }
+
+    /** Pinned-source set after sequential renames, or null for Kotlin. */
+    fun remapPinnedSourcesBatch(
+        pinned: Set<String>,
+        pairs: List<Pair<Long, Long>>,
+    ): Set<String>? {
+        if (!isNativeLoaded || pinned.isEmpty() || pairs.isEmpty()) return null
+        val result = runCatching {
+            rustRemapPinnedSourcesBatch(
+                pinned.toList(),
+                pairs.map { UniFfiMigrationSourceIdPair(it.first, it.second) },
+            )
+        }.getOrNull() ?: return null
+        return result.toSet()
+    }
+    // KMK <--
 
     private fun sha256Hex(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
