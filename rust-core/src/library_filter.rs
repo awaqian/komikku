@@ -17,7 +17,7 @@
 //! most Latin titles; the Kotlin fallback stays available in the bridge.
 
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// `TriState` ordinals.
 pub const TRI_DISABLED: i32 = 0;
@@ -416,14 +416,16 @@ pub fn library_group_batch(
     }
     let mut order: Vec<i64> = Vec::new();
     let mut buckets: HashMap<i64, Vec<i64>> = HashMap::new();
+    let mut seen: HashMap<i64, HashSet<i64>> = HashMap::new();
     let mut push = |key: i64, id: i64, distinct: bool, order: &mut Vec<i64>| {
+        if distinct && !seen.entry(key).or_default().insert(id) {
+            return;
+        }
         let entry = buckets.entry(key).or_insert_with(|| {
             order.push(key);
             Vec::new()
         });
-        if !distinct || !entry.contains(&id) {
-            entry.push(id);
-        }
+        entry.push(id);
     };
     for item in &items {
         match group_type {
