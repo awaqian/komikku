@@ -11,13 +11,45 @@ export struct BubbleRow {
     translated: string,
 }
 
+export struct ExtensionRow {
+    name: string,
+    lang: string,
+    version: string,
+    installed: bool,
+    update-available: bool,
+}
+
+export struct SearchRow {
+    title: string,
+    source: string,
+    in-library: bool,
+}
+
+export struct HistoryRow {
+    manga: string,
+    chapter: string,
+    progress-pct: int,
+}
+
+export struct UpdateRow {
+    manga: string,
+    chapter: string,
+    downloaded: bool,
+}
+
+export struct FeedRow {
+    manga: string,
+    source: string,
+    chapter: string,
+}
+
 component BottomBar inherits Rectangle {
     in property <int> current;
     callback select(int);
     height: 56px;
     background: #1c1c22;
     HorizontalLayout {
-        for label[idx] in ["Home", "Library", "Browse"]: Rectangle {
+        for label[idx] in ["Home", "Library", "Browse", "Search", "History", "Updates", "Feed"]: Rectangle {
             background: idx == root.current ? #2e2e3a : transparent;
             Text {
                 text: label;
@@ -108,6 +140,12 @@ component LibraryScreen inherits VerticalLayout {
 
 component BrowseScreen inherits VerticalLayout {
     in property <[SourceRow]> sources;
+    in property <[ExtensionRow]> extensions;
+    in property <[SearchRow]> search-hits;
+    in property <[HistoryRow]> history;
+    in property <[UpdateRow]> updates;
+    in property <[FeedRow]> feed;
+    in-out property <int> browse-tab: 0;
     callback open-source(int);
     padding: 12px; spacing: 10px;
     Text { text: "Browse"; font-size: 24px; color: #ffffff; }
@@ -250,19 +288,124 @@ component ReaderScreen inherits VerticalLayout {
     }
 }
 
+component ExtensionsScreen inherits VerticalLayout {
+    in property <[ExtensionRow]> extensions;
+    callback toggle-extension(int);
+    padding: 12px; spacing: 10px;
+    Text { text: "Extensions"; font-size: 24px; color: #ffffff; }
+    Flickable { VerticalLayout { spacing: 8px;
+        for ext[idx] in root.extensions: Rectangle {
+            height: 56px; background: #26262f; border-radius: 8px;
+            HorizontalLayout { padding: 12px;
+                VerticalLayout {
+                    Text { text: ext.name; color: #ffffff; font-size: 16px; }
+                    Text { text: ext.lang + " · v" + ext.version + (ext.update-available ? " · update" : ""); color: #9a9aa5; font-size: 13px; }
+                }
+                Text { text: ext.installed ? "Installed" : "Install"; color: #9a9aa5; horizontal-alignment: right; }
+            }
+            TouchArea { clicked => { root.toggle-extension(idx); } }
+        }
+    } }
+}
+
+component SearchScreen inherits VerticalLayout {
+    in property <[SearchRow]> hits;
+    in property <string> query;
+    callback open-hit(int);
+    padding: 12px; spacing: 10px;
+    Text { text: "Search"; font-size: 24px; color: #ffffff; }
+    Rectangle { height: 40px; background: #26262f; border-radius: 8px;
+        Text { x: 12px; text: root.query == "" ? "Search all sources" : root.query; color: #9a9aa5; vertical-alignment: center; } }
+    Flickable { VerticalLayout { spacing: 8px;
+        for hit[idx] in root.hits: Rectangle {
+            height: 56px; background: #26262f; border-radius: 8px;
+            HorizontalLayout { padding: 12px;
+                VerticalLayout {
+                    Text { text: hit.title; color: #ffffff; font-size: 16px; }
+                    Text { text: hit.source + (hit.in-library ? " · in library" : ""); color: #9a9aa5; font-size: 13px; }
+                }
+            }
+            TouchArea { clicked => { root.open-hit(idx); } }
+        }
+    } }
+}
+
+component HistoryScreen inherits VerticalLayout {
+    in property <[HistoryRow]> entries;
+    callback resume(int);
+    padding: 12px; spacing: 10px;
+    Text { text: "History"; font-size: 24px; color: #ffffff; }
+    Flickable { VerticalLayout { spacing: 8px;
+        for entry[idx] in root.entries: Rectangle {
+            height: 56px; background: #26262f; border-radius: 8px;
+            HorizontalLayout { padding: 12px;
+                VerticalLayout {
+                    Text { text: entry.manga; color: #ffffff; font-size: 16px; }
+                    Text { text: entry.chapter + " · " + entry.progress-pct + "%"; color: #9a9aa5; font-size: 13px; }
+                }
+            }
+            TouchArea { clicked => { root.resume(idx); } }
+        }
+    } }
+}
+
+component UpdatesScreen inherits VerticalLayout {
+    in property <[UpdateRow]> entries;
+    callback open-update(int);
+    padding: 12px; spacing: 10px;
+    Text { text: "Updates"; font-size: 24px; color: #ffffff; }
+    Flickable { VerticalLayout { spacing: 8px;
+        for entry[idx] in root.entries: Rectangle {
+            height: 56px; background: #26262f; border-radius: 8px;
+            HorizontalLayout { padding: 12px;
+                VerticalLayout {
+                    Text { text: entry.manga; color: #ffffff; font-size: 16px; }
+                    Text { text: entry.chapter + (entry.downloaded ? " · downloaded" : ""); color: #9a9aa5; font-size: 13px; }
+                }
+            }
+            TouchArea { clicked => { root.open-update(idx); } }
+        }
+    } }
+}
+
+component FeedScreen inherits VerticalLayout {
+    in property <[FeedRow]> entries;
+    callback open-feed(int);
+    padding: 12px; spacing: 10px;
+    Text { text: "Feed"; font-size: 24px; color: #ffffff; }
+    Flickable { VerticalLayout { spacing: 8px;
+        for entry[idx] in root.entries: Rectangle {
+            height: 56px; background: #26262f; border-radius: 8px;
+            HorizontalLayout { padding: 12px;
+                VerticalLayout {
+                    Text { text: entry.manga; color: #ffffff; font-size: 16px; }
+                    Text { text: entry.source + " · " + entry.chapter; color: #9a9aa5; font-size: 13px; }
+                }
+            }
+            TouchArea { clicked => { root.open-feed(idx); } }
+        }
+    } }
+}
+
 export component AppWindow inherits Window {
     title: "Komikku (Rust UI)";
     preferred-width: 420px;
     preferred-height: 800px;
     background: #16161c;
 
-    // 0 Home, 1 Library, 2 Browse, 3 Detail, 4 Reader
+    // 0 Home, 1 Library, 2 Browse, 3 Detail, 4 Reader, 5 Search, 6 History, 7 Updates, 8 Feed
     in-out property <int> screen: 0;
     in property <[ContinueRow]> continue-rows;
     in property <int> updates-badge;
     in property <int> unread-total;
     in property <[MangaCard]> cards;
     in property <[SourceRow]> sources;
+    in property <[ExtensionRow]> extensions;
+    in property <[SearchRow]> search-hits;
+    in property <[HistoryRow]> history;
+    in property <[UpdateRow]> updates;
+    in property <[FeedRow]> feed;
+    in-out property <int> browse-tab: 0;
     in property <string> query;
     in property <string> category;
     in property <string> detail-title;
@@ -296,9 +439,19 @@ export component AppWindow inherits Window {
             category: root.category;
             open-manga(idx) => { root.open-manga(idx); root.screen = 3; }
         }
-        if root.screen == 2: BrowseScreen {
+        if root.screen == 2 && root.browse-tab == 0: BrowseScreen {
             sources: root.sources;
+            extensions: root.extensions;
+            search-hits: root.search-hits;
+            history: root.history;
+            updates: root.updates;
+            feed: root.feed;
+            browse-tab <=> root.browse-tab;
             open-source(idx) => { root.open-source(idx); }
+        }
+        if root.screen == 2 && root.browse-tab == 1: ExtensionsScreen {
+            extensions: root.extensions;
+            toggle-extension(idx) => { }
         }
         if root.screen == 3: DetailScreen {
             title: root.detail-title;
@@ -325,9 +478,26 @@ export component AppWindow inherits Window {
             cycle-mode => { }
             back => { root.screen = 3; }
         }
-        if root.screen < 3: BottomBar {
-            current: root.screen;
-            select(idx) => { root.screen = idx; }
+        if root.screen == 5: SearchScreen {
+            hits: root.search-hits;
+            query: root.query;
+            open-hit(idx) => { root.screen = 3; }
+        }
+        if root.screen == 6: HistoryScreen {
+            entries: root.history;
+            resume(idx) => { root.screen = 4; }
+        }
+        if root.screen == 7: UpdatesScreen {
+            entries: root.updates;
+            open-update(idx) => { root.screen = 3; }
+        }
+        if root.screen == 8: FeedScreen {
+            entries: root.feed;
+            open-feed(idx) => { root.screen = 3; }
+        }
+        if root.screen != 3 && root.screen != 4: BottomBar {
+            current: root.screen <= 2 ? root.screen : root.screen - 2;
+            select(idx) => { root.screen = idx <= 2 ? idx : idx + 2; }
         }
     }
 }

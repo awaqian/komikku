@@ -6,7 +6,8 @@
 slint::include_modules!();
 
 use komikku_rust_ui::{
-    demo_browse, demo_detail, demo_home, demo_library, demo_reader, ChapterDownload,
+    demo_browse, demo_detail, demo_extensions, demo_feed, demo_history, demo_home, demo_library,
+    demo_reader, demo_search, demo_updates, ChapterDownload,
 };
 use slint::{ModelRc, VecModel};
 use std::rc::Rc;
@@ -86,6 +87,32 @@ pub fn run() -> Result<(), slint::PlatformError> {
         })
         .collect();
     app.set_bubbles(ModelRc::new(Rc::new(VecModel::from(bubbles))));
+    let extensions: Vec<ExtensionRow> = demo_extensions().visible().into_iter().map(|e| ExtensionRow {
+        name: e.name.clone().into(), lang: e.lang.clone().into(), version: e.version.clone().into(),
+        installed: e.installed, update_available: e.update_available,
+    }).collect();
+    app.set_extensions(ModelRc::new(Rc::new(VecModel::from(extensions))));
+
+    let hits: Vec<SearchRow> = demo_search().hits.iter().map(|h| SearchRow {
+        title: h.title.clone().into(), source: h.source.clone().into(), in_library: h.in_library,
+    }).collect();
+    app.set_search_hits(ModelRc::new(Rc::new(VecModel::from(hits))));
+
+    let history: Vec<HistoryRow> = demo_history().ordered().into_iter().map(|e| HistoryRow {
+        manga: e.manga.clone().into(), chapter: e.chapter.clone().into(), progress_pct: e.progress_pct,
+    }).collect();
+    app.set_history(ModelRc::new(Rc::new(VecModel::from(history))));
+
+    let updates: Vec<UpdateRow> = demo_updates().ordered().into_iter().map(|e| UpdateRow {
+        manga: e.manga.clone().into(), chapter: e.chapter.clone().into(), downloaded: e.downloaded,
+    }).collect();
+    app.set_updates(ModelRc::new(Rc::new(VecModel::from(updates))));
+
+    let feed: Vec<FeedRow> = demo_feed().visible().into_iter().map(|e| FeedRow {
+        manga: e.manga.clone().into(), source: e.source.clone().into(), chapter: e.chapter.clone().into(),
+    }).collect();
+    app.set_feed(ModelRc::new(Rc::new(VecModel::from(feed))));
+
 
     app.run()
 }
