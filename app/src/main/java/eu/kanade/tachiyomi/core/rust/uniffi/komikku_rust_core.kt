@@ -864,6 +864,10 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_ffi_verify_backup_digest(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_wasm_source_call(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_ffi_wasm_source_manifest(
+    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_half_starts_batch(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_image_cache_keys_batch(
@@ -1108,6 +1112,10 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_ffi_verify_backup_digest(`raw`: RustBuffer.ByValue,`expectedHex`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Byte
+    external fun uniffi_komikku_rust_core_fn_func_ffi_wasm_source_call(`moduleBytes`: RustBuffer.ByValue,`requestJson`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_ffi_wasm_source_manifest(`moduleBytes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_half_starts_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_image_cache_keys_batch(`keys`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -1519,6 +1527,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_verify_backup_digest() and 0xFFFF) != 25654) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_wasm_source_call() and 0xFFFF) != 25686) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_ffi_wasm_source_manifest() and 0xFFFF) != 6864) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_half_starts_batch() and 0xFFFF) != 13129) {
@@ -11346,6 +11360,37 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
         
         FfiConverterByteArray.lower(`raw`),
         FfiConverterString.lower(`expectedHex`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Run one JSON request against a WASM source module (`komikku-wasm-source/1`).
+         * Returns JSON; `{"error":...}` on any failure so callers fall back to the
+         * APK extension of the same source.
+         */ fun `ffiWasmSourceCall`(`moduleBytes`: kotlin.ByteArray, `requestJson`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_wasm_source_call(
+    
+        
+        FfiConverterByteArray.lower(`moduleBytes`),
+        FfiConverterString.lower(`requestJson`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Manifest JSON of a WASM source module, or `{"error":...}`.
+         */ fun `ffiWasmSourceManifest`(`moduleBytes`: kotlin.ByteArray): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_ffi_wasm_source_manifest(
+    
+        
+        FfiConverterByteArray.lower(`moduleBytes`),_status)
 }
     )
     }
