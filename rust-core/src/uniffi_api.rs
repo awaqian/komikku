@@ -3523,4 +3523,96 @@ pub fn web_classify_challenge(status: i32, cf_mitigated: String, body: Vec<u8>) 
     }
     crate::web_client::classify_challenge(status.max(0) as u16, &headers, &body).code()
 }
+// KMK --> webview-2 sector: POST, Rust-path login, two-way cookie sync
+/// General request (POST form/JSON search + login submits). `headers_json`
+/// is a JSON object of extra headers; empty string means none.
+#[uniffi::export]
+pub fn web_request(
+    method: String,
+    url: String,
+    user_agent: String,
+    headers_json: String,
+    body: Vec<u8>,
+    content_type: String,
+    cookies_json: String,
+) -> WebFetchRecord {
+    let headers: std::collections::BTreeMap<String, String> =
+        serde_json::from_str(&headers_json).unwrap_or_default();
+    let result = crate::web_client::web_request(
+        &crate::web_client::WebRequest { method, url, body, content_type },
+        &user_agent,
+        &headers,
+        &cookies_json,
+    );
+    WebFetchRecord {
+        status: result.status as i32,
+        final_url: result.final_url,
+        body: result.body,
+        set_cookies: result.set_cookies,
+        cookies_json: result.cookies_json,
+        challenge: result.challenge.code(),
+        error: result.error,
+    }
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct WebLoginRecord {
+    pub success: bool,
+    pub status: i32,
+    pub final_url: String,
+    pub set_cookies: Vec<String>,
+    pub cookies_json: String,
+    /// 0 none, 1 Cloudflare browser, 2 interactive login, 3 bot wall.
+    pub challenge: i32,
+    pub error: String,
+}
+
+/// Interactive login on the Rust path: GET the login page, submit its
+/// password form (hidden/CSRF fields preserved). Credentials are used for
+/// this call only and never stored. success=false + challenge!=0 means
+/// Kotlin should open WebView (Turnstile/WebAuthn/OAuth consent).
+#[uniffi::export]
+pub fn web_login(
+    url: String,
+    user_agent: String,
+    username: String,
+    password: String,
+    cookies_json: String,
+) -> WebLoginRecord {
+    let result = crate::web_client::login::web_login(&url, &user_agent, &username, &password, &cookies_json);
+    WebLoginRecord {
+        success: result.success,
+        status: result.fetch.status as i32,
+        final_url: result.fetch.final_url,
+        set_cookies: result.fetch.set_cookies,
+        cookies_json: result.fetch.cookies_json,
+        challenge: result.fetch.challenge.code(),
+        error: result.fetch.error,
+    }
+}
+
+/// Android -> Rust cookie sync: merge a WebView/OkHttp Cookie header for
+/// `url` into the persisted jar JSON, returning the new jar JSON.
+#[uniffi::export]
+pub fn web_cookie_jar_import(cookies_json: String, url: String, cookie_header: String) -> String {
+    let mut jar = crate::web_client::CookieJar::from_json(&cookies_json);
+    jar.import_cookie_header(&url, &cookie_header);
+    jar.to_json()
+}
+
+/// Rust -> Android cookie sync: Set-Cookie lines for `url` from the jar.
+#[uniffi::export]
+pub fn web_cookie_jar_export(cookies_json: String, url: String) -> Vec<String> {
+    let mut jar = crate::web_client::CookieJar::from_json(&cookies_json);
+    jar.export_set_cookies(&url)
+}
+
+/// Merge two persisted jar JSON documents (second wins per cookie).
+#[uniffi::export]
+pub fn web_cookie_jar_merge(base_json: String, other_json: String) -> String {
+    let mut jar = crate::web_client::CookieJar::from_json(&base_json);
+    jar.merge_json(&other_json);
+    jar.to_json()
+}
+// KMK <-- webview-2 sector
 // KMK <-- webview sector

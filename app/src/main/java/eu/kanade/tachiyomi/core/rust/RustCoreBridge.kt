@@ -138,7 +138,12 @@ import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueLibrary as rustSyncPl
 import eu.kanade.tachiyomi.core.rust.uniffi.trackerParseStatusBatch as rustTrackerParseStatusBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.translationCacheKey as rustTranslationCacheKey
 import eu.kanade.tachiyomi.core.rust.uniffi.webEvalJs as rustWebEvalJs
+import eu.kanade.tachiyomi.core.rust.uniffi.webCookieJarExport as rustWebCookieJarExport
+import eu.kanade.tachiyomi.core.rust.uniffi.webCookieJarImport as rustWebCookieJarImport
+import eu.kanade.tachiyomi.core.rust.uniffi.webCookieJarMerge as rustWebCookieJarMerge
 import eu.kanade.tachiyomi.core.rust.uniffi.webFetch as rustWebFetch
+import eu.kanade.tachiyomi.core.rust.uniffi.webLogin as rustWebLogin
+import eu.kanade.tachiyomi.core.rust.uniffi.webRequest as rustWebRequest
 
 @Immutable
 @Serializable
@@ -2545,12 +2550,95 @@ object RustCoreBridge {
      * the Rust fetch reached the page without a browser challenge, null when
      * Kotlin must fall back to WebView (interactive login / real challenge).
      */
-    fun webFetchCookies(url: String, userAgent: String): List<String>? {
-        if (!isNativeLoaded) return null
-        val result = runCatching { rustWebFetch(url, userAgent, "") }.getOrNull() ?: return null
-        if (result.challenge != 0 || result.status !in 200..399) return null
-        return result.setCookies
+    // KMK --> webview-2 sector: persisted two-way cookie jar + POST + login
+    @Volatile
+    private var webCookieJarJson: String = ""
+
+    @Volatile
+    private var webCookieJarFile: java.io.File? = null
+
+    /** Load the persisted Rust cookie jar (app filesDir) once at startup. */
+    fun initWebCookieJar(filePath: String) {
+        val file = java.io.File(filePath)
+        webCookieJarFile = file
+        webCookieJarJson = runCatching {
+            if (file.exists()) file.readText() else ""
+        }.getOrDefault("")
     }
+
+    private fun persistWebCookieJar() {
+        val file = webCookieJarFile ?: return
+        runCatching {
+            file.parentFile?.mkdirs()
+            file.writeText(webCookieJarJson)
+        }
+    }
+
+    /** Android -> Rust sync: merge a WebView/OkHttp Cookie header into the jar. */
+    fun webImportAndroidCookies(url: String, cookieHeader: String) {
+        if (!isNativeLoaded || cookieHeader.isBlank()) return
+        webCookieJarJson = runCatching {
+            rustWebCookieJarImport(webCookieJarJson, url, cookieHeader)
+        }.getOrDefault(webCookieJarJson)
+        persistWebCookieJar()
+    }
+
+    /** Rust -> Android sync: Set-Cookie lines for [url] from the jar. */
+    fun webExportCookies(url: String): List<String> {
+        if (!isNativeLoaded) return emptyList()
+        return runCatching { rustWebCookieJarExport(webCookieJarJson, url) }.getOrDefault(emptyList())
+    }
+
+    fun webFetchCookies(url: String, userAgent: String, androidCookieHeader: String = ""): List<String>? {
+        if (!isNativeLoaded) return null
+        webImportAndroidCookies(url, androidCookieHeader)
+        val result = runCatching { rustWebFetch(url, userAgent, webCookieJarJson) }.getOrNull() ?: return null
+        webCookieJarJson = result.cookiesJson
+        persistWebCookieJar()
+        if (result.challenge != 0 || result.status !in 200..399) return null
+        return webExportCookies(result.finalUrl).ifEmpty { result.setCookies }
+    }
+
+    /** POST (form/JSON) on the Rust path; null when Kotlin must fall back. */
+    fun webPostCookies(
+        url: String,
+        userAgent: String,
+        body: ByteArray,
+        contentType: String,
+        androidCookieHeader: String = "",
+    ): List<String>? {
+        if (!isNativeLoaded) return null
+        webImportAndroidCookies(url, androidCookieHeader)
+        val result = runCatching {
+            rustWebRequest("POST", url, userAgent, "", body, contentType, webCookieJarJson)
+        }.getOrNull() ?: return null
+        webCookieJarJson = result.cookiesJson
+        persistWebCookieJar()
+        if (result.challenge != 0 || result.status !in 200..399) return null
+        return webExportCookies(result.finalUrl).ifEmpty { result.setCookies }
+    }
+
+    data class RustWebLogin(val success: Boolean, val setCookies: List<String>, val challenge: Int)
+
+    /**
+     * Interactive login on the Rust path. Credentials are used for this call
+     * only, never stored. Null (or success=false with challenge != 0) means
+     * open WebView: Turnstile/WebAuthn/OAuth consent need a real browser.
+     */
+    fun webLogin(url: String, userAgent: String, username: String, password: String): RustWebLogin? {
+        if (!isNativeLoaded) return null
+        val result = runCatching {
+            rustWebLogin(url, userAgent, username, password, webCookieJarJson)
+        }.getOrNull() ?: return null
+        webCookieJarJson = result.cookiesJson
+        persistWebCookieJar()
+        return RustWebLogin(
+            success = result.success,
+            setCookies = webExportCookies(result.finalUrl).ifEmpty { result.setCookies },
+            challenge = result.challenge,
+        )
+    }
+    // KMK <-- webview-2 sector
 
     /** Light JS decoder script in the embedded Rust Boa engine; null on failure. */
     fun webEvalJs(script: String): String? {

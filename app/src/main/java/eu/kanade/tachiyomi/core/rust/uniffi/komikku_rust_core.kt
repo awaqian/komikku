@@ -960,9 +960,19 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_web_classify_challenge(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_web_cookie_jar_export(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_web_cookie_jar_import(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_web_cookie_jar_merge(
+    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_web_eval_js(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_web_fetch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_web_login(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_web_request(
     ): Int
     external fun ffi_komikku_rust_core_uniffi_contract_version(
     ): Int
@@ -1208,9 +1218,19 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_web_classify_challenge(`status`: Int,`cfMitigated`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Int
+    external fun uniffi_komikku_rust_core_fn_func_web_cookie_jar_export(`cookiesJson`: RustBuffer.ByValue,`url`: RustBuffer.ByValue,uniffi_out_err: Pointer,
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_web_cookie_jar_import(`cookiesJson`: RustBuffer.ByValue,`url`: RustBuffer.ByValue,`cookieHeader`: RustBuffer.ByValue,uniffi_out_err: Pointer,
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_web_cookie_jar_merge(`baseJson`: RustBuffer.ByValue,`otherJson`: RustBuffer.ByValue,uniffi_out_err: Pointer,
+    ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_web_eval_js(`script`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_web_fetch(`url`: RustBuffer.ByValue,`userAgent`: RustBuffer.ByValue,`cookiesJson`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_web_login(`url`: RustBuffer.ByValue,`userAgent`: RustBuffer.ByValue,`username`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,`cookiesJson`: RustBuffer.ByValue,uniffi_out_err: Pointer,
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_web_request(`method`: RustBuffer.ByValue,`url`: RustBuffer.ByValue,`userAgent`: RustBuffer.ByValue,`headersJson`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,`contentType`: RustBuffer.ByValue,`cookiesJson`: RustBuffer.ByValue,uniffi_out_err: Pointer,
     ): RustBuffer.ByValue
     external fun ffi_komikku_rust_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1673,10 +1693,25 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if ((lib.uniffi_komikku_rust_core_checksum_func_web_classify_challenge() and 0xFFFF) != 15801) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_web_cookie_jar_export() and 0xFFFF) != 59928) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_web_cookie_jar_import() and 0xFFFF) != 21155) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_web_cookie_jar_merge() and 0xFFFF) != 7261) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if ((lib.uniffi_komikku_rust_core_checksum_func_web_eval_js() and 0xFFFF) != 26698) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_web_fetch() and 0xFFFF) != 11694) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_web_login() and 0xFFFF) != 11222) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_web_request() and 0xFFFF) != 27067) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -7142,6 +7177,72 @@ public object FfiConverterTypeWebFetchRecord: FfiConverterRustBuffer<WebFetchRec
 
 
 
+data class WebLoginRecord (
+    var `success`: kotlin.Boolean
+    ,
+    var `status`: kotlin.Int
+    ,
+    var `finalUrl`: kotlin.String
+    ,
+    var `setCookies`: List<kotlin.String>
+    ,
+    var `cookiesJson`: kotlin.String
+    ,
+    /**
+     * 0 none, 1 Cloudflare browser, 2 interactive login, 3 bot wall.
+     */
+    var `challenge`: kotlin.Int
+    ,
+    var `error`: kotlin.String
+
+){
+
+
+
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWebLoginRecord: FfiConverterRustBuffer<WebLoginRecord> {
+    override fun read(buf: ByteBuffer): WebLoginRecord {
+        return WebLoginRecord(
+            FfiConverterBoolean.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WebLoginRecord) = (
+            FfiConverterBoolean.allocationSize(value.`success`) +
+            FfiConverterInt.allocationSize(value.`status`) +
+            FfiConverterString.allocationSize(value.`finalUrl`) +
+            FfiConverterSequenceString.allocationSize(value.`setCookies`) +
+            FfiConverterString.allocationSize(value.`cookiesJson`) +
+            FfiConverterInt.allocationSize(value.`challenge`) +
+            FfiConverterString.allocationSize(value.`error`)
+    )
+
+    override fun write(value: WebLoginRecord, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`success`, buf)
+            FfiConverterInt.write(value.`status`, buf)
+            FfiConverterString.write(value.`finalUrl`, buf)
+            FfiConverterSequenceString.write(value.`setCookies`, buf)
+            FfiConverterString.write(value.`cookiesJson`, buf)
+            FfiConverterInt.write(value.`challenge`, buf)
+            FfiConverterString.write(value.`error`, buf)
+    }
+}
+
+
+
 
 /**
  * @suppress
@@ -12075,6 +12176,53 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
     
 
         /**
+         * Rust -> Android cookie sync: Set-Cookie lines for `url` from the jar.
+         */ fun `webCookieJarExport`(`cookiesJson`: kotlin.String, `url`: kotlin.String): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_web_cookie_jar_export(
+
+
+        FfiConverterString.lower(`cookiesJson`),
+        FfiConverterString.lower(`url`),_status)
+}
+    )
+    }
+
+
+        /**
+         * Android -> Rust cookie sync: merge a WebView/OkHttp Cookie header for
+         * `url` into the persisted jar JSON, returning the new jar JSON.
+         */ fun `webCookieJarImport`(`cookiesJson`: kotlin.String, `url`: kotlin.String, `cookieHeader`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_web_cookie_jar_import(
+
+
+        FfiConverterString.lower(`cookiesJson`),
+        FfiConverterString.lower(`url`),
+        FfiConverterString.lower(`cookieHeader`),_status)
+}
+    )
+    }
+
+
+        /**
+         * Merge two persisted jar JSON documents (second wins per cookie).
+         */ fun `webCookieJarMerge`(`baseJson`: kotlin.String, `otherJson`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_web_cookie_jar_merge(
+
+
+        FfiConverterString.lower(`baseJson`),
+        FfiConverterString.lower(`otherJson`),_status)
+}
+    )
+    }
+
+
+        /**
          * Evaluate a light JS decoder/token script in the embedded Boa engine.
          * Empty string on error; callers fall back to their Kotlin path.
          */ fun `webEvalJs`(`script`: kotlin.String): kotlin.String {
@@ -12106,5 +12254,47 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
     )
     }
     
+
+        /**
+         * Interactive login on the Rust path: GET the login page, submit its
+         * password form (hidden/CSRF fields preserved). Credentials are used for
+         * this call only and never stored. success=false + challenge!=0 means
+         * Kotlin should open WebView (Turnstile/WebAuthn/OAuth consent).
+         */ fun `webLogin`(`url`: kotlin.String, `userAgent`: kotlin.String, `username`: kotlin.String, `password`: kotlin.String, `cookiesJson`: kotlin.String): WebLoginRecord {
+            return FfiConverterTypeWebLoginRecord.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_web_login(
+
+
+        FfiConverterString.lower(`url`),
+        FfiConverterString.lower(`userAgent`),
+        FfiConverterString.lower(`username`),
+        FfiConverterString.lower(`password`),
+        FfiConverterString.lower(`cookiesJson`),_status)
+}
+    )
+    }
+
+
+        /**
+         * General request (POST form/JSON search + login submits). `headers_json`
+         * is a JSON object of extra headers; empty string means none.
+         */ fun `webRequest`(`method`: kotlin.String, `url`: kotlin.String, `userAgent`: kotlin.String, `headersJson`: kotlin.String, `body`: kotlin.ByteArray, `contentType`: kotlin.String, `cookiesJson`: kotlin.String): WebFetchRecord {
+            return FfiConverterTypeWebFetchRecord.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_web_request(
+
+
+        FfiConverterString.lower(`method`),
+        FfiConverterString.lower(`url`),
+        FfiConverterString.lower(`userAgent`),
+        FfiConverterString.lower(`headersJson`),
+        FfiConverterByteArray.lower(`body`),
+        FfiConverterString.lower(`contentType`),
+        FfiConverterString.lower(`cookiesJson`),_status)
+}
+    )
+    }
+
 
 
