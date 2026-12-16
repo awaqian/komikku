@@ -94,10 +94,10 @@ import eu.kanade.tachiyomi.core.rust.uniffi.ffiDhashLumaBatch as rustDhashLumaBa
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiDuplicateGroupsFromLumaBatch as rustDuplicateGroupsFromLumaBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiEndpointChatUrl as rustEndpointChatUrl
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiOpenBackup as rustOpenBackup
-import eu.kanade.tachiyomi.core.rust.uniffi.ffiWasmSourceCall as rustWasmSourceCall
-import eu.kanade.tachiyomi.core.rust.uniffi.ffiWasmSourceManifest as rustWasmSourceManifest
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiSealBackup as rustSealBackup
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiSettingsNormalizeBatch as rustSettingsNormalizeBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiWasmSourceCall as rustWasmSourceCall
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiWasmSourceManifest as rustWasmSourceManifest
 import eu.kanade.tachiyomi.core.rust.uniffi.halfStartsBatch as rustHalfStartsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.imageDecodePlansBatch as rustImageDecodePlansBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.imagePrefetchPriorityBatch as rustImagePrefetchPriorityBatch
