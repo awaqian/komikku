@@ -808,6 +808,38 @@ pub fn batch_category_ids(ids: Vec<i64>) -> Vec<i64> {
 pub fn batch_domain_plan(request: DomainBatchRequest) -> DomainBatchResponse {
     crate::domain_batch::batch_plan(request)
 }
+
+// KMK --> migration sector batch exports
+/// Whole data-migration list planned in one crossing: strategy plus the
+/// indices to run, in execution order. Mirrors `MigrationStrategyFactory`
+/// and the strategy filters; migration bodies stay Kotlin.
+#[uniffi::export]
+pub fn plan_migration_batch(
+    old: i32,
+    new: i32,
+    versions: Vec<f32>,
+) -> crate::migration::MigrationPlan {
+    crate::migration::plan_migration_batch(old, new, versions)
+}
+
+/// Every row's source id remapped through sequential renames, one crossing.
+#[uniffi::export]
+pub fn remap_source_ids_batch(
+    ids: Vec<i64>,
+    pairs: Vec<crate::migration::MigrationSourceIdPair>,
+) -> Vec<i64> {
+    crate::migration::remap_source_ids_batch(ids, pairs)
+}
+
+/// Pinned-source set after sequential renames, one crossing.
+#[uniffi::export]
+pub fn remap_pinned_sources_batch(
+    pinned: Vec<String>,
+    pairs: Vec<crate::migration::MigrationSourceIdPair>,
+) -> Vec<String> {
+    crate::migration::remap_pinned_sources_batch(pinned, pairs)
+}
+// KMK <--
 // KMK --> parsing sector batch exports
 /// One parsed legacy `details.json` document; mirrors
 /// `core-metadata/.../MangaDetails.kt`. `error` is set instead of `details`

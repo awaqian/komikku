@@ -51,4 +51,6 @@ pub mod tracker_payload;
 // KMK <--
 // KMK -->
 pub mod domain_batch;
+// KMK -->
+pub mod migration;
 // KMK <--

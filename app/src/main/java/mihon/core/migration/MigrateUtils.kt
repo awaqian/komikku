@@ -1,5 +1,8 @@
 package mihon.core.migration
 
+// KMK -->
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
+// KMK <--
 import eu.kanade.domain.source.service.SourcePreferences
 import kotlinx.coroutines.runBlocking
 import tachiyomi.core.common.preference.PreferenceStore
@@ -23,8 +26,10 @@ object MigrateUtils {
         val isPinned = oldId.toString() in preferences.pinnedSources.get()
         if (isPinned) {
             preferences.pinnedSources.getAndSet { pinned ->
-                pinned.minus(oldId.toString())
-                    .plus(newId.toString())
+                // KMK -->
+                RustCoreBridge.remapPinnedSourcesBatch(pinned, listOf(oldId to newId))
+                    ?: pinned.minus(oldId.toString()).plus(newId.toString())
+                // KMK <--
             }
         }
         // KMK <--
