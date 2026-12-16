@@ -22,10 +22,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.source.wasm.WasmModuleImporter
 import eu.kanade.tachiyomi.util.system.toast
-import eu.kanade.presentation.components.AppBar
 import tachiyomi.presentation.core.screens.EmptyScreen
 
 /**
