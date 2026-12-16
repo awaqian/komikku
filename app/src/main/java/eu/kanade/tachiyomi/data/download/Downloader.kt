@@ -350,45 +350,6 @@ class Downloader(
             chapters.asSequence()
                 // Filter out those already downloaded.
                 .filterIndexed { index, _ -> !downloadedFlags[index] }
-        // Mass-download planning (queue order, dedup, warning metrics) runs in
-        // Rust in one call; the disk probe stays here. Null plan = native
-        // unavailable, and the Kotlin path below runs unchanged.
-        val downloadedIds = chapters
-            .filter {
-                provider.findChapterDir(it.name, it.scanlator, it.url, /* SY --> */ manga.ogTitle /* SY <-- */, source) != null
-            }
-            .mapTo(mutableSetOf()) { it.id }
-        val massPlan = RustCoreBridge.planMassDownload(
-            candidates = chapters.map {
-                RustCoreBridge.MassDownloadCandidate(
-                    chapterId = it.id,
-                    mangaId = manga.id,
-                    sourceId = source.id,
-                    sourceOrder = it.sourceOrder,
-                    priority = 0,
-                    downloaded = it.id in downloadedIds,
-                    unmetered = source is UnmeteredSource,
-                    estBytes = 0,
-                    estPages = 0,
-                )
-            },
-            queued = queueState.value.map {
-                RustCoreBridge.MassDownloadQueued(
-                    chapterId = it.chapter.id,
-                    sourceId = it.source.id,
-                    unmetered = it.source is UnmeteredSource,
-                )
-            },
-            warnQueuedThreshold = DOWNLOADS_QUEUED_WARNING_THRESHOLD.toLong(),
-            warnPerSourceThreshold = CHAPTERS_PER_SOURCE_QUEUE_WARNING_THRESHOLD.toLong(),
-        )
-        val chaptersToQueue = if (massPlan != null) {
-            val byId = chapters.associateBy { it.id }
-            massPlan.ids.mapNotNull { byId[it] }.map { Download(source, manga, it) }
-        } else {
-            chapters.asSequence()
-                // Filter out those already downloaded.
-                .filter { it.id !in downloadedIds }
                 // Add chapters to queue from the start.
                 .sortedByDescending { it.sourceOrder }
                 // Filter out those already enqueued.
@@ -398,10 +359,40 @@ class Downloader(
                 .toList()
             // KMK -->
         }
-        applyEnqueue(chaptersToQueue, autoStart, wasEmpty, plan?.let { it.warnQueued || it.warnPerSource })
-    }
+        // Mass-download plan (dedup, estimates, warning metrics) in one Rust
+        // call; its warnings OR with the sync plan warnings above.
+        val massPlan = RustCoreBridge.planMassDownload(
+            candidates = chapters.mapIndexed { index, chapter ->
+                RustCoreBridge.MassDownloadCandidate(
+                    chapterId = chapter.id,
+                    mangaId = manga.id,
+                    sourceId = source.id,
+                    sourceOrder = chapter.sourceOrder,
+                    priority = 0,
+                    downloaded = downloadedFlags[index],
+                    unmetered = source is UnmeteredSource,
+                    estBytes = 0,
+                    estPages = 0,
+                )
+            },
+            queued = queueState.value.map { download ->
+                RustCoreBridge.MassDownloadQueued(
+                    chapterId = download.chapter.id,
+                    sourceId = download.source.id,
+                    unmetered = download.source is UnmeteredSource,
+                )
+            },
+            warnQueuedThreshold = DOWNLOADS_QUEUED_WARNING_THRESHOLD.toLong(),
+            warnPerSourceThreshold = CHAPTERS_PER_SOURCE_QUEUE_WARNING_THRESHOLD.toLong(),
+        )
+        val warn = if (plan == null && massPlan == null) {
+            null
+        } else {
+            (plan?.let { it.warnQueued || it.warnPerSource } ?: false) ||
+                (massPlan?.let { it.warnQueued || it.warnPerSource } ?: false)
         }
-        // KMK <--
+        applyEnqueue(chaptersToQueue, autoStart, wasEmpty, warn)
+    }
 
     /**
      * Enqueues chapters for many manga at once (library "download next /
@@ -482,7 +473,6 @@ class Downloader(
                 // KMK -->
                 val warn = warnFromPlan ?: run {
                     // KMK <--
-                val warnQueueSize = massPlan?.let { it.warnQueued || it.warnPerSource } ?: run {
                     val queuedDownloads = queueState.value.count { it.source !is UnmeteredSource }
                     val maxDownloadsFromSource = queueState.value
                         .groupBy { it.source }
@@ -495,9 +485,6 @@ class Downloader(
                 }
                 if (warn) {
                     // KMK <--
-                }
-                if (warnQueueSize) {
-                // KMK <--
                     notifier.onWarning(
                         context.stringResource(
                             MR.strings.download_queue_size_warning,

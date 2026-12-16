@@ -1,18 +1,9 @@
 package eu.kanade.tachiyomi.core.rust
 
-// KMK -->
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import androidx.compose.runtime.Immutable
-import kotlinx.serialization.Serializable
-import java.io.ByteArrayOutputStream
-import java.security.MessageDigest
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.floor
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
 import eu.kanade.tachiyomi.core.rust.uniffi.BatchOcrBlock as UniFfiBatchOcrBlock
 import eu.kanade.tachiyomi.core.rust.uniffi.BatchOcrMergeRequest as UniFfiBatchOcrMergeRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.BatchOverlayRequest as UniFfiBatchOverlayRequest
@@ -21,18 +12,24 @@ import eu.kanade.tachiyomi.core.rust.uniffi.BatchSplitRequest as UniFfiBatchSpli
 import eu.kanade.tachiyomi.core.rust.uniffi.BubbleInput as UniFfiBubbleInput
 import eu.kanade.tachiyomi.core.rust.uniffi.BubbleLayout as UniFfiBubbleLayout
 import eu.kanade.tachiyomi.core.rust.uniffi.CacheKeyRequest as UniFfiCacheKeyRequest
+import eu.kanade.tachiyomi.core.rust.uniffi.DedupMangaEntry as UniFfiDedupMangaEntry
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainChapterReadFlag as UniFfiDomainChapterReadFlag
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainRetryAttempt as UniFfiDomainRetryAttempt
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainScheduleInput as UniFfiDomainScheduleInput
-import eu.kanade.tachiyomi.core.rust.uniffi.JobOutcome as UniFfiJobOutcome
 import eu.kanade.tachiyomi.core.rust.uniffi.DownloadMassCandidate as UniFfiDownloadMassCandidate
 import eu.kanade.tachiyomi.core.rust.uniffi.DownloadMassInput as UniFfiDownloadMassInput
 import eu.kanade.tachiyomi.core.rust.uniffi.DownloadMassQueued as UniFfiDownloadMassQueued
+import eu.kanade.tachiyomi.core.rust.uniffi.JobOutcome as UniFfiJobOutcome
+import eu.kanade.tachiyomi.core.rust.uniffi.LibraryFilterConfig as UniFfiLibraryFilterConfig
+import eu.kanade.tachiyomi.core.rust.uniffi.LibraryFilterItem as UniFfiLibraryFilterItem
+import eu.kanade.tachiyomi.core.rust.uniffi.LibraryGroupBucket as UniFfiLibraryGroupBucket
+import eu.kanade.tachiyomi.core.rust.uniffi.LibraryQueryComponent as UniFfiLibraryQueryComponent
 import eu.kanade.tachiyomi.core.rust.uniffi.LumaImageInput as UniFfiLumaImageInput
 import eu.kanade.tachiyomi.core.rust.uniffi.PageDetectRequest as UniFfiPageDetectRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.PageKeyRequest as UniFfiPageKeyRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.PageLayoutRequest as UniFfiPageLayoutRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.RectF as UniFfiRectF
+import eu.kanade.tachiyomi.core.rust.uniffi.SettingInput as UniFfiSettingInput
 import eu.kanade.tachiyomi.core.rust.uniffi.SyncAnilistUpdate as UniFfiSyncAnilistUpdate
 import eu.kanade.tachiyomi.core.rust.uniffi.SyncChapterKey as UniFfiSyncChapterKey
 import eu.kanade.tachiyomi.core.rust.uniffi.SyncChapterPair as UniFfiSyncChapterPair
@@ -56,6 +53,10 @@ import eu.kanade.tachiyomi.core.rust.uniffi.cbzExtractMappedToFiles as rustCbzEx
 import eu.kanade.tachiyomi.core.rust.uniffi.chapterPrefetchOrder as rustChapterPrefetchOrder
 import eu.kanade.tachiyomi.core.rust.uniffi.coreVersion as rustCoreVersion
 import eu.kanade.tachiyomi.core.rust.uniffi.decodeAndResize as rustDecodeAndResize
+import eu.kanade.tachiyomi.core.rust.uniffi.dedupDetectNewChaptersBatch as rustDedupDetectNewChapters
+import eu.kanade.tachiyomi.core.rust.uniffi.dedupDuplicateChapterNumbersBatch as rustDedupDuplicateChapterNumbers
+import eu.kanade.tachiyomi.core.rust.uniffi.dedupDuplicateMangaGroupsBatch as rustDedupDuplicateMangaGroups
+import eu.kanade.tachiyomi.core.rust.uniffi.dedupKeepIndicesBatch as rustDedupKeepIndices
 import eu.kanade.tachiyomi.core.rust.uniffi.detectBubbleCandidates as rustDetectBubbleCandidates
 import eu.kanade.tachiyomi.core.rust.uniffi.detectBubblesBatch as rustDetectBubblesBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.dominantColorsBatch as rustDominantColorsBatch
@@ -66,24 +67,17 @@ import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupUnpackBatch as rustBackupUn
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiClassifyBackup as rustClassifyBackup
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiDhashLumaBatch as rustDhashLumaBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiDuplicateGroupsFromLumaBatch as rustDuplicateGroupsFromLumaBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.ffiEndpointChatUrl as rustEndpointChatUrl
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiOpenBackup as rustOpenBackup
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiSealBackup as rustSealBackup
-import eu.kanade.tachiyomi.core.rust.uniffi.halfStartsBatch as rustHalfStartsBatch
-// KMK -->
-import eu.kanade.tachiyomi.core.rust.uniffi.SettingInput as UniFfiSettingInput
-import eu.kanade.tachiyomi.core.rust.uniffi.ffiEndpointChatUrl as rustEndpointChatUrl
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiSettingsNormalizeBatch as rustSettingsNormalizeBatch
-// KMK <--
-import eu.kanade.tachiyomi.core.rust.uniffi.LibraryFilterConfig as UniFfiLibraryFilterConfig
-import eu.kanade.tachiyomi.core.rust.uniffi.LibraryFilterItem as UniFfiLibraryFilterItem
-import eu.kanade.tachiyomi.core.rust.uniffi.LibraryGroupBucket as UniFfiLibraryGroupBucket
-import eu.kanade.tachiyomi.core.rust.uniffi.LibraryQueryComponent as UniFfiLibraryQueryComponent
+import eu.kanade.tachiyomi.core.rust.uniffi.halfStartsBatch as rustHalfStartsBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubbles as rustLayoutBubbles
+import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubblesBatch as rustLayoutBubblesBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.libraryFilterBatch as rustLibraryFilterBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.libraryGroupBatch as rustLibraryGroupBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.librarySearchBatch as rustLibrarySearchBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.librarySortBatch as rustLibrarySortBatch
-import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubbles as rustLayoutBubbles
-import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubblesBatch as rustLayoutBubblesBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.mergeRegionsBatch as rustMergeRegionsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.pageBytesHash as rustPageBytesHash
 import eu.kanade.tachiyomi.core.rust.uniffi.pageHashesBatch as rustPageHashesBatch
@@ -108,12 +102,14 @@ import eu.kanade.tachiyomi.core.rust.uniffi.syncMalUpdateFormBatch as rustSyncMa
 import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueBatch as rustSyncPlanEnqueueBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueLibrary as rustSyncPlanEnqueueLibrary
 import eu.kanade.tachiyomi.core.rust.uniffi.translationCacheKey as rustTranslationCacheKey
-import eu.kanade.tachiyomi.core.rust.uniffi.DedupMangaEntry as UniFfiDedupMangaEntry
-import eu.kanade.tachiyomi.core.rust.uniffi.dedupDetectNewChaptersBatch as rustDedupDetectNewChapters
-import eu.kanade.tachiyomi.core.rust.uniffi.dedupDuplicateChapterNumbersBatch as rustDedupDuplicateChapterNumbers
-import eu.kanade.tachiyomi.core.rust.uniffi.dedupDuplicateMangaGroupsBatch as rustDedupDuplicateMangaGroups
-import eu.kanade.tachiyomi.core.rust.uniffi.dedupKeepIndicesBatch as rustDedupKeepIndices
-// KMK <--
+import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlinx.serialization.Serializable
 
 @Immutable
 @Serializable
@@ -174,7 +170,6 @@ data class RustChapterProgress(
     val pending: Int = 0,
 )
 
-// KMK -->
 /**
  * Input of a fused page-hash + cache-key crossing ([RustCoreBridge.pageKey] /
  * [RustCoreBridge.pageKeys]).
@@ -408,7 +403,6 @@ data class RustMalUpdate(
     val startDate: String?,
     val finishDate: String?,
 )
-// KMK <--
 
 /**
  * Facade over `komikku_rust_core` UniFFI library with an automatic pure-Kotlin fallback
@@ -416,7 +410,6 @@ data class RustMalUpdate(
  */
 object RustCoreBridge {
 
-    // KMK -->
     val isNativeLoaded: Boolean = runCatching { rustCoreVersion() }.isSuccess
 
     private fun RustNormalizedRect.toUniFfi() = UniFfiRectF(left, top, right, bottom)
@@ -431,14 +424,11 @@ object RustCoreBridge {
 
     private fun UniFfiTranslationProgress.toRust() =
         RustChapterProgress(chapterId, total, completed, failed, pending)
-    // KMK <--
 
     fun engineSummary(): String {
         return if (isNativeLoaded) {
-            // KMK -->
             val ver = runCatching { rustCoreVersion() }.getOrDefault("unknown")
             "Rust UniFFI v$ver"
-            // KMK <--
         } else {
             "Kotlin fallback (native .so not bundled)"
         }
@@ -446,10 +436,8 @@ object RustCoreBridge {
 
     fun hashPageBytes(bytes: ByteArray): String {
         if (isNativeLoaded) {
-            // KMK -->
             val res = runCatching { rustPageBytesHash(bytes) }.getOrNull()
             if (!res.isNullOrBlank()) return res
-            // KMK <--
         }
         return sha256Hex(bytes)
     }
@@ -461,18 +449,15 @@ object RustCoreBridge {
         promptVersion: Int = 1,
     ): String {
         if (isNativeLoaded) {
-            // KMK -->
             val res = runCatching {
                 rustTranslationCacheKey(pageHash, targetLang, modelId, promptVersion)
             }.getOrNull()
             if (!res.isNullOrBlank()) return res
-            // KMK <--
         }
         val payload = "komikku-tr-v1\u0000${pageHash.trim()}\u0000${targetLang.trim().lowercase()}\u0000${modelId.trim()}\u0000$promptVersion"
         return sha256Hex(payload.toByteArray(Charsets.UTF_8))
     }
 
-    // KMK -->
     /**
      * Page hash + cache key for one page in a single native crossing.
      *
@@ -500,7 +485,6 @@ object RustCoreBridge {
     fun pageKeys(requests: List<RustPageKeyRequest>): List<RustPageKey> {
         if (requests.isEmpty()) return emptyList()
         if (isNativeLoaded) {
-            // KMK -->
             val res = runCatching {
                 rustPreparePageKeysBatch(
                     requests.map {
@@ -515,7 +499,6 @@ object RustCoreBridge {
                 ).map { RustPageKey(it.pageIndex, it.pageHash, it.cacheKey) }
             }.getOrNull()
             if (res != null && res.size == requests.size) return res
-            // KMK <--
         }
         return requests.map { request ->
             val hash = hashPageBytes(request.bytes)
@@ -547,7 +530,6 @@ object RustCoreBridge {
         progressChapters: List<Long> = emptyList(),
     ): RustQueueTick {
         if (isNativeLoaded) {
-            // KMK -->
             val res = runCatching {
                 rustQueueTick(
                     nextLimit,
@@ -561,7 +543,6 @@ object RustCoreBridge {
                     progress = res.progress.associate { it.chapterId to it.toRust() },
                 )
             }
-            // KMK <--
         }
         // Pure-Kotlin fallback: same mutation order as the native tick.
         for (entry in done) {
@@ -743,7 +724,6 @@ object RustCoreBridge {
         }
         return chapterIds.associateWith { fallbackQueue.progress(it) }
     }
-    // KMK <--
 
     fun decodeAndResize(
         bytes: ByteArray,
@@ -753,12 +733,10 @@ object RustCoreBridge {
     ): ByteArray {
         if (bytes.isEmpty()) return bytes
         if (isNativeLoaded) {
-            // KMK -->
             val res = runCatching {
                 rustDecodeAndResize(bytes, maxWidth, maxHeight, jpegQuality)
             }.getOrNull()
             if (res != null && res.isNotEmpty()) return res
-            // KMK <--
         }
         return fallbackDecodeResize(bytes, maxWidth, maxHeight, jpegQuality)
     }
@@ -770,13 +748,11 @@ object RustCoreBridge {
     ): List<RustNormalizedRect> {
         if (bytes.isEmpty() || maxRegions <= 0) return emptyList()
         if (isNativeLoaded) {
-            // KMK -->
             val result = runCatching {
                 rustDetectBubbleCandidates(bytes, maxRegions, rtlReadingOrder)
                     .map { it.toRust() }
             }.getOrNull()
             if (result != null) return result
-            // KMK <--
         }
         return fallbackDetectBubbleCandidates(bytes, maxRegions, rtlReadingOrder)
     }
@@ -788,7 +764,6 @@ object RustCoreBridge {
     ): List<RustLaidOutBubble> {
         if (bubbles.isEmpty()) return emptyList()
         if (isNativeLoaded) {
-            // KMK -->
             val input = bubbles.map {
                 UniFfiBubbleInput(it.id, it.rect.toUniFfi(), it.text, it.font_scale)
             }
@@ -806,7 +781,6 @@ object RustCoreBridge {
                 }
             }.getOrNull()
             if (result != null) return result
-            // KMK <--
         }
         return fallbackComputeBubbleLayouts(bubbles, viewportWidthDp.toFloat(), viewportHeightDp.toFloat())
     }
@@ -814,68 +788,55 @@ object RustCoreBridge {
     fun enqueueChapter(chapterId: Long, jobs: List<RustTranslationJob>): Int {
         if (jobs.isEmpty()) return 0
         if (isNativeLoaded) {
-            // KMK -->
             val res = runCatching {
                 rustQueueEnqueueChapter(chapterId, jobs.map { it.toUniFfi() })
             }.getOrNull()
             if (res != null) return res
-            // KMK <--
         }
         return fallbackQueue.enqueueChapter(chapterId, jobs)
     }
 
     fun reprioritizeChapter(chapterId: Long, currentPage: Int) {
         if (isNativeLoaded) {
-            // KMK -->
             if (runCatching { rustQueueReprioritize(chapterId, currentPage) }.isSuccess) {
                 return
             }
-            // KMK <--
         }
         fallbackQueue.reprioritize(chapterId, currentPage)
     }
 
     fun nextJob(): RustTranslationJob? {
         if (isNativeLoaded) {
-            // KMK -->
             return runCatching { rustQueueNextJob()?.toRust() }.getOrElse { fallbackQueue.nextJob() }
-            // KMK <--
         }
         return fallbackQueue.nextJob()
     }
 
     fun markDone(chapterId: Long, jobId: String, success: Boolean) {
         if (isNativeLoaded) {
-            // KMK -->
             if (runCatching { rustQueueMarkDone(chapterId, jobId, success) }.isSuccess) {
                 return
             }
-            // KMK <--
         }
         fallbackQueue.markDone(chapterId, jobId, success)
     }
 
     fun cancelChapter(chapterId: Long) {
         if (isNativeLoaded) {
-            // KMK -->
             if (runCatching { rustQueueCancelChapter(chapterId) }.isSuccess) {
                 return
             }
-            // KMK <--
         }
         fallbackQueue.cancelChapter(chapterId)
     }
 
     fun progress(chapterId: Long): RustChapterProgress {
         if (isNativeLoaded) {
-            // KMK -->
             runCatching { rustQueueProgress(chapterId).toRust() }.getOrNull()?.let { return it }
-            // KMK <--
         }
         return fallbackQueue.progress(chapterId)
     }
 
-    // KMK -->
     /**
      * Writes [names] of the zip mapped at [address] ([size] bytes, as `ArchiveReader` maps it) to [destinations] in
      * one native call and returns how many leading entries were written and checked. The caller writes the rest the
@@ -1101,9 +1062,7 @@ object RustCoreBridge {
         val result = runCatching { rustOpenBackup(password, blob) }.getOrNull() ?: return null
         return result.bytes.takeIf { result.ok && it.isNotEmpty() }
     }
-    // KMK <--
 
-    // KMK -->
     /**
      * Domain batch rules (schedule / retry / cache names / response slices / read
      * filter / category ids) in one native crossing per list. Every function
@@ -1173,9 +1132,7 @@ object RustCoreBridge {
         val result = runCatching { rustBatchCategoryIds(ids) }.getOrNull() ?: return null
         return result.takeIf { it.size <= ids.size && 0L !in it }
     }
-    // KMK <--
 
-    // KMK -->
     /**
      * Batch-parse legacy `details.json` documents in one native crossing.
      * Returns null when native is unavailable or the call fails; a null entry
@@ -1193,9 +1150,7 @@ object RustCoreBridge {
             }
         }
     }
-    // KMK <--
 
-    // KMK -->
     /**
      * Rank recommendation URLs for every source group in one native crossing:
      * per group, `(url, count)` sorted by count descending, ties by first
@@ -1213,9 +1168,7 @@ object RustCoreBridge {
         }
         return ranked.takeIf { valid }
     }
-    // KMK <--
 
-    // KMK -->
     /**
      * Reader batch rules (prefetch order / split offsets / overlay placement /
      * OCR merge / dominant colours) in one native crossing per list. Every
@@ -1343,9 +1296,7 @@ object RustCoreBridge {
         if (result.size != pages.size) return null
         return result.map { it?.toInt() }
     }
-    // KMK <--
 
-    // KMK -->
     /**
      * Sync batch rules (download enqueue plans / chapter diff+merge /
      * tracker payloads) in one native crossing per list. Every function
@@ -1509,6 +1460,9 @@ object RustCoreBridge {
         }.getOrNull() ?: return null
         if (result.size != tracks.size || result.any { it.isEmpty() }) return null
         return result.map { pairs -> pairs.map { it.name to it.value } }
+    }
+
+    /**
      * Whole-library filter in one native call; ids kept, order preserved.
      * Null when native is unavailable so the caller runs the Kotlin filter.
      */
@@ -1639,7 +1593,6 @@ object RustCoreBridge {
             warnPerSource = plan.warnPerSource,
         )
     }
-    // KMK <--
 
     private fun sha256Hex(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
@@ -2006,7 +1959,6 @@ object RustCoreBridge {
         }
     }
 
-    // KMK -->
     /** Indices kept by `distinctBy { url }`; null when native is unavailable. */
     fun dedupKeepIndices(urls: List<String>): List<Int>? {
         if (!isNativeLoaded || urls.isEmpty()) return null
@@ -2052,13 +2004,11 @@ object RustCoreBridge {
             ?: return null
         return result.map { it.chapterNumber to it.indices.map { i -> i.toInt() } }
     }
-    // KMK <--
 
     private val fallbackQueue = FallbackQueue()
     private val HEX_CHARS = "0123456789abcdef".toCharArray()
 
 
-    // KMK -->
     /** One settings row for [settingsNormalizeBatch]; kinds mirror `settings_rules.rs`. */
     data class SettingRow(val kind: Int, val intValue: Int = 0, val textValue: String = "")
 
@@ -2086,10 +2036,7 @@ object RustCoreBridge {
         if (!isNativeLoaded) return null
         return runCatching { rustEndpointChatUrl(base, model, key) }.getOrNull()
     }
-    // KMK <--
 
-    // KMK -->
     /** Mirrors `clamp_batch_limit` in `rust-core/src/uniffi_api.rs`. */
     private const val MAX_BATCH_LIMIT = 64
-    // KMK <--
 }
