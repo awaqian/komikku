@@ -25,3 +25,4 @@
 
 # WASM source modules are binary
 *.wasm binary
+*.onnx binary
