@@ -886,6 +886,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_merge_regions_batch(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_onnx_ocr_batch(
+    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_page_bytes_hash(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_page_hashes_batch(
@@ -1127,6 +1129,8 @@ internal object UniffiLib {
     external fun uniffi_komikku_rust_core_fn_func_library_sort_batch(`items`: RustBuffer.ByValue,`sortType`: Long,`ascending`: Byte,`tagList`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_merge_regions_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_onnx_ocr_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_page_bytes_hash(`bytes`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1548,6 +1552,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_merge_regions_batch() and 0xFFFF) != 40244) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_onnx_ocr_batch() and 0xFFFF) != 54412) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_page_bytes_hash() and 0xFFFF) != 64808) {
@@ -5323,6 +5330,163 @@ public object FfiConverterTypeMigrationSourceIdPair: FfiConverterRustBuffer<Migr
 
 
 /**
+ * One recognised block from [`onnx_ocr_batch`]. Kotlin: `OnnxOcrBlock`.
+ */
+data class OnnxOcrBlock (
+    var `rect`: RectF
+    , 
+    var `text`: kotlin.String
+    , 
+    var `confidence`: kotlin.Float
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeOnnxOcrBlock: FfiConverterRustBuffer<OnnxOcrBlock> {
+    override fun read(buf: ByteBuffer): OnnxOcrBlock {
+        return OnnxOcrBlock(
+            FfiConverterTypeRectF.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterFloat.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: OnnxOcrBlock) = (
+            FfiConverterTypeRectF.allocationSize(value.`rect`) +
+            FfiConverterString.allocationSize(value.`text`) +
+            FfiConverterFloat.allocationSize(value.`confidence`)
+    )
+
+    override fun write(value: OnnxOcrBlock, buf: ByteBuffer) {
+            FfiConverterTypeRectF.write(value.`rect`, buf)
+            FfiConverterString.write(value.`text`, buf)
+            FfiConverterFloat.write(value.`confidence`, buf)
+    }
+}
+
+
+
+/**
+ * Result row of [`onnx_ocr_batch`]. Kotlin: `OnnxOcrPageResult`.
+ * `engine` is `onnx-ppocr` on success and empty when the page failed, so the
+ * Kotlin facade can fall back to ML Kit per page.
+ */
+data class OnnxOcrPageResult (
+    var `pageIndex`: kotlin.Int
+    , 
+    var `engine`: kotlin.String
+    , 
+    var `blocks`: List<OnnxOcrBlock>
+    , 
+    var `score`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeOnnxOcrPageResult: FfiConverterRustBuffer<OnnxOcrPageResult> {
+    override fun read(buf: ByteBuffer): OnnxOcrPageResult {
+        return OnnxOcrPageResult(
+            FfiConverterInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeOnnxOcrBlock.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: OnnxOcrPageResult) = (
+            FfiConverterInt.allocationSize(value.`pageIndex`) +
+            FfiConverterString.allocationSize(value.`engine`) +
+            FfiConverterSequenceTypeOnnxOcrBlock.allocationSize(value.`blocks`) +
+            FfiConverterLong.allocationSize(value.`score`)
+    )
+
+    override fun write(value: OnnxOcrPageResult, buf: ByteBuffer) {
+            FfiConverterInt.write(value.`pageIndex`, buf)
+            FfiConverterString.write(value.`engine`, buf)
+            FfiConverterSequenceTypeOnnxOcrBlock.write(value.`blocks`, buf)
+            FfiConverterLong.write(value.`score`, buf)
+    }
+}
+
+
+
+/**
+ * One page of an [`onnx_ocr_batch`] call. Kotlin: `OnnxOcrRequest`.
+ * Model paths are plain files (app `filesDir/onnx-ocr/`); empty path = no model,
+ * which the Kotlin side treats as "fall back to ML Kit".
+ */
+data class OnnxOcrRequest (
+    var `pageIndex`: kotlin.Int
+    , 
+    var `bytes`: kotlin.ByteArray
+    , 
+    var `detModelPath`: kotlin.String
+    , 
+    var `recModelPath`: kotlin.String
+    , 
+    var `charsetPath`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeOnnxOcrRequest: FfiConverterRustBuffer<OnnxOcrRequest> {
+    override fun read(buf: ByteBuffer): OnnxOcrRequest {
+        return OnnxOcrRequest(
+            FfiConverterInt.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: OnnxOcrRequest) = (
+            FfiConverterInt.allocationSize(value.`pageIndex`) +
+            FfiConverterByteArray.allocationSize(value.`bytes`) +
+            FfiConverterString.allocationSize(value.`detModelPath`) +
+            FfiConverterString.allocationSize(value.`recModelPath`) +
+            FfiConverterString.allocationSize(value.`charsetPath`)
+    )
+
+    override fun write(value: OnnxOcrRequest, buf: ByteBuffer) {
+            FfiConverterInt.write(value.`pageIndex`, buf)
+            FfiConverterByteArray.write(value.`bytes`, buf)
+            FfiConverterString.write(value.`detModelPath`, buf)
+            FfiConverterString.write(value.`recModelPath`, buf)
+            FfiConverterString.write(value.`charsetPath`, buf)
+    }
+}
+
+
+
+/**
  * One page of a [`detect_bubbles_batch`] call. Kotlin: `PageDetectRequest`.
  */
 data class PageDetectRequest (
@@ -8924,6 +9088,90 @@ public object FfiConverterSequenceTypeMigrationSourceIdPair: FfiConverterRustBuf
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeOnnxOcrBlock: FfiConverterRustBuffer<List<OnnxOcrBlock>> {
+    override fun read(buf: ByteBuffer): List<OnnxOcrBlock> {
+        val len = buf.getInt()
+        return List<OnnxOcrBlock>(len) {
+            FfiConverterTypeOnnxOcrBlock.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<OnnxOcrBlock>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeOnnxOcrBlock.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<OnnxOcrBlock>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeOnnxOcrBlock.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeOnnxOcrPageResult: FfiConverterRustBuffer<List<OnnxOcrPageResult>> {
+    override fun read(buf: ByteBuffer): List<OnnxOcrPageResult> {
+        val len = buf.getInt()
+        return List<OnnxOcrPageResult>(len) {
+            FfiConverterTypeOnnxOcrPageResult.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<OnnxOcrPageResult>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeOnnxOcrPageResult.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<OnnxOcrPageResult>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeOnnxOcrPageResult.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeOnnxOcrRequest: FfiConverterRustBuffer<List<OnnxOcrRequest>> {
+    override fun read(buf: ByteBuffer): List<OnnxOcrRequest> {
+        val len = buf.getInt()
+        return List<OnnxOcrRequest>(len) {
+            FfiConverterTypeOnnxOcrRequest.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<OnnxOcrRequest>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeOnnxOcrRequest.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<OnnxOcrRequest>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeOnnxOcrRequest.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypePageDetectRequest: FfiConverterRustBuffer<List<PageDetectRequest>> {
     override fun read(buf: ByteBuffer): List<PageDetectRequest> {
         val len = buf.getInt()
@@ -11265,6 +11513,24 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
     
         
         FfiConverterSequenceTypeBatchOcrMergeRequest.lower(`requests`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * On-device ONNX OCR (PP-OCR det+rec via tract) for a batch of pages: the ML Kit
+         * replacement. A page whose models are missing or whose inference fails comes
+         * back with an empty `engine`, which is the Kotlin side's cue to fall back to
+         * ML Kit for that page. Page images never leave the device; only the recognised
+         * text crosses to the translator, exactly like the ML Kit path.
+         */ fun `onnxOcrBatch`(`requests`: List<OnnxOcrRequest>): List<OnnxOcrPageResult> {
+            return FfiConverterSequenceTypeOnnxOcrPageResult.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_onnx_ocr_batch(
+    
+        
+        FfiConverterSequenceTypeOnnxOcrRequest.lower(`requests`),_status)
 }
     )
     }

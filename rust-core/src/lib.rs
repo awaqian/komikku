@@ -79,3 +79,4 @@ pub mod wasm_source;
 pub mod comicinfo;
 pub mod epub;
 // KMK Wave 4 <--
+pub mod onnx_ocr;

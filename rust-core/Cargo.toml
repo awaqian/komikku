@@ -23,11 +23,14 @@ test = false
 required-features = ["cli"]
 
 [features]
-default = ["backup-codec", "wasm-host"]
+default = ["backup-codec", "wasm-host", "onnx-ocr"]
 uniffi = ["backup-codec"]
 backup-codec = ["dep:aes-gcm", "dep:argon2", "dep:getrandom"]
 # Pure-Rust WASM interpreter for source modules (no JIT: Android-safe, arm64).
 wasm-host = ["dep:wasmi"]
+# Pure-Rust ONNX runtime for the OCR replacement of ML Kit (PP-OCR det+rec).
+# No extra native .so in the APK; models are plain files in app filesDir.
+onnx-ocr = ["dep:tract-onnx"]
 # Opt-in only: `cli` drags in `uniffi/cli` (clap + camino) for the binding
 # generator binary. The shipped cdylib must not link it.
 cli = ["uniffi/cli"]
@@ -52,6 +55,7 @@ wasmi = { version = "0.47", optional = true, default-features = false, features 
 # WebView replacement: Rust HTTP client (rustls, no OpenSSL). The JS engine
 # is in-tree (web_client::js) so the APK gains no JS-engine dependency tree.
 ureq = { version = "2.12", default-features = false, features = ["tls", "gzip"] }
+tract-onnx = { version = "0.21", optional = true }
 
 [dev-dependencies]
 proptest = "1.12"
