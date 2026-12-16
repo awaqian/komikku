@@ -25,6 +25,8 @@ import eu.kanade.presentation.library.components.LibraryToolbarTitle
 import eu.kanade.presentation.manga.DownloadAction
 import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.core.rust.RustCoreBridge
+import eu.kanade.tachiyomi.core.rust.uniffi.LibraryFilterConfig
+import eu.kanade.tachiyomi.core.rust.uniffi.LibraryFilterItem
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -531,6 +533,74 @@ class LibraryScreenModel(
             val isIncluded = includedCategories.isEmpty() || includedCategories.all { it in mangaCategories }
 
             !isExcluded && isIncluded
+        }
+        // KMK <--
+
+        // KMK -->
+        // Whole-list Rust filter in one crossing; null (native absent or
+        // error) falls through to the Kotlin predicates below unchanged.
+        val rustKeptIds = run {
+            val records = ArrayList<LibraryFilterItem>(size)
+            for (item in this) {
+                val manga = item.libraryManga.manga
+                records += LibraryFilterItem(
+                    id = item.id,
+                    title = manga.title,
+                    author = manga.author,
+                    artist = manga.artist,
+                    description = manga.description,
+                    genre = manga.genre.orEmpty(),
+                    sourceId = manga.source,
+                    sourceName = item.source?.name,
+                    status = manga.status,
+                    categories = item.libraryManga.categories,
+                    trackerIds = trackMap[item.id].orEmpty().map { it.trackerId },
+                    trackStatuses = emptyList(),
+                    trackLabels = emptyList(),
+                    searchTags = emptyList(),
+                    searchTitles = emptyList(),
+                    downloaded = if (filterDownloaded == TriState.DISABLED) {
+                        false
+                    } else {
+                        filterFnDownloaded(item)
+                    },
+                    unreadCount = item.libraryManga.unreadCount,
+                    hasStarted = item.libraryManga.hasStarted,
+                    hasBookmarks = item.libraryManga.hasBookmarks,
+                    fetchInterval = manga.fetchInterval.toLong(),
+                    lewd = manga.isLewd(),
+                    lastRead = item.libraryManga.lastRead,
+                    lastUpdate = manga.lastUpdate,
+                    totalChapters = item.libraryManga.totalChapters,
+                    latestUpload = item.libraryManga.latestUpload,
+                    chapterFetchedAt = item.libraryManga.chapterFetchedAt,
+                    dateAdded = manga.dateAdded,
+                    trackerScore = null,
+                )
+            }
+            RustCoreBridge.libraryFilterBatch(
+                records,
+                LibraryFilterConfig(
+                    filterDownloaded = filterDownloaded.ordinal,
+                    filterUnread = filterUnread.ordinal,
+                    filterStarted = filterStarted.ordinal,
+                    filterBookmarked = filterBookmarked.ordinal,
+                    filterCompleted = filterCompleted.ordinal,
+                    filterIntervalCustom = filterIntervalCustom.ordinal,
+                    filterLewd = filterLewd.ordinal,
+                    skipOutsideReleasePeriod = skipOutsideReleasePeriod,
+                    includedTrackers = includedTracks,
+                    excludedTrackers = excludedTracks,
+                    trackingLoggedIn = !isNotLoggedInAnyTrack,
+                    filterCategories = filterCategories,
+                    includedCategories = includedCategories.toList(),
+                    excludedCategories = excludedCategories.toList(),
+                ),
+            )
+        }
+        if (rustKeptIds != null) {
+            val kept = rustKeptIds.toHashSet()
+            return fastFilter { it.id in kept }
         }
         // KMK <--
 

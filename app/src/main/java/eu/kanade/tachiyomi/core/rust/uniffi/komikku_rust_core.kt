@@ -840,6 +840,14 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_layout_bubbles_batch(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_library_filter_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_library_group_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_library_search_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_library_sort_batch(
+    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_merge_regions_batch(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_page_bytes_hash(
@@ -1011,6 +1019,14 @@ internal object UniffiLib {
     external fun uniffi_komikku_rust_core_fn_func_layout_bubbles(`bubbles`: RustBuffer.ByValue,`viewportWidthDp`: Int,`viewportHeightDp`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_layout_bubbles_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_library_filter_batch(`items`: RustBuffer.ByValue,`config`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_library_group_batch(`items`: RustBuffer.ByValue,`groupType`: Int,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_library_search_batch(`items`: RustBuffer.ByValue,`components`: RustBuffer.ByValue,`checkGenre`: Byte,`hasTrackServices`: Byte,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_library_sort_batch(`items`: RustBuffer.ByValue,`sortType`: Long,`ascending`: Byte,`tagList`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_merge_regions_batch(`requests`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1339,6 +1355,18 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_layout_bubbles_batch() and 0xFFFF) != 9275) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_library_filter_batch() and 0xFFFF) != 4471) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_library_group_batch() and 0xFFFF) != 45474) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_library_search_batch() and 0xFFFF) != 60920) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_library_sort_batch() and 0xFFFF) != 10627) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_merge_regions_batch() and 0xFFFF) != 40244) {
@@ -3274,6 +3302,422 @@ public object FfiConverterTypeLibraryChapterStats: FfiConverterRustBuffer<Librar
 
 
 /**
+ * Filter settings of one `applyFilters` pass.
+ */
+data class LibraryFilterConfig (
+    var `filterDownloaded`: kotlin.Int
+    , 
+    var `filterUnread`: kotlin.Int
+    , 
+    var `filterStarted`: kotlin.Int
+    , 
+    var `filterBookmarked`: kotlin.Int
+    , 
+    var `filterCompleted`: kotlin.Int
+    , 
+    var `filterIntervalCustom`: kotlin.Int
+    , 
+    var `filterLewd`: kotlin.Int
+    , 
+    var `skipOutsideReleasePeriod`: kotlin.Boolean
+    , 
+    /**
+     * Empty means no tracker logged in: tracking filter is ignored.
+     */
+    var `includedTrackers`: List<kotlin.Long>
+    , 
+    var `excludedTrackers`: List<kotlin.Long>
+    , 
+    var `trackingLoggedIn`: kotlin.Boolean
+    , 
+    var `filterCategories`: kotlin.Boolean
+    , 
+    var `includedCategories`: List<kotlin.Long>
+    , 
+    var `excludedCategories`: List<kotlin.Long>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLibraryFilterConfig: FfiConverterRustBuffer<LibraryFilterConfig> {
+    override fun read(buf: ByteBuffer): LibraryFilterConfig {
+        return LibraryFilterConfig(
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceLong.read(buf),
+            FfiConverterSequenceLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceLong.read(buf),
+            FfiConverterSequenceLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LibraryFilterConfig) = (
+            FfiConverterInt.allocationSize(value.`filterDownloaded`) +
+            FfiConverterInt.allocationSize(value.`filterUnread`) +
+            FfiConverterInt.allocationSize(value.`filterStarted`) +
+            FfiConverterInt.allocationSize(value.`filterBookmarked`) +
+            FfiConverterInt.allocationSize(value.`filterCompleted`) +
+            FfiConverterInt.allocationSize(value.`filterIntervalCustom`) +
+            FfiConverterInt.allocationSize(value.`filterLewd`) +
+            FfiConverterBoolean.allocationSize(value.`skipOutsideReleasePeriod`) +
+            FfiConverterSequenceLong.allocationSize(value.`includedTrackers`) +
+            FfiConverterSequenceLong.allocationSize(value.`excludedTrackers`) +
+            FfiConverterBoolean.allocationSize(value.`trackingLoggedIn`) +
+            FfiConverterBoolean.allocationSize(value.`filterCategories`) +
+            FfiConverterSequenceLong.allocationSize(value.`includedCategories`) +
+            FfiConverterSequenceLong.allocationSize(value.`excludedCategories`)
+    )
+
+    override fun write(value: LibraryFilterConfig, buf: ByteBuffer) {
+            FfiConverterInt.write(value.`filterDownloaded`, buf)
+            FfiConverterInt.write(value.`filterUnread`, buf)
+            FfiConverterInt.write(value.`filterStarted`, buf)
+            FfiConverterInt.write(value.`filterBookmarked`, buf)
+            FfiConverterInt.write(value.`filterCompleted`, buf)
+            FfiConverterInt.write(value.`filterIntervalCustom`, buf)
+            FfiConverterInt.write(value.`filterLewd`, buf)
+            FfiConverterBoolean.write(value.`skipOutsideReleasePeriod`, buf)
+            FfiConverterSequenceLong.write(value.`includedTrackers`, buf)
+            FfiConverterSequenceLong.write(value.`excludedTrackers`, buf)
+            FfiConverterBoolean.write(value.`trackingLoggedIn`, buf)
+            FfiConverterBoolean.write(value.`filterCategories`, buf)
+            FfiConverterSequenceLong.write(value.`includedCategories`, buf)
+            FfiConverterSequenceLong.write(value.`excludedCategories`, buf)
+    }
+}
+
+
+
+/**
+ * One library row. Kotlin: `LibraryFilterItem`.
+ */
+data class LibraryFilterItem (
+    var `id`: kotlin.Long
+    , 
+    var `title`: kotlin.String
+    , 
+    var `author`: kotlin.String?
+    , 
+    var `artist`: kotlin.String?
+    , 
+    var `description`: kotlin.String?
+    , 
+    var `genre`: List<kotlin.String>
+    , 
+    var `sourceId`: kotlin.Long
+    , 
+    var `sourceName`: kotlin.String?
+    , 
+    var `status`: kotlin.Long
+    , 
+    var `categories`: List<kotlin.Long>
+    , 
+    var `trackerIds`: List<kotlin.Long>
+    , 
+    var `trackStatuses`: List<kotlin.Int>
+    , 
+    /**
+     * Localized tracker name/status strings for text search (`filterTracks`).
+     */
+    var `trackLabels`: List<kotlin.String>
+    , 
+    var `searchTags`: List<LibrarySearchTag>
+    , 
+    var `searchTitles`: List<kotlin.String>
+    , 
+    var `downloaded`: kotlin.Boolean
+    , 
+    var `unreadCount`: kotlin.Long
+    , 
+    var `hasStarted`: kotlin.Boolean
+    , 
+    var `hasBookmarks`: kotlin.Boolean
+    , 
+    var `fetchInterval`: kotlin.Long
+    , 
+    var `lewd`: kotlin.Boolean
+    , 
+    var `lastRead`: kotlin.Long
+    , 
+    var `lastUpdate`: kotlin.Long
+    , 
+    var `totalChapters`: kotlin.Long
+    , 
+    var `latestUpload`: kotlin.Long
+    , 
+    var `chapterFetchedAt`: kotlin.Long
+    , 
+    var `dateAdded`: kotlin.Long
+    , 
+    /**
+     * Mean 10-point tracker score; `None` sorts as -1.0 like Kotlin.
+     */
+    var `trackerScore`: kotlin.Double?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLibraryFilterItem: FfiConverterRustBuffer<LibraryFilterItem> {
+    override fun read(buf: ByteBuffer): LibraryFilterItem {
+        return LibraryFilterItem(
+            FfiConverterLong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterSequenceLong.read(buf),
+            FfiConverterSequenceLong.read(buf),
+            FfiConverterSequenceInt.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceTypeLibrarySearchTag.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterOptionalDouble.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LibraryFilterItem) = (
+            FfiConverterLong.allocationSize(value.`id`) +
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterOptionalString.allocationSize(value.`author`) +
+            FfiConverterOptionalString.allocationSize(value.`artist`) +
+            FfiConverterOptionalString.allocationSize(value.`description`) +
+            FfiConverterSequenceString.allocationSize(value.`genre`) +
+            FfiConverterLong.allocationSize(value.`sourceId`) +
+            FfiConverterOptionalString.allocationSize(value.`sourceName`) +
+            FfiConverterLong.allocationSize(value.`status`) +
+            FfiConverterSequenceLong.allocationSize(value.`categories`) +
+            FfiConverterSequenceLong.allocationSize(value.`trackerIds`) +
+            FfiConverterSequenceInt.allocationSize(value.`trackStatuses`) +
+            FfiConverterSequenceString.allocationSize(value.`trackLabels`) +
+            FfiConverterSequenceTypeLibrarySearchTag.allocationSize(value.`searchTags`) +
+            FfiConverterSequenceString.allocationSize(value.`searchTitles`) +
+            FfiConverterBoolean.allocationSize(value.`downloaded`) +
+            FfiConverterLong.allocationSize(value.`unreadCount`) +
+            FfiConverterBoolean.allocationSize(value.`hasStarted`) +
+            FfiConverterBoolean.allocationSize(value.`hasBookmarks`) +
+            FfiConverterLong.allocationSize(value.`fetchInterval`) +
+            FfiConverterBoolean.allocationSize(value.`lewd`) +
+            FfiConverterLong.allocationSize(value.`lastRead`) +
+            FfiConverterLong.allocationSize(value.`lastUpdate`) +
+            FfiConverterLong.allocationSize(value.`totalChapters`) +
+            FfiConverterLong.allocationSize(value.`latestUpload`) +
+            FfiConverterLong.allocationSize(value.`chapterFetchedAt`) +
+            FfiConverterLong.allocationSize(value.`dateAdded`) +
+            FfiConverterOptionalDouble.allocationSize(value.`trackerScore`)
+    )
+
+    override fun write(value: LibraryFilterItem, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`id`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterOptionalString.write(value.`author`, buf)
+            FfiConverterOptionalString.write(value.`artist`, buf)
+            FfiConverterOptionalString.write(value.`description`, buf)
+            FfiConverterSequenceString.write(value.`genre`, buf)
+            FfiConverterLong.write(value.`sourceId`, buf)
+            FfiConverterOptionalString.write(value.`sourceName`, buf)
+            FfiConverterLong.write(value.`status`, buf)
+            FfiConverterSequenceLong.write(value.`categories`, buf)
+            FfiConverterSequenceLong.write(value.`trackerIds`, buf)
+            FfiConverterSequenceInt.write(value.`trackStatuses`, buf)
+            FfiConverterSequenceString.write(value.`trackLabels`, buf)
+            FfiConverterSequenceTypeLibrarySearchTag.write(value.`searchTags`, buf)
+            FfiConverterSequenceString.write(value.`searchTitles`, buf)
+            FfiConverterBoolean.write(value.`downloaded`, buf)
+            FfiConverterLong.write(value.`unreadCount`, buf)
+            FfiConverterBoolean.write(value.`hasStarted`, buf)
+            FfiConverterBoolean.write(value.`hasBookmarks`, buf)
+            FfiConverterLong.write(value.`fetchInterval`, buf)
+            FfiConverterBoolean.write(value.`lewd`, buf)
+            FfiConverterLong.write(value.`lastRead`, buf)
+            FfiConverterLong.write(value.`lastUpdate`, buf)
+            FfiConverterLong.write(value.`totalChapters`, buf)
+            FfiConverterLong.write(value.`latestUpload`, buf)
+            FfiConverterLong.write(value.`chapterFetchedAt`, buf)
+            FfiConverterLong.write(value.`dateAdded`, buf)
+            FfiConverterOptionalDouble.write(value.`trackerScore`, buf)
+    }
+}
+
+
+
+data class LibraryGroupBucket (
+    var `key`: kotlin.Long
+    , 
+    var `ids`: List<kotlin.Long>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLibraryGroupBucket: FfiConverterRustBuffer<LibraryGroupBucket> {
+    override fun read(buf: ByteBuffer): LibraryGroupBucket {
+        return LibraryGroupBucket(
+            FfiConverterLong.read(buf),
+            FfiConverterSequenceLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LibraryGroupBucket) = (
+            FfiConverterLong.allocationSize(value.`key`) +
+            FfiConverterSequenceLong.allocationSize(value.`ids`)
+    )
+
+    override fun write(value: LibraryGroupBucket, buf: ByteBuffer) {
+            FfiConverterLong.write(value.`key`, buf)
+            FfiConverterSequenceLong.write(value.`ids`, buf)
+    }
+}
+
+
+
+/**
+ * One parsed search component (`Text` or `Namespace` from exh search).
+ */
+data class LibraryQueryComponent (
+    var `excluded`: kotlin.Boolean
+    , 
+    /**
+     * True for a namespace component, false for plain text.
+     */
+    var `isNamespace`: kotlin.Boolean
+    , 
+    var `text`: kotlin.String
+    , 
+    var `namespace`: kotlin.String
+    , 
+    var `tag`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLibraryQueryComponent: FfiConverterRustBuffer<LibraryQueryComponent> {
+    override fun read(buf: ByteBuffer): LibraryQueryComponent {
+        return LibraryQueryComponent(
+            FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LibraryQueryComponent) = (
+            FfiConverterBoolean.allocationSize(value.`excluded`) +
+            FfiConverterBoolean.allocationSize(value.`isNamespace`) +
+            FfiConverterString.allocationSize(value.`text`) +
+            FfiConverterString.allocationSize(value.`namespace`) +
+            FfiConverterOptionalString.allocationSize(value.`tag`)
+    )
+
+    override fun write(value: LibraryQueryComponent, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`excluded`, buf)
+            FfiConverterBoolean.write(value.`isNamespace`, buf)
+            FfiConverterString.write(value.`text`, buf)
+            FfiConverterString.write(value.`namespace`, buf)
+            FfiConverterOptionalString.write(value.`tag`, buf)
+    }
+}
+
+
+
+data class LibrarySearchTag (
+    var `namespace`: kotlin.String?
+    , 
+    var `name`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLibrarySearchTag: FfiConverterRustBuffer<LibrarySearchTag> {
+    override fun read(buf: ByteBuffer): LibrarySearchTag {
+        return LibrarySearchTag(
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LibrarySearchTag) = (
+            FfiConverterOptionalString.allocationSize(value.`namespace`) +
+            FfiConverterString.allocationSize(value.`name`)
+    )
+
+    override fun write(value: LibrarySearchTag, buf: ByteBuffer) {
+            FfiConverterOptionalString.write(value.`namespace`, buf)
+            FfiConverterString.write(value.`name`, buf)
+    }
+}
+
+
+
+/**
  * One luma image for the batch perceptual hash.
  */
 data class LumaImageInput (
@@ -5052,6 +5496,38 @@ public object FfiConverterOptionalLong: FfiConverterRustBuffer<kotlin.Long?> {
 /**
  * @suppress
  */
+public object FfiConverterOptionalDouble: FfiConverterRustBuffer<kotlin.Double?> {
+    override fun read(buf: ByteBuffer): kotlin.Double? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterDouble.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Double?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterDouble.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Double?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterDouble.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
     override fun read(buf: ByteBuffer): kotlin.String? {
         if (buf.get().toInt() == 0) {
@@ -5294,6 +5770,34 @@ public object FfiConverterSequenceUInt: FfiConverterRustBuffer<List<kotlin.UInt>
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterUInt.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceInt: FfiConverterRustBuffer<List<kotlin.Int>> {
+    override fun read(buf: ByteBuffer): List<kotlin.Int> {
+        val len = buf.getInt()
+        return List<kotlin.Int>(len) {
+            FfiConverterInt.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.Int>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterInt.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.Int>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterInt.write(it, buf)
         }
     }
 }
@@ -6162,6 +6666,118 @@ public object FfiConverterSequenceTypeLibraryChapterCount: FfiConverterRustBuffe
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeLibraryChapterCount.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeLibraryFilterItem: FfiConverterRustBuffer<List<LibraryFilterItem>> {
+    override fun read(buf: ByteBuffer): List<LibraryFilterItem> {
+        val len = buf.getInt()
+        return List<LibraryFilterItem>(len) {
+            FfiConverterTypeLibraryFilterItem.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<LibraryFilterItem>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeLibraryFilterItem.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<LibraryFilterItem>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeLibraryFilterItem.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeLibraryGroupBucket: FfiConverterRustBuffer<List<LibraryGroupBucket>> {
+    override fun read(buf: ByteBuffer): List<LibraryGroupBucket> {
+        val len = buf.getInt()
+        return List<LibraryGroupBucket>(len) {
+            FfiConverterTypeLibraryGroupBucket.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<LibraryGroupBucket>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeLibraryGroupBucket.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<LibraryGroupBucket>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeLibraryGroupBucket.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeLibraryQueryComponent: FfiConverterRustBuffer<List<LibraryQueryComponent>> {
+    override fun read(buf: ByteBuffer): List<LibraryQueryComponent> {
+        val len = buf.getInt()
+        return List<LibraryQueryComponent>(len) {
+            FfiConverterTypeLibraryQueryComponent.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<LibraryQueryComponent>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeLibraryQueryComponent.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<LibraryQueryComponent>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeLibraryQueryComponent.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeLibrarySearchTag: FfiConverterRustBuffer<List<LibrarySearchTag>> {
+    override fun read(buf: ByteBuffer): List<LibrarySearchTag> {
+        val len = buf.getInt()
+        return List<LibrarySearchTag>(len) {
+            FfiConverterTypeLibrarySearchTag.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<LibrarySearchTag>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeLibrarySearchTag.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<LibrarySearchTag>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeLibrarySearchTag.write(it, buf)
         }
     }
 }
@@ -8129,6 +8745,70 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
     
         
         FfiConverterSequenceTypePageLayoutRequest.lower(`requests`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Whole-library filter in one crossing; ids kept, order preserved.
+         */ fun `libraryFilterBatch`(`items`: List<LibraryFilterItem>, `config`: LibraryFilterConfig): List<kotlin.Long> {
+            return FfiConverterSequenceLong.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_library_filter_batch(
+    
+        
+        FfiConverterSequenceTypeLibraryFilterItem.lower(`items`),
+        FfiConverterTypeLibraryFilterConfig.lower(`config`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Whole-library grouping in one crossing.
+         */ fun `libraryGroupBatch`(`items`: List<LibraryFilterItem>, `groupType`: kotlin.Int): List<LibraryGroupBucket> {
+            return FfiConverterSequenceTypeLibraryGroupBucket.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_library_group_batch(
+    
+        
+        FfiConverterSequenceTypeLibraryFilterItem.lower(`items`),
+        FfiConverterInt.lower(`groupType`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Whole-library text/namespace search in one crossing.
+         */ fun `librarySearchBatch`(`items`: List<LibraryFilterItem>, `components`: List<LibraryQueryComponent>, `checkGenre`: kotlin.Boolean, `hasTrackServices`: kotlin.Boolean): List<kotlin.Long> {
+            return FfiConverterSequenceLong.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_library_search_batch(
+    
+        
+        FfiConverterSequenceTypeLibraryFilterItem.lower(`items`),
+        FfiConverterSequenceTypeLibraryQueryComponent.lower(`components`),
+        FfiConverterBoolean.lower(`checkGenre`),
+        FfiConverterBoolean.lower(`hasTrackServices`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Whole-library sort in one crossing; ids in display order.
+         */ fun `librarySortBatch`(`items`: List<LibraryFilterItem>, `sortType`: kotlin.Long, `ascending`: kotlin.Boolean, `tagList`: List<kotlin.String>): List<kotlin.Long> {
+            return FfiConverterSequenceLong.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_library_sort_batch(
+    
+        
+        FfiConverterSequenceTypeLibraryFilterItem.lower(`items`),
+        FfiConverterLong.lower(`sortType`),
+        FfiConverterBoolean.lower(`ascending`),
+        FfiConverterSequenceString.lower(`tagList`),_status)
 }
     )
     }

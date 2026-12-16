@@ -70,6 +70,14 @@ import eu.kanade.tachiyomi.core.rust.uniffi.SettingInput as UniFfiSettingInput
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiEndpointChatUrl as rustEndpointChatUrl
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiSettingsNormalizeBatch as rustSettingsNormalizeBatch
 // KMK <--
+import eu.kanade.tachiyomi.core.rust.uniffi.LibraryFilterConfig as UniFfiLibraryFilterConfig
+import eu.kanade.tachiyomi.core.rust.uniffi.LibraryFilterItem as UniFfiLibraryFilterItem
+import eu.kanade.tachiyomi.core.rust.uniffi.LibraryGroupBucket as UniFfiLibraryGroupBucket
+import eu.kanade.tachiyomi.core.rust.uniffi.LibraryQueryComponent as UniFfiLibraryQueryComponent
+import eu.kanade.tachiyomi.core.rust.uniffi.libraryFilterBatch as rustLibraryFilterBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.libraryGroupBatch as rustLibraryGroupBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.librarySearchBatch as rustLibrarySearchBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.librarySortBatch as rustLibrarySortBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubbles as rustLayoutBubbles
 import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubblesBatch as rustLayoutBubblesBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.mergeRegionsBatch as rustMergeRegionsBatch
@@ -1492,6 +1500,50 @@ object RustCoreBridge {
         }.getOrNull() ?: return null
         if (result.size != tracks.size || result.any { it.isEmpty() }) return null
         return result.map { pairs -> pairs.map { it.name to it.value } }
+     * Whole-library filter in one native call; ids kept, order preserved.
+     * Null when native is unavailable so the caller runs the Kotlin filter.
+     */
+    fun libraryFilterBatch(
+        items: List<UniFfiLibraryFilterItem>,
+        config: UniFfiLibraryFilterConfig,
+    ): List<Long>? {
+        if (!isNativeLoaded || items.isEmpty()) return null
+        return runCatching { rustLibraryFilterBatch(items, config) }.getOrNull()
+    }
+
+    /** Whole-library search in one native call; null means Kotlin fallback. */
+    fun librarySearchBatch(
+        items: List<UniFfiLibraryFilterItem>,
+        components: List<UniFfiLibraryQueryComponent>,
+        checkGenre: Boolean,
+        hasTrackServices: Boolean,
+    ): List<Long>? {
+        if (!isNativeLoaded || items.isEmpty()) return null
+        return runCatching {
+            rustLibrarySearchBatch(items, components, checkGenre, hasTrackServices)
+        }.getOrNull()
+    }
+
+    /** Whole-library sort in one native call; null means Kotlin fallback. */
+    fun librarySortBatch(
+        items: List<UniFfiLibraryFilterItem>,
+        sortType: Long,
+        ascending: Boolean,
+        tagList: List<String>,
+    ): List<Long>? {
+        if (!isNativeLoaded || items.isEmpty()) return null
+        return runCatching { rustLibrarySortBatch(items, sortType, ascending, tagList) }
+            .getOrNull()
+            ?.takeIf { it.size == items.size }
+    }
+
+    /** Whole-library grouping in one native call; null means Kotlin fallback. */
+    fun libraryGroupBatch(
+        items: List<UniFfiLibraryFilterItem>,
+        groupType: Int,
+    ): List<UniFfiLibraryGroupBucket>? {
+        if (!isNativeLoaded || items.isEmpty()) return null
+        return runCatching { rustLibraryGroupBatch(items, groupType) }.getOrNull()
     }
     // KMK <--
 
