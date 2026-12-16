@@ -2175,7 +2175,6 @@ object RustCoreBridge {
         return runCatching { rustEndpointChatUrl(base, model, key) }.getOrNull()
     }
 
-
     // KMK -->
     /**
      * Decode sample-size/split plan for a whole page list in one crossing.
