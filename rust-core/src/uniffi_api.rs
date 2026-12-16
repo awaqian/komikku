@@ -2860,3 +2860,42 @@ mod archive_batch_tests {
     }
 }
 // KMK <--
+
+// KMK --> export/import sector exports
+/// Import-preview summary of one backup payload (export_proto).
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct BackupSummaryRecord {
+    pub manga_count: u32,
+    pub category_count: u32,
+    pub source_count: u32,
+    pub preference_count: u32,
+    pub extension_store_count: u32,
+    pub saved_search_count: u32,
+    pub feed_count: u32,
+    pub chapter_count: u32,
+    pub unknown_field_count: u32,
+    pub manga_titles: Vec<String>,
+    pub error: String,
+}
+
+/// Summarizes every backup payload in one bridge crossing.
+#[uniffi::export]
+pub fn ffi_backup_summarize_batch(payloads: Vec<Vec<u8>>) -> Vec<BackupSummaryRecord> {
+    crate::export_proto::summarize_backup_batch(&payloads)
+        .into_iter()
+        .map(|s| BackupSummaryRecord {
+            manga_count: s.manga_count,
+            category_count: s.category_count,
+            source_count: s.source_count,
+            preference_count: s.preference_count,
+            extension_store_count: s.extension_store_count,
+            saved_search_count: s.saved_search_count,
+            feed_count: s.feed_count,
+            chapter_count: s.chapter_count,
+            unknown_field_count: s.unknown_field_count,
+            manga_titles: s.manga_titles,
+            error: s.error,
+        })
+        .collect()
+}
+// KMK <--
