@@ -3393,3 +3393,56 @@ pub fn ffi_wasm_source_manifest(module_bytes: Vec<u8>) -> String {
     crate::wasm_source::wasm_source_manifest(&module_bytes)
 }
 // KMK full100-wasm <--
+// KMK --> webview sector: Rust HTTP client + cookie jar + JS engine
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct WebFetchRecord {
+    pub status: i32,
+    pub final_url: String,
+    pub body: Vec<u8>,
+    pub set_cookies: Vec<String>,
+    pub cookies_json: String,
+    /// 0 none, 1 Cloudflare browser, 2 interactive login, 3 bot wall.
+    pub challenge: i32,
+    pub error: String,
+}
+
+/// Fetch a source page in Rust (ureq/rustls + cookie jar). Challenge != 0
+/// means Kotlin should fall back to WebView (interactive login / real
+/// browser challenge only).
+#[uniffi::export]
+pub fn web_fetch(url: String, user_agent: String, cookies_json: String) -> WebFetchRecord {
+    let result = crate::web_client::web_fetch(
+        &url,
+        &user_agent,
+        &std::collections::BTreeMap::new(),
+        &cookies_json,
+    );
+    WebFetchRecord {
+        status: result.status as i32,
+        final_url: result.final_url,
+        body: result.body,
+        set_cookies: result.set_cookies,
+        cookies_json: result.cookies_json,
+        challenge: result.challenge.code(),
+        error: result.error,
+    }
+}
+
+/// Evaluate a light JS decoder/token script in the embedded Boa engine.
+/// Empty string on error; callers fall back to their Kotlin path.
+#[uniffi::export]
+pub fn web_eval_js(script: String) -> String {
+    crate::web_client::eval_js(&script).unwrap_or_default()
+}
+
+/// Classify a response without fetching: 0 none, 1 Cloudflare browser,
+/// 2 interactive login, 3 bot wall.
+#[uniffi::export]
+pub fn web_classify_challenge(status: i32, cf_mitigated: String, body: Vec<u8>) -> i32 {
+    let mut headers = std::collections::BTreeMap::new();
+    if !cf_mitigated.is_empty() {
+        headers.insert("cf-mitigated".to_string(), cf_mitigated);
+    }
+    crate::web_client::classify_challenge(status.max(0) as u16, &headers, &body).code()
+}
+// KMK <-- webview sector
