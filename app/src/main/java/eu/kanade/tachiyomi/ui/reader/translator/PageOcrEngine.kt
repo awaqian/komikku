@@ -14,15 +14,23 @@ import eu.kanade.tachiyomi.core.rust.RustDetectRequest
 import eu.kanade.tachiyomi.core.rust.RustImageDecodeRequest
 import eu.kanade.tachiyomi.core.rust.RustNormalizedRect
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.io.File
 import kotlin.coroutines.resume
 
 /**
  * On-device comic OCR pipeline:
  * 1. Rust core detects candidate speech-bubble regions quickly.
- * 2. ML Kit Text Recognition runs locally (Japanese / Korean / Chinese / Latin fallback)
- *    to extract text lines and cluster them inside detected bubbles (or form standalone boxes).
+ * 2. ONNX OCR in the Rust core (PP-OCR det+rec via tract, models in
+ *    `filesDir/onnx-ocr/`) recognises the page when its model files are present.
+ * 3. ML Kit Text Recognition (Japanese / Korean / Chinese / Latin fallback) is the
+ *    fallback when ONNX models are absent or find no text.
+ * Either way only recognised text leaves this class; page images stay on-device.
  */
-class PageOcrEngine {
+class PageOcrEngine(
+    // KMK -->
+    private val onnxModelDir: File? = null,
+    // KMK <--
+) {
 
     /**
      * Engine order for the sweep. `mlkit-ja` first because Japanese is the dominant comic script.
@@ -65,6 +73,33 @@ class PageOcrEngine {
                 ),
             ),
         )[pageIndex].orEmpty()
+        // KMK <--
+
+        // KMK -->
+        // ONNX OCR first (Rust core, PP-OCR det+rec): used when the model files
+        // exist in filesDir/onnx-ocr/ and it finds text. Missing models, a native
+        // failure, or an empty result all fall through to the ML Kit sweep below,
+        // so behaviour without models is exactly what it was before.
+        val onnxBlocks = onnxModelDir?.let { dir ->
+            val det = File(dir, "det.onnx")
+            val rec = File(dir, "rec.onnx")
+            val charset = File(dir, "dict.txt")
+            if (det.isFile && rec.isFile && charset.isFile) {
+                RustCoreBridge.onnxOcrPage(
+                    pageIndex = pageIndex,
+                    bytes = imageBytes,
+                    detModelPath = det.absolutePath,
+                    recModelPath = rec.absolutePath,
+                    charsetPath = charset.absolutePath,
+                )
+            } else {
+                null
+            }
+        }
+        if (!onnxBlocks.isNullOrEmpty()) {
+            val blocks = onnxBlocks.map { it.rect.clamped() to it.text }
+            return "onnx-ppocr" to OcrRegionMerger.merge(bubbleCandidates, blocks, rtlReadingOrder)
+        }
         // KMK <--
 
         val opts = BitmapFactory.Options().apply {

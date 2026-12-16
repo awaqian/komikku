@@ -38,6 +38,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.LibraryGroupBucket as UniFfiLibraryG
 import eu.kanade.tachiyomi.core.rust.uniffi.LibraryQueryComponent as UniFfiLibraryQueryComponent
 import eu.kanade.tachiyomi.core.rust.uniffi.LumaImageInput as UniFfiLumaImageInput
 import eu.kanade.tachiyomi.core.rust.uniffi.MigrationSourceIdPair as UniFfiMigrationSourceIdPair
+import eu.kanade.tachiyomi.core.rust.uniffi.OnnxOcrRequest as UniFfiOnnxOcrRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.PageDetectRequest as UniFfiPageDetectRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.PageKeyRequest as UniFfiPageKeyRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.PageLayoutRequest as UniFfiPageLayoutRequest
@@ -105,6 +106,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.libraryGroupBatch as rustLibraryGrou
 import eu.kanade.tachiyomi.core.rust.uniffi.librarySearchBatch as rustLibrarySearchBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.librarySortBatch as rustLibrarySortBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.mergeRegionsBatch as rustMergeRegionsBatch
+import eu.kanade.tachiyomi.core.rust.uniffi.onnxOcrBatch as rustOnnxOcrBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.pageBytesHash as rustPageBytesHash
 import eu.kanade.tachiyomi.core.rust.uniffi.pageHashesBatch as rustPageHashesBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.placeOverlaysBatch as rustPlaceOverlaysBatch
@@ -377,6 +379,13 @@ data class RustOcrRegion(
     val id: String,
     val rect: RustNormalizedRect,
     val text: String,
+)
+
+/** One recognised block from [RustCoreBridge.onnxOcrPage] (ONNX OCR, ML Kit replacement). */
+data class RustOnnxOcrBlock(
+    val rect: RustNormalizedRect,
+    val text: String,
+    val confidence: Float,
 )
 /** One chapter candidate for the sync enqueue planners. */
 data class RustEnqueueCandidate(
@@ -1354,6 +1363,40 @@ object RustCoreBridge {
                 }
         }
         return placed.takeIf { valid }
+    }
+
+    /**
+     * On-device ONNX OCR (PP-OCR det+rec in the Rust core) for one page: the
+     * ML Kit replacement. Model files are plain paths under app filesDir so
+     * model bytes never cross the bridge. Returns null when native is absent,
+     * the models are missing, or inference fails — the caller then falls back
+     * to ML Kit for that page. An empty list is a real "no text found" result.
+     */
+    fun onnxOcrPage(
+        pageIndex: Int,
+        bytes: ByteArray,
+        detModelPath: String,
+        recModelPath: String,
+        charsetPath: String,
+    ): List<RustOnnxOcrBlock>? {
+        if (!isNativeLoaded || bytes.isEmpty()) return null
+        if (detModelPath.isBlank() || recModelPath.isBlank() || charsetPath.isBlank()) return null
+        val result = runCatching {
+            rustOnnxOcrBatch(
+                listOf(
+                    UniFfiOnnxOcrRequest(
+                        pageIndex = pageIndex,
+                        bytes = bytes,
+                        detModelPath = detModelPath,
+                        recModelPath = recModelPath,
+                        charsetPath = charsetPath,
+                    ),
+                ),
+            )
+        }.getOrNull() ?: return null
+        val page = result.singleOrNull() ?: return null
+        if (page.engine.isEmpty()) return null
+        return page.blocks.map { RustOnnxOcrBlock(it.rect.toRust(), it.text, it.confidence) }
     }
 
     /** Merges OCR blocks into bubble candidates for every page at once. */

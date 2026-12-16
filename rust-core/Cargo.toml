@@ -23,9 +23,12 @@ test = false
 required-features = ["cli"]
 
 [features]
-default = ["backup-codec"]
+default = ["backup-codec", "onnx-ocr"]
 uniffi = ["backup-codec"]
 backup-codec = ["dep:aes-gcm", "dep:argon2", "dep:getrandom"]
+# Pure-Rust ONNX runtime for the OCR replacement of ML Kit (PP-OCR det+rec).
+# No extra native .so in the APK; models are plain files in app filesDir.
+onnx-ocr = ["dep:tract-onnx"]
 # Opt-in only: `cli` drags in `uniffi/cli` (clap + camino) for the binding
 # generator binary. The shipped cdylib must not link it.
 cli = ["uniffi/cli"]
@@ -46,6 +49,7 @@ jpeg-encoder = "0.7"
 md-5 = "0.10"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+tract-onnx = { version = "0.21", optional = true }
 
 [dev-dependencies]
 proptest = "1.12"

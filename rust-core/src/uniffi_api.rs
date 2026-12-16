@@ -177,6 +177,37 @@ pub struct BatchOcrRegion {
     pub text: String,
 }
 
+/// One page of an [`onnx_ocr_batch`] call. Kotlin: `OnnxOcrRequest`.
+/// Model paths are plain files (app `filesDir/onnx-ocr/`); empty path = no model,
+/// which the Kotlin side treats as "fall back to ML Kit".
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct OnnxOcrRequest {
+    pub page_index: i32,
+    pub bytes: Vec<u8>,
+    pub det_model_path: String,
+    pub rec_model_path: String,
+    pub charset_path: String,
+}
+
+/// One recognised block from [`onnx_ocr_batch`]. Kotlin: `OnnxOcrBlock`.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct OnnxOcrBlock {
+    pub rect: RectF,
+    pub text: String,
+    pub confidence: f32,
+}
+
+/// Result row of [`onnx_ocr_batch`]. Kotlin: `OnnxOcrPageResult`.
+/// `engine` is `onnx-ppocr` on success and empty when the page failed, so the
+/// Kotlin facade can fall back to ML Kit per page.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct OnnxOcrPageResult {
+    pub page_index: i32,
+    pub engine: String,
+    pub blocks: Vec<OnnxOcrBlock>,
+    pub score: i64,
+}
+
 // ---------------------------------------------------------------------------
 // Batch records (wave BATCH): one call carries a whole list/document
 // ---------------------------------------------------------------------------
@@ -972,6 +1003,53 @@ pub fn place_overlays_batch(
     crate::batch::place_overlays_batch(&requests)
         .into_iter()
         .map(|page| page.into_iter().map(BatchPlacedOverlay::from).collect())
+        .collect()
+}
+
+/// On-device ONNX OCR (PP-OCR det+rec via tract) for a batch of pages: the ML Kit
+/// replacement. A page whose models are missing or whose inference fails comes
+/// back with an empty `engine`, which is the Kotlin side's cue to fall back to
+/// ML Kit for that page. Page images never leave the device; only the recognised
+/// text crosses to the translator, exactly like the ML Kit path.
+#[uniffi::export]
+pub fn onnx_ocr_batch(requests: Vec<OnnxOcrRequest>) -> Vec<OnnxOcrPageResult> {
+    requests
+        .into_iter()
+        .map(|req| {
+            let config = crate::onnx_ocr::OnnxOcrConfig {
+                det_model_path: req.det_model_path,
+                rec_model_path: req.rec_model_path,
+                charset_path: req.charset_path,
+                det_threshold: 0.0,
+                box_threshold: 0.0,
+                max_boxes: 0,
+            };
+            match crate::onnx_ocr::recognize_page(&req.bytes, &config) {
+                Ok(blocks) => {
+                    let score =
+                        crate::onnx_ocr::score_texts(blocks.iter().map(|b| b.text.as_str()));
+                    OnnxOcrPageResult {
+                        page_index: req.page_index,
+                        engine: "onnx-ppocr".to_string(),
+                        blocks: blocks
+                            .into_iter()
+                            .map(|b| OnnxOcrBlock {
+                                rect: b.rect.into(),
+                                text: b.text,
+                                confidence: b.confidence,
+                            })
+                            .collect(),
+                        score,
+                    }
+                }
+                Err(_) => OnnxOcrPageResult {
+                    page_index: req.page_index,
+                    engine: String::new(),
+                    blocks: Vec::new(),
+                    score: 0,
+                },
+            }
+        })
         .collect()
 }
 

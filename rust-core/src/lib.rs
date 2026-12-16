@@ -74,3 +74,4 @@ pub mod source_batch;
 pub mod comicinfo;
 pub mod epub;
 // KMK Wave 4 <--
+pub mod onnx_ocr;
