@@ -1,0 +1,481 @@
+// Copyright 2026 Komikku Revamp Contributors
+// Licensed under the Apache License, Version 2.0
+//
+// WebView replacement for the source path (FULL100 webview sector):
+// a Rust HTTP client (ureq + rustls) with its own cookie jar, challenge
+// classification, and an embedded JavaScript engine (in-tree subset). Kotlin WebView
+// stays only as fallback for interactive login and real-browser challenges
+// (Cloudflare managed/Turnstile), which no HTTP client can pass honestly.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::io::Read;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+pub const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cookie {
+    pub name: String,
+    pub value: String,
+    pub domain: String,
+    pub path: String,
+    pub secure: bool,
+    pub host_only: bool,
+    /// Unix seconds; None = session cookie.
+    pub expires: Option<i64>,
+}
+
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+pub struct CookieJar {
+    pub cookies: Vec<Cookie>,
+}
+
+fn now_secs() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// Minimal URL split: (scheme, host, path). Host lowercased, port stripped.
+pub fn split_url(url: &str) -> Option<(String, String, String)> {
+    let (scheme, rest) = url.split_once("://")?;
+    let scheme = scheme.to_ascii_lowercase();
+    if scheme != "http" && scheme != "https" {
+        return None;
+    }
+    let (authority, path) = match rest.find('/') {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, "/"),
+    };
+    let authority = authority.rsplit('@').next().unwrap_or(authority);
+    let host = authority
+        .split(':')
+        .next()
+        .unwrap_or("")
+        .trim_matches(|c| c == '[' || c == ']')
+        .to_ascii_lowercase();
+    if host.is_empty() {
+        return None;
+    }
+    let path = path.split(['?', '#']).next().unwrap_or("/").to_string();
+    Some((
+        scheme,
+        host,
+        if path.is_empty() { "/".into() } else { path },
+    ))
+}
+
+fn domain_matches(host: &str, cookie: &Cookie) -> bool {
+    if cookie.host_only {
+        host == cookie.domain
+    } else {
+        host == cookie.domain || host.ends_with(&format!(".{}", cookie.domain))
+    }
+}
+
+impl CookieJar {
+    pub fn from_json(json: &str) -> Self {
+        serde_json::from_str(json).unwrap_or_default()
+    }
+
+    pub fn to_json(&self) -> String {
+        serde_json::to_string(self).unwrap_or_else(|_| "{\"cookies\":[]}".into())
+    }
+
+    /// Store one `Set-Cookie` header value received from `url`.
+    pub fn store(&mut self, url: &str, set_cookie: &str) {
+        let Some((_, host, req_path)) = split_url(url) else {
+            return;
+        };
+        let mut parts = set_cookie.split(';');
+        let Some(first) = parts.next() else { return };
+        let Some((name, value)) = first.trim().split_once('=') else {
+            return;
+        };
+        let name = name.trim().to_string();
+        if name.is_empty() {
+            return;
+        }
+        let mut cookie = Cookie {
+            name,
+            value: value.trim().to_string(),
+            domain: host.clone(),
+            path: default_path(&req_path),
+            secure: false,
+            host_only: true,
+            expires: None,
+        };
+        let mut delete = false;
+        for attr in parts {
+            let attr = attr.trim();
+            let (k, v) = match attr.split_once('=') {
+                Some((k, v)) => (k.trim().to_ascii_lowercase(), v.trim().to_string()),
+                None => (attr.to_ascii_lowercase(), String::new()),
+            };
+            match k.as_str() {
+                "domain" => {
+                    let d = v.trim_start_matches('.').to_ascii_lowercase();
+                    // Reject cookies for unrelated domains (RFC 6265 §5.3).
+                    if host == d || host.ends_with(&format!(".{d}")) {
+                        cookie.domain = d;
+                        cookie.host_only = false;
+                    }
+                }
+                "path" if v.starts_with('/') => cookie.path = v,
+                "secure" => cookie.secure = true,
+                "max-age" => {
+                    if let Ok(secs) = v.parse::<i64>() {
+                        if secs <= 0 {
+                            delete = true;
+                        } else {
+                            cookie.expires = Some(now_secs() + secs);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.cookies.retain(|c| {
+            !(c.name == cookie.name && c.domain == cookie.domain && c.path == cookie.path)
+        });
+        if !delete {
+            self.cookies.push(cookie);
+        }
+    }
+
+    /// `Cookie` header value for a request to `url`, expired cookies pruned.
+    pub fn header_for(&mut self, url: &str) -> String {
+        let Some((scheme, host, path)) = split_url(url) else {
+            return String::new();
+        };
+        let now = now_secs();
+        self.cookies
+            .retain(|c| c.expires.map(|e| e > now).unwrap_or(true));
+        let mut matched: Vec<&Cookie> = self
+            .cookies
+            .iter()
+            .filter(|c| {
+                domain_matches(&host, c)
+                    && path.starts_with(&c.path)
+                    && (!c.secure || scheme == "https")
+            })
+            .collect();
+        // Longer paths first, per RFC 6265 §5.4 ordering.
+        matched.sort_by_key(|c| std::cmp::Reverse(c.path.len()));
+        matched
+            .iter()
+            .map(|c| format!("{}={}", c.name, c.value))
+            .collect::<Vec<_>>()
+            .join("; ")
+    }
+
+    pub fn get(&self, domain_suffix: &str, name: &str) -> Option<String> {
+        self.cookies
+            .iter()
+            .find(|c| c.name == name && c.domain.ends_with(domain_suffix))
+            .map(|c| c.value.clone())
+    }
+}
+
+fn default_path(req_path: &str) -> String {
+    match req_path.rfind('/') {
+        Some(0) | None => "/".into(),
+        Some(i) => req_path[..i].to_string(),
+    }
+}
+
+/// What stands between us and the page, if anything.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Challenge {
+    None,
+    /// Cloudflare managed challenge / Turnstile: needs a real browser.
+    CloudflareBrowser,
+    /// Interactive login wall: needs a real browser for the user to type in.
+    InteractiveLogin,
+    /// Generic bot wall we cannot classify further.
+    BotWall,
+}
+
+impl Challenge {
+    pub fn needs_webview(self) -> bool {
+        self != Challenge::None
+    }
+    pub fn code(self) -> i32 {
+        match self {
+            Challenge::None => 0,
+            Challenge::CloudflareBrowser => 1,
+            Challenge::InteractiveLogin => 2,
+            Challenge::BotWall => 3,
+        }
+    }
+}
+
+pub fn classify_challenge(
+    status: u16,
+    headers: &BTreeMap<String, String>,
+    body: &[u8],
+) -> Challenge {
+    let header = |name: &str| {
+        headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.to_ascii_lowercase())
+    };
+    if header("cf-mitigated").as_deref() == Some("challenge") {
+        return Challenge::CloudflareBrowser;
+    }
+    let text = String::from_utf8_lossy(&body[..body.len().min(64 * 1024)]).to_ascii_lowercase();
+    if text.contains("challenges.cloudflare.com")
+        || text.contains("cf-turnstile")
+        || text.contains("just a moment")
+        || text.contains("_cf_chl_opt")
+    {
+        return Challenge::CloudflareBrowser;
+    }
+    if (status == 401 || status == 403)
+        && (text.contains("type=\"password\"") || text.contains("type='password'"))
+    {
+        return Challenge::InteractiveLogin;
+    }
+    if status == 403
+        && (text.contains("captcha")
+            || text.contains("are you a robot")
+            || text.contains("verify you are human")
+            || text.contains("access denied"))
+    {
+        return Challenge::BotWall;
+    }
+    Challenge::None
+}
+
+#[derive(Debug, Clone)]
+pub struct WebFetchResult {
+    pub status: u16,
+    pub final_url: String,
+    pub headers: BTreeMap<String, String>,
+    pub body: Vec<u8>,
+    pub set_cookies: Vec<String>,
+    pub cookies_json: String,
+    pub challenge: Challenge,
+    pub error: String,
+}
+
+/// Fetch `url` with the Rust HTTP client. Redirects are followed manually so
+/// every hop's Set-Cookie lands in the jar. Never panics; failures land in
+/// `error` with status 0 so Kotlin can fall back to WebView.
+pub fn web_fetch(
+    url: &str,
+    user_agent: &str,
+    extra_headers: &BTreeMap<String, String>,
+    cookies_json: &str,
+) -> WebFetchResult {
+    let mut jar = CookieJar::from_json(cookies_json);
+    let mut builder = ureq::AgentBuilder::new().redirects(0);
+    // Honour proxy env (VM/dev); on-device these are unset and it is direct.
+    let is_local = split_url(url)
+        .map(|(_, host, _)| host == "localhost" || host == "127.0.0.1" || host == "::1")
+        .unwrap_or(false);
+    if !is_local {
+        if let Ok(proxy) = std::env::var("HTTPS_PROXY").or_else(|_| std::env::var("https_proxy")) {
+            if let Ok(proxy) = ureq::Proxy::new(&proxy) {
+                builder = builder.proxy(proxy);
+            }
+        }
+    }
+    let agent = builder
+        .timeout_connect(Duration::from_secs(15))
+        .timeout_read(Duration::from_secs(30))
+        .build();
+    let mut current = url.to_string();
+    let mut set_cookies = Vec::new();
+    for _hop in 0..=10 {
+        let mut req = agent.get(&current).set("User-Agent", user_agent);
+        for (k, v) in extra_headers {
+            req = req.set(k, v);
+        }
+        let cookie_header = jar.header_for(&current);
+        if !cookie_header.is_empty() {
+            req = req.set("Cookie", &cookie_header);
+        }
+        let response = match req.call() {
+            Ok(r) => r,
+            Err(ureq::Error::Status(_, r)) => r,
+            Err(e) => {
+                return WebFetchResult {
+                    status: 0,
+                    final_url: current,
+                    headers: BTreeMap::new(),
+                    body: Vec::new(),
+                    set_cookies,
+                    cookies_json: jar.to_json(),
+                    challenge: Challenge::BotWall,
+                    error: e.to_string(),
+                };
+            }
+        };
+        let status = response.status();
+        let mut headers = BTreeMap::new();
+        for name in response.headers_names() {
+            let values = response.all(&name);
+            if !values.is_empty() {
+                for v in &values {
+                    if name.eq_ignore_ascii_case("set-cookie") {
+                        jar.store(&current, v);
+                        set_cookies.push(v.to_string());
+                    }
+                }
+                headers.insert(name.to_ascii_lowercase(), values.join(", "));
+            }
+        }
+        if (300..400).contains(&status) {
+            if let Some(location) = headers.get("location") {
+                current = resolve_redirect(&current, location);
+                continue;
+            }
+        }
+        let mut body = Vec::new();
+        let _ = response
+            .into_reader()
+            .take(MAX_BODY_BYTES as u64)
+            .read_to_end(&mut body);
+        let challenge = classify_challenge(status, &headers, &body);
+        return WebFetchResult {
+            status,
+            final_url: current,
+            headers,
+            body,
+            set_cookies,
+            cookies_json: jar.to_json(),
+            challenge,
+            error: String::new(),
+        };
+    }
+    WebFetchResult {
+        status: 0,
+        final_url: current,
+        headers: BTreeMap::new(),
+        body: Vec::new(),
+        set_cookies,
+        cookies_json: jar.to_json(),
+        challenge: Challenge::BotWall,
+        error: "too many redirects".into(),
+    }
+}
+
+fn resolve_redirect(base: &str, location: &str) -> String {
+    if location.contains("://") {
+        return location.to_string();
+    }
+    let Some((scheme, _host, path)) = split_url(base) else {
+        return location.to_string();
+    };
+    // Authority as written (host:port), so non-default ports survive.
+    let authority = base
+        .split_once("://")
+        .map(|(_, rest)| rest.split('/').next().unwrap_or(""))
+        .unwrap_or("");
+    if let Some(rest) = location.strip_prefix("//") {
+        return format!("{scheme}://{rest}");
+    }
+    if location.starts_with('/') {
+        return format!("{scheme}://{authority}{location}");
+    }
+    let dir = default_path(&path);
+    let sep = if dir.ends_with('/') { "" } else { "/" };
+    format!("{scheme}://{authority}{dir}{sep}{location}")
+}
+
+pub mod js;
+
+/// Evaluate a JavaScript snippet in the embedded engine and return its
+/// completion value as a string. This is the light-JS layer sources use for
+/// token/decoder scripts; it is not a DOM and does not pretend to be one.
+pub fn eval_js(script: &str) -> Result<String, String> {
+    js::eval(script)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cookie_jar_domain_path_secure_expiry() {
+        let mut jar = CookieJar::default();
+        jar.store(
+            "https://www.example.com/manga/1",
+            "cf_clearance=abc; Domain=.example.com; Path=/; Secure; Max-Age=3600",
+        );
+        jar.store("https://www.example.com/", "session=xyz; Path=/manga");
+        assert_eq!(
+            jar.header_for("https://www.example.com/manga/2"),
+            "session=xyz; cf_clearance=abc"
+        );
+        // Domain cookie crosses subdomains, host-only cookie does not.
+        assert_eq!(
+            jar.header_for("https://api.example.com/manga/2"),
+            "cf_clearance=abc"
+        );
+        // Secure cookie withheld over http, path-scoped cookie withheld elsewhere.
+        assert_eq!(jar.header_for("http://www.example.com/other"), "");
+        // Foreign domain cookie rejected.
+        jar.store("https://evil.test/", "x=1; Domain=example.com");
+        assert!(jar.get("example.com", "x").is_none());
+        // Max-Age=0 deletes.
+        jar.store(
+            "https://www.example.com/",
+            "cf_clearance=; Domain=.example.com; Path=/; Max-Age=0",
+        );
+        assert!(jar.get("example.com", "cf_clearance").is_none());
+        // JSON roundtrip.
+        let restored = CookieJar::from_json(&jar.to_json());
+        assert_eq!(restored.cookies.len(), jar.cookies.len());
+    }
+
+    #[test]
+    fn challenge_classification() {
+        let mut h = BTreeMap::new();
+        h.insert("cf-mitigated".into(), "challenge".into());
+        assert_eq!(
+            classify_challenge(403, &h, b""),
+            Challenge::CloudflareBrowser
+        );
+        assert_eq!(
+            classify_challenge(200, &BTreeMap::new(), b"<title>Just a moment...</title>"),
+            Challenge::CloudflareBrowser
+        );
+        assert_eq!(
+            classify_challenge(403, &BTreeMap::new(), b"<input type=\"password\">"),
+            Challenge::InteractiveLogin
+        );
+        assert_eq!(
+            classify_challenge(200, &BTreeMap::new(), b"<html>manga list</html>"),
+            Challenge::None
+        );
+        assert!(Challenge::CloudflareBrowser.needs_webview());
+        assert!(!Challenge::None.needs_webview());
+    }
+
+    #[test]
+    fn js_engine_evaluates_decoder_scripts() {
+        assert_eq!(eval_js("1 + 2 * 3").unwrap(), "7");
+        assert_eq!(
+            eval_js("const a=[3,1,2]; a.sort().join('-')").unwrap(),
+            "1-2-3"
+        );
+        assert!(eval_js("throw new Error('nope')").is_err());
+    }
+
+    #[test]
+    fn redirect_resolution() {
+        assert_eq!(
+            resolve_redirect("https://a.test/manga/1", "/manga/2"),
+            "https://a.test/manga/2"
+        );
+        assert_eq!(
+            resolve_redirect("https://a.test/manga/1", "https://b.test/x"),
+            "https://b.test/x"
+        );
+    }
+}

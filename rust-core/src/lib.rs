@@ -57,6 +57,7 @@ pub mod library_filter;
 // KMK -->
 pub mod migration;
 pub mod image_plan;
+pub mod web_client;
 // KMK <--
 // KMK -->
 pub mod settings_rules;

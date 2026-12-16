@@ -952,6 +952,12 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_translation_cache_key(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_web_classify_challenge(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_web_eval_js(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_web_fetch(
+    ): Int
     external fun ffi_komikku_rust_core_uniffi_contract_version(
     ): Int
 
@@ -1187,6 +1193,12 @@ internal object UniffiLib {
     external fun uniffi_komikku_rust_core_fn_func_tracker_parse_status_batch(`items`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_translation_cache_key(`pageHash`: RustBuffer.ByValue,`targetLang`: RustBuffer.ByValue,`modelId`: RustBuffer.ByValue,`promptVersion`: Int,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_web_classify_challenge(`status`: Int,`cfMitigated`: RustBuffer.ByValue,`body`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Int
+    external fun uniffi_komikku_rust_core_fn_func_web_eval_js(`script`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_web_fetch(`url`: RustBuffer.ByValue,`userAgent`: RustBuffer.ByValue,`cookiesJson`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_komikku_rust_core_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1635,6 +1647,15 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_translation_cache_key() and 0xFFFF) != 22178) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_web_classify_challenge() and 0xFFFF) != 15801) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_web_eval_js() and 0xFFFF) != 26698) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_web_fetch() and 0xFFFF) != 11694) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -6877,6 +6898,72 @@ public object FfiConverterTypeUniFfiChapterNameRow: FfiConverterRustBuffer<UniFf
 
 
 
+data class WebFetchRecord (
+    var `status`: kotlin.Int
+    , 
+    var `finalUrl`: kotlin.String
+    , 
+    var `body`: kotlin.ByteArray
+    , 
+    var `setCookies`: List<kotlin.String>
+    , 
+    var `cookiesJson`: kotlin.String
+    , 
+    /**
+     * 0 none, 1 Cloudflare browser, 2 interactive login, 3 bot wall.
+     */
+    var `challenge`: kotlin.Int
+    , 
+    var `error`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWebFetchRecord: FfiConverterRustBuffer<WebFetchRecord> {
+    override fun read(buf: ByteBuffer): WebFetchRecord {
+        return WebFetchRecord(
+            FfiConverterInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterInt.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WebFetchRecord) = (
+            FfiConverterInt.allocationSize(value.`status`) +
+            FfiConverterString.allocationSize(value.`finalUrl`) +
+            FfiConverterByteArray.allocationSize(value.`body`) +
+            FfiConverterSequenceString.allocationSize(value.`setCookies`) +
+            FfiConverterString.allocationSize(value.`cookiesJson`) +
+            FfiConverterInt.allocationSize(value.`challenge`) +
+            FfiConverterString.allocationSize(value.`error`)
+    )
+
+    override fun write(value: WebFetchRecord, buf: ByteBuffer) {
+            FfiConverterInt.write(value.`status`, buf)
+            FfiConverterString.write(value.`finalUrl`, buf)
+            FfiConverterByteArray.write(value.`body`, buf)
+            FfiConverterSequenceString.write(value.`setCookies`, buf)
+            FfiConverterString.write(value.`cookiesJson`, buf)
+            FfiConverterInt.write(value.`challenge`, buf)
+            FfiConverterString.write(value.`error`, buf)
+    }
+}
+
+
+
 
 /**
  * @suppress
@@ -11654,6 +11741,56 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
         FfiConverterString.lower(`targetLang`),
         FfiConverterString.lower(`modelId`),
         FfiConverterInt.lower(`promptVersion`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Classify a response without fetching: 0 none, 1 Cloudflare browser,
+         * 2 interactive login, 3 bot wall.
+         */ fun `webClassifyChallenge`(`status`: kotlin.Int, `cfMitigated`: kotlin.String, `body`: kotlin.ByteArray): kotlin.Int {
+            return FfiConverterInt.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_web_classify_challenge(
+    
+        
+        FfiConverterInt.lower(`status`),
+        FfiConverterString.lower(`cfMitigated`),
+        FfiConverterByteArray.lower(`body`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Evaluate a light JS decoder/token script in the embedded Boa engine.
+         * Empty string on error; callers fall back to their Kotlin path.
+         */ fun `webEvalJs`(`script`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_web_eval_js(
+    
+        
+        FfiConverterString.lower(`script`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Fetch a source page in Rust (ureq/rustls + cookie jar). Challenge != 0
+         * means Kotlin should fall back to WebView (interactive login / real
+         * browser challenge only).
+         */ fun `webFetch`(`url`: kotlin.String, `userAgent`: kotlin.String, `cookiesJson`: kotlin.String): WebFetchRecord {
+            return FfiConverterTypeWebFetchRecord.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_web_fetch(
+    
+        
+        FfiConverterString.lower(`url`),
+        FfiConverterString.lower(`userAgent`),
+        FfiConverterString.lower(`cookiesJson`),_status)
 }
     )
     }

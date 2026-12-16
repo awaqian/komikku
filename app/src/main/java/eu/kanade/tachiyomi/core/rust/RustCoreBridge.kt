@@ -133,6 +133,8 @@ import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueBatch as rustSyncPlan
 import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueLibrary as rustSyncPlanEnqueueLibrary
 import eu.kanade.tachiyomi.core.rust.uniffi.trackerParseStatusBatch as rustTrackerParseStatusBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.translationCacheKey as rustTranslationCacheKey
+import eu.kanade.tachiyomi.core.rust.uniffi.webEvalJs as rustWebEvalJs
+import eu.kanade.tachiyomi.core.rust.uniffi.webFetch as rustWebFetch
 
 @Immutable
 @Serializable
@@ -2478,6 +2480,26 @@ object RustCoreBridge {
         )
     }
     // KMK Wave 4 <--
+
+    // KMK --> webview sector
+    /**
+     * Rust HTTP client attempt before WebView: returns Set-Cookie values when
+     * the Rust fetch reached the page without a browser challenge, null when
+     * Kotlin must fall back to WebView (interactive login / real challenge).
+     */
+    fun webFetchCookies(url: String, userAgent: String): List<String>? {
+        if (!isNativeLoaded) return null
+        val result = runCatching { rustWebFetch(url, userAgent, "") }.getOrNull() ?: return null
+        if (result.challenge != 0 || result.status !in 200..399) return null
+        return result.setCookies
+    }
+
+    /** Light JS decoder script in the embedded Rust Boa engine; null on failure. */
+    fun webEvalJs(script: String): String? {
+        if (!isNativeLoaded) return null
+        return runCatching { rustWebEvalJs(script) }.getOrNull()?.takeIf { it.isNotEmpty() }
+    }
+    // KMK <-- webview sector
 
     // KMK -->
     /** Mirrors `clamp_batch_limit` in `rust-core/src/uniffi_api.rs`. */
