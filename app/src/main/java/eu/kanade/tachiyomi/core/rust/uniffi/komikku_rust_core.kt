@@ -784,6 +784,16 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_core_version(
     ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_db_like_contains_patterns_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_db_plan_in_chunks_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_db_sanitize_chapter_names_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_db_sanitize_queries_batch(
+    ): Int
+    external fun uniffi_komikku_rust_core_checksum_func_db_validate_identifiers_batch(
+    ): Int
     external fun uniffi_komikku_rust_core_checksum_func_decode_and_resize(
     ): Int
     external fun uniffi_komikku_rust_core_checksum_func_dedup_detect_new_chapters_batch(
@@ -991,6 +1001,16 @@ internal object UniffiLib {
     external fun uniffi_komikku_rust_core_fn_func_chapter_prefetch_order(`currentIndex`: Int,`pageCount`: Int,`forward`: Int,`backward`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_core_version(uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_db_like_contains_patterns_batch(`queries`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_db_plan_in_chunks_batch(`ids`: RustBuffer.ByValue,`chunkSize`: Int,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_db_sanitize_chapter_names_batch(`names`: RustBuffer.ByValue,`mangaTitle`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_db_sanitize_queries_batch(`queries`: RustBuffer.ByValue,`removePrefix`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_komikku_rust_core_fn_func_db_validate_identifiers_batch(`names`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_komikku_rust_core_fn_func_decode_and_resize(`bytes`: RustBuffer.ByValue,`maxWidth`: Int,`maxHeight`: Int,`jpegQuality`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1327,6 +1347,21 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_core_version() and 0xFFFF) != 46179) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_db_like_contains_patterns_batch() and 0xFFFF) != 6960) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_db_plan_in_chunks_batch() and 0xFFFF) != 9405) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_db_sanitize_chapter_names_batch() and 0xFFFF) != 61146) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_db_sanitize_queries_batch() and 0xFFFF) != 37296) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_komikku_rust_core_checksum_func_db_validate_identifiers_batch() and 0xFFFF) != 31100) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_komikku_rust_core_checksum_func_decode_and_resize() and 0xFFFF) != 7059) {
@@ -2959,6 +2994,47 @@ public object FfiConverterTypeCacheKeyRequest: FfiConverterRustBuffer<CacheKeyRe
             FfiConverterString.write(value.`targetLang`, buf)
             FfiConverterString.write(value.`modelId`, buf)
             FfiConverterInt.write(value.`promptVersion`, buf)
+    }
+}
+
+
+
+/**
+ * Database sector: schema identifier validation result.
+ */
+data class DbIdentifierReport (
+    var `valid`: List<kotlin.Boolean>
+    , 
+    var `duplicateIndices`: List<kotlin.Long>
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeDbIdentifierReport: FfiConverterRustBuffer<DbIdentifierReport> {
+    override fun read(buf: ByteBuffer): DbIdentifierReport {
+        return DbIdentifierReport(
+            FfiConverterSequenceBoolean.read(buf),
+            FfiConverterSequenceLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: DbIdentifierReport) = (
+            FfiConverterSequenceBoolean.allocationSize(value.`valid`) +
+            FfiConverterSequenceLong.allocationSize(value.`duplicateIndices`)
+    )
+
+    override fun write(value: DbIdentifierReport, buf: ByteBuffer) {
+            FfiConverterSequenceBoolean.write(value.`valid`, buf)
+            FfiConverterSequenceLong.write(value.`duplicateIndices`, buf)
     }
 }
 
@@ -9224,6 +9300,34 @@ public object FfiConverterSequenceSequenceUInt: FfiConverterRustBuffer<List<List
 /**
  * @suppress
  */
+public object FfiConverterSequenceSequenceLong: FfiConverterRustBuffer<List<List<kotlin.Long>>> {
+    override fun read(buf: ByteBuffer): List<List<kotlin.Long>> {
+        val len = buf.getInt()
+        return List<List<kotlin.Long>>(len) {
+            FfiConverterSequenceLong.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<List<kotlin.Long>>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterSequenceLong.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<List<kotlin.Long>>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterSequenceLong.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceSequenceDouble: FfiConverterRustBuffer<List<List<kotlin.Double>>> {
     override fun read(buf: ByteBuffer): List<List<kotlin.Double>> {
         val len = buf.getInt()
@@ -9838,6 +9942,81 @@ public object FfiConverterSequenceSequenceTypeSyncMergedRef: FfiConverterRustBuf
     UniffiLib.uniffi_komikku_rust_core_fn_func_core_version(
     
         _status)
+}
+    )
+    }
+    
+
+        /**
+         * Database sector: escaped contains-match LIKE patterns (`ESCAPE '\'`).
+         */ fun `dbLikeContainsPatternsBatch`(`queries`: List<kotlin.String>): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_db_like_contains_patterns_batch(
+    
+        
+        FfiConverterSequenceString.lower(`queries`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Database sector: plan `IN (...)` chunks under SQLite's variable limit.
+         */ fun `dbPlanInChunksBatch`(`ids`: List<kotlin.Long>, `chunkSize`: kotlin.UInt): List<List<kotlin.Long>> {
+            return FfiConverterSequenceSequenceLong.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_db_plan_in_chunks_batch(
+    
+        
+        FfiConverterSequenceLong.lower(`ids`),
+        FfiConverterUInt.lower(`chunkSize`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Database sector: sanitize a whole chapter list's names in one crossing
+         * (mirror of ChapterSanitizer).
+         */ fun `dbSanitizeChapterNamesBatch`(`names`: List<kotlin.String>, `mangaTitle`: kotlin.String): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_db_sanitize_chapter_names_batch(
+    
+        
+        FfiConverterSequenceString.lower(`names`),
+        FfiConverterString.lower(`mangaTitle`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Database sector: sanitize search queries in one crossing
+         * (mirror of QuerySanitizer).
+         */ fun `dbSanitizeQueriesBatch`(`queries`: List<kotlin.String>, `removePrefix`: kotlin.String): List<kotlin.String> {
+            return FfiConverterSequenceString.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_db_sanitize_queries_batch(
+    
+        
+        FfiConverterSequenceString.lower(`queries`),
+        FfiConverterString.lower(`removePrefix`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Database sector: validate table/column identifiers in one crossing.
+         */ fun `dbValidateIdentifiersBatch`(`names`: List<kotlin.String>): DbIdentifierReport {
+            return FfiConverterTypeDbIdentifierReport.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_komikku_rust_core_fn_func_db_validate_identifiers_batch(
+    
+        
+        FfiConverterSequenceString.lower(`names`),_status)
 }
     )
     }

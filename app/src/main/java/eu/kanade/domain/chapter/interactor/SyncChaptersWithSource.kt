@@ -65,11 +65,20 @@ class SyncChaptersWithSource(
         val dedupedRawChapters = RustCoreBridge.dedupKeepIndices(rawSourceChapters.map { it.url })
             ?.map { rawSourceChapters[it] }
             ?: rawSourceChapters.distinctBy { it.url }
+        // KMK -->
+        val sanitizedNames = RustCoreBridge.dbSanitizeChapterNames(
+            dedupedRawChapters.map { it.name },
+            manga.title,
+        )
+        // KMK <--
         val sourceChapters = dedupedRawChapters
             .mapIndexed { i, sChapter ->
                 Chapter.create()
                     .copyFromSChapter(sChapter)
-                    .copy(name = with(ChapterSanitizer) { sChapter.name.sanitize(manga.title) })
+                    .copy(
+                        name = sanitizedNames?.get(i)
+                            ?: with(ChapterSanitizer) { sChapter.name.sanitize(manga.title) },
+                    )
                     .copy(mangaId = manga.id, sourceOrder = i.toLong())
             }
 

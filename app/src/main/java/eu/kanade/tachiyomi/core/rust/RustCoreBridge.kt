@@ -64,6 +64,13 @@ import eu.kanade.tachiyomi.core.rust.uniffi.cacheKeysBatch as rustCacheKeysBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.cbzExtractMappedToFiles as rustCbzExtractMappedToFiles
 import eu.kanade.tachiyomi.core.rust.uniffi.chapterPrefetchOrder as rustChapterPrefetchOrder
 import eu.kanade.tachiyomi.core.rust.uniffi.coreVersion as rustCoreVersion
+// KMK -->
+import eu.kanade.tachiyomi.core.rust.uniffi.dbLikeContainsPatternsBatch as rustDbLikePatterns
+import eu.kanade.tachiyomi.core.rust.uniffi.dbPlanInChunksBatch as rustDbPlanInChunks
+import eu.kanade.tachiyomi.core.rust.uniffi.dbSanitizeChapterNamesBatch as rustDbSanitizeChapterNames
+import eu.kanade.tachiyomi.core.rust.uniffi.dbSanitizeQueriesBatch as rustDbSanitizeQueries
+import eu.kanade.tachiyomi.core.rust.uniffi.dbValidateIdentifiersBatch as rustDbValidateIdentifiers
+// KMK <--
 import eu.kanade.tachiyomi.core.rust.uniffi.decodeAndResize as rustDecodeAndResize
 import eu.kanade.tachiyomi.core.rust.uniffi.dedupDetectNewChaptersBatch as rustDedupDetectNewChapters
 import eu.kanade.tachiyomi.core.rust.uniffi.dedupDuplicateChapterNumbersBatch as rustDedupDuplicateChapterNumbers
@@ -2097,6 +2104,48 @@ object RustCoreBridge {
             pending.sortWith(compareByDescending<RustTranslationJob> { it.priority }.thenBy { it.page_index })
         }
     }
+
+    // KMK -->
+    /** Sanitized chapter names for a whole list; null when native is unavailable. */
+    fun dbSanitizeChapterNames(names: List<String>, mangaTitle: String): List<String>? {
+        if (!isNativeLoaded || names.isEmpty()) return null
+        return runCatching { rustDbSanitizeChapterNames(names, mangaTitle) }
+            .getOrNull()
+            ?.takeIf { it.size == names.size }
+    }
+
+    /** Sanitized search queries; null when native is unavailable. */
+    fun dbSanitizeQueries(queries: List<String>, removePrefix: String = ""): List<String>? {
+        if (!isNativeLoaded || queries.isEmpty()) return null
+        return runCatching { rustDbSanitizeQueries(queries, removePrefix) }
+            .getOrNull()
+            ?.takeIf { it.size == queries.size }
+    }
+
+    /** Escaped contains-match LIKE patterns; null when native is unavailable. */
+    fun dbLikeContainsPatterns(queries: List<String>): List<String>? {
+        if (!isNativeLoaded || queries.isEmpty()) return null
+        return runCatching { rustDbLikePatterns(queries) }
+            .getOrNull()
+            ?.takeIf { it.size == queries.size }
+    }
+
+    /** `IN (...)` id chunks under SQLite's variable limit; null when native is unavailable. */
+    fun dbPlanInChunks(ids: List<Long>, chunkSize: UInt = 900u): List<List<Long>>? {
+        if (!isNativeLoaded || ids.isEmpty()) return null
+        return runCatching { rustDbPlanInChunks(ids, chunkSize) }
+            .getOrNull()
+            ?.takeIf { chunks -> chunks.sumOf { it.size } == ids.size }
+    }
+
+    /** Schema identifier validity + duplicate indices; null when native is unavailable. */
+    fun dbValidateIdentifiers(names: List<String>): Pair<List<Boolean>, List<Int>>? {
+        if (!isNativeLoaded || names.isEmpty()) return null
+        val report = runCatching { rustDbValidateIdentifiers(names) }.getOrNull() ?: return null
+        if (report.valid.size != names.size) return null
+        return report.valid to report.duplicateIndices.map { it.toInt() }
+    }
+    // KMK <--
 
     /** Indices kept by `distinctBy { url }`; null when native is unavailable. */
     fun dedupKeepIndices(urls: List<String>): List<Int>? {
