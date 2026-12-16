@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.ui.reader.loader
 
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.core.rust.RustCoreBridge
+import eu.kanade.tachiyomi.core.rust.RustImagePrefetchCandidate
 import eu.kanade.tachiyomi.core.rust.RustPrefetchRequest
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.database.models.toDomainChapter
@@ -235,15 +236,33 @@ internal class HttpPageLoader(
         val pages = currentPage.chapter.pages ?: return emptyList()
         if (pageIndex == pages.lastIndex) return emptyList()
 
-        return pages
-            .subList(pageIndex + 1, min(pageIndex + 1 + amount, pages.size))
-            .mapNotNull {
-                if (it.status == Page.State.Queue) {
-                    PriorityPage(it, PriorityPage.ADJACENT).apply { queue.offer(this) }
-                } else {
-                    null
-                }
+        val window = pages.subList(pageIndex + 1, min(pageIndex + 1 + amount, pages.size))
+        // KMK -->
+        // Prefetch priority order from the Rust core (missing forward pages,
+        // nearer first); bridge fallback applies the same ordering. Only
+        // Queue pages are candidates, exactly as the legacy loop offered.
+        val candidates = window.mapNotNull { page ->
+            if (page.status == Page.State.Queue) {
+                RustImagePrefetchCandidate(
+                    index = page.index,
+                    distance = page.index - pageIndex,
+                    state = 2,
+                )
+            } else {
+                null
             }
+        }
+        val order = RustCoreBridge.imagePrefetchPriorityBatch(
+            listOf(candidates),
+            listOf(amount),
+            listOf(0L),
+        ).firstOrNull().orEmpty()
+        val byIndex = window.associateBy { it.index }
+        return order.mapNotNull { idx ->
+            byIndex[idx]?.takeIf { it.status == Page.State.Queue }
+                ?.let { PriorityPage(it, PriorityPage.ADJACENT).apply { queue.offer(this) } }
+        }
+        // KMK <--
     }
 
     // KMK -->

@@ -56,6 +56,7 @@ pub mod domain_batch;
 pub mod library_filter;
 // KMK -->
 pub mod migration;
+pub mod image_plan;
 // KMK <--
 // KMK -->
 pub mod settings_rules;
