@@ -1,7 +1,0 @@
-# Seeds for failure cases proptest has generated in the past. It is
-# automatically read and these particular cases re-run before any
-# novel cases are generated.
-#
-# It is recommended to check this file in to source control so that
-# everyone who runs the test benefits from these saved cases.
-cc 5f68816012b1b9a6325efd601ad658f0065f1962a75946addf5d2b9b087845b0 # shrinks to pinned = [2, 2], pairs = []

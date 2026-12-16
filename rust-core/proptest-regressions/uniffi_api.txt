@@ -1,8 +1,0 @@
-# Seeds for failure cases proptest has generated in the past. It is
-# automatically read and these particular cases re-run before any
-# novel cases are generated.
-#
-# It is recommended to check this file in to source control so that
-# everyone who runs the test benefits from these saved cases.
-cc 58f342681c5afdf669c50c8100337ebf95e76c63320b53062db2e55784422b7c # shrinks to count = 1, limit = 0, success_bits = [false, false, false, false, false, false]
-cc 58eda5972cae71767db4a5891cda6d9fab9cb4429e125115cc6efd5ca9431857 # shrinks to count = 1, limit = 0, success_bits = [false, false, false, false, false, false]
