@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import androidx.compose.runtime.Immutable
+import kotlinx.serialization.Serializable
 import java.io.ByteArrayOutputStream
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -11,7 +12,6 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlinx.serialization.Serializable
 import eu.kanade.tachiyomi.core.rust.uniffi.BatchOcrBlock as UniFfiBatchOcrBlock
 import eu.kanade.tachiyomi.core.rust.uniffi.BatchOcrMergeRequest as UniFfiBatchOcrMergeRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.BatchOverlayRequest as UniFfiBatchOverlayRequest
