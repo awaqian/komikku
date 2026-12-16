@@ -169,7 +169,7 @@ class AndroidSourceManager(
                     runCatching { WasmSourceCatalog.load(context) }
                         .getOrDefault(emptyList())
                         .forEach { wasmSource ->
-                            if (wasmSource.id !in mutableMap) {
+                            if (!mutableMap.containsKey(wasmSource.id)) {
                                 mutableMap[wasmSource.id] = wasmSource
                                 registerStubSource(StubSource.from(wasmSource))
                             }
