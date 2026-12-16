@@ -2010,7 +2010,6 @@ object RustCoreBridge {
     private val fallbackQueue = FallbackQueue()
     private val HEX_CHARS = "0123456789abcdef".toCharArray()
 
-
     /** One settings row for [settingsNormalizeBatch]; kinds mirror `settings_rules.rs`. */
     data class SettingRow(val kind: Int, val intValue: Int = 0, val textValue: String = "")
 
