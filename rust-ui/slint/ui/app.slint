@@ -1,0 +1,179 @@
+// Komikku core screens prototype in Slint, beside Compose.
+// Three screens: library grid, browse source list, reader page.
+// Data comes from Rust view-models in src/lib.rs; no Kotlin involved.
+
+export struct MangaCard {
+    title: string,
+    unread: int,
+    downloaded: int,
+}
+
+export struct SourceRow {
+    name: string,
+    lang: string,
+    pinned: bool,
+}
+
+component BottomBar inherits Rectangle {
+    in property <int> current;
+    callback select(int);
+    height: 56px;
+    background: #1c1c22;
+    HorizontalLayout {
+        for label[idx] in ["Library", "Browse", "Reader"]: Rectangle {
+            background: idx == root.current ? #2e2e3a : transparent;
+            Text {
+                text: label;
+                color: idx == root.current ? #ffffff : #9a9aa5;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+            TouchArea { clicked => { root.select(idx); } }
+        }
+    }
+}
+
+component LibraryScreen inherits VerticalLayout {
+    in property <[MangaCard]> cards;
+    in property <string> query;
+    callback search(string);
+    callback open-manga(int);
+    padding: 12px;
+    spacing: 10px;
+    Text { text: "Library"; font-size: 24px; color: #ffffff; }
+    Rectangle {
+        height: 40px;
+        background: #26262f;
+        border-radius: 8px;
+        Text {
+            x: 12px;
+            text: root.query == "" ? "Search library" : root.query;
+            color: #9a9aa5;
+            vertical-alignment: center;
+        }
+    }
+    Flickable {
+        VerticalLayout {
+            spacing: 8px;
+            for card[idx] in root.cards: Rectangle {
+                height: 72px;
+                background: #26262f;
+                border-radius: 8px;
+                HorizontalLayout {
+                    padding: 12px;
+                    spacing: 12px;
+                    Rectangle { width: 48px; background: #3a3a48; border-radius: 4px; }
+                    VerticalLayout {
+                        Text { text: card.title; color: #ffffff; font-size: 16px; }
+                        Text {
+                            text: card.unread + " unread · " + card.downloaded + " downloaded";
+                            color: #9a9aa5;
+                            font-size: 13px;
+                        }
+                    }
+                }
+                TouchArea { clicked => { root.open-manga(idx); } }
+            }
+        }
+    }
+}
+
+component BrowseScreen inherits VerticalLayout {
+    in property <[SourceRow]> sources;
+    callback open-source(int);
+    padding: 12px;
+    spacing: 10px;
+    Text { text: "Browse"; font-size: 24px; color: #ffffff; }
+    Flickable {
+        VerticalLayout {
+            spacing: 8px;
+            for source[idx] in root.sources: Rectangle {
+                height: 56px;
+                background: #26262f;
+                border-radius: 8px;
+                HorizontalLayout {
+                    padding: 12px;
+                    Text { text: source.name; color: #ffffff; font-size: 16px; }
+                    Text {
+                        text: (source.pinned ? "pinned · " : "") + source.lang;
+                        color: #9a9aa5;
+                        horizontal-alignment: right;
+                    }
+                }
+                TouchArea { clicked => { root.open-source(idx); } }
+            }
+        }
+    }
+}
+
+component ReaderScreen inherits VerticalLayout {
+    in property <string> chapter-title;
+    in property <int> page;
+    in property <int> page-count;
+    callback next-page();
+    callback prev-page();
+    padding: 12px;
+    spacing: 10px;
+    Text { text: root.chapter-title; font-size: 18px; color: #ffffff; }
+    Rectangle {
+        vertical-stretch: 1;
+        background: #101014;
+        border-radius: 8px;
+        Text {
+            text: "Page " + (root.page + 1) + " / " + root.page-count;
+            color: #9a9aa5;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        HorizontalLayout {
+            TouchArea { clicked => { root.prev-page(); } }
+            TouchArea { clicked => { root.next-page(); } }
+        }
+    }
+    Text {
+        text: (root.page + 1) + " / " + root.page-count;
+        color: #9a9aa5;
+        horizontal-alignment: center;
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Komikku (Rust UI prototype)";
+    preferred-width: 420px;
+    preferred-height: 800px;
+    background: #16161c;
+
+    in-out property <int> screen: 0;
+    in property <[MangaCard]> cards;
+    in property <[SourceRow]> sources;
+    in property <string> query;
+    in-out property <int> page: 0;
+    in property <int> page-count: 1;
+    in property <string> chapter-title;
+
+    callback open-manga(int);
+    callback open-source(int);
+
+    VerticalLayout {
+        if root.screen == 0: LibraryScreen {
+            cards: root.cards;
+            query: root.query;
+            open-manga(idx) => { root.open-manga(idx); root.screen = 2; }
+        }
+        if root.screen == 1: BrowseScreen {
+            sources: root.sources;
+            open-source(idx) => { root.open-source(idx); }
+        }
+        if root.screen == 2: ReaderScreen {
+            chapter-title: root.chapter-title;
+            page: root.page;
+            page-count: root.page-count;
+            next-page => { if (root.page + 1 < root.page-count) { root.page += 1; } }
+            prev-page => { if (root.page > 0) { root.page -= 1; } }
+        }
+        BottomBar {
+            current: root.screen;
+            select(idx) => { root.screen = idx; }
+        }
+    }
+}
