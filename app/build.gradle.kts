@@ -13,6 +13,10 @@ plugins {
 
     alias(libs.plugins.aboutLibraries)
     alias(libs.plugins.kotlin.serialization)
+    // KMK -->
+    alias(libs.plugins.google.services)
+    alias(libs.plugins.firebase.crashlytics)
+    // KMK <--
 
     id("com.github.ben-manes.versions")
 }
@@ -296,6 +300,12 @@ dependencies {
     implementation(libs.haze)
     implementation(libs.composeColorPicker)
     implementation(projects.flagkit)
+    // KMK <--
+
+    // KMK --> Firebase Crashlytics + Analytics (gated by PrivacyPreferences.analytics)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.analytics)
+    implementation(libs.firebase.crashlytics)
     // KMK <--
 
     // Logging

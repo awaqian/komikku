@@ -33,6 +33,8 @@ import com.elvishew.xlog.printer.AndroidPrinter
 import com.elvishew.xlog.printer.Printer
 import com.elvishew.xlog.printer.file.backup.NeverBackupStrategy
 import com.elvishew.xlog.printer.file.naming.DateFileNameGenerator
+import com.google.firebase.analytics.FirebaseAnalytics
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import dev.mihon.injekt.patchInjekt
 import eu.kanade.domain.DomainModule
 import eu.kanade.domain.KMKDomainModule
@@ -41,6 +43,7 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.setAppCompatDelegateThemeMode
+import eu.kanade.tachiyomi.core.security.PrivacyPreferences
 import eu.kanade.tachiyomi.crash.CrashActivity
 import eu.kanade.tachiyomi.crash.GlobalExceptionHandler
 import eu.kanade.tachiyomi.data.coil.BufferedSourceFetcher
@@ -135,6 +138,11 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         Injekt.importModule(SYDomainModule())
         // SY <--
 
+        // KMK --> Firebase Crashlytics + Analytics, gated by PrivacyPreferences.analytics
+        val privacyPreferences: PrivacyPreferences = Injekt.get()
+        applyTelemetryPreference(privacyPreferences.analytics.get())
+        // KMK <--
+
         setupExhLogging() // EXH logging
         if (!LogcatLogger.isInstalled) {
             val minLogPriority = when {
@@ -186,6 +194,12 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             }
             .launchIn(scope)
 
+        // KMK -->
+        Injekt.get<PrivacyPreferences>().analytics.changes()
+            .onEach { applyTelemetryPreference(it) }
+            .launchIn(scope)
+        // KMK <--
+
         basePreferences.hardwareBitmapThreshold.let { preference ->
             if (!preference.isSet()) preference.set(GLUtil.DEVICE_TEXTURE_LIMIT)
         }
@@ -214,6 +228,15 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         initializeMigrator()
     }
+
+    // KMK -->
+    private fun applyTelemetryPreference(enabled: Boolean) {
+        runCatching {
+            FirebaseAnalytics.getInstance(this).setAnalyticsCollectionEnabled(enabled)
+            FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(enabled)
+        }.onFailure { logcat(LogPriority.ERROR, it) { "Failed to apply telemetry preference" } }
+    }
+    // KMK <--
 
     private fun initializeMigrator() {
         val preferenceStore = Injekt.get<PreferenceStore>()
