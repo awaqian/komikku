@@ -80,3 +80,14 @@ pub mod comicinfo;
 pub mod epub;
 // KMK Wave 4 <--
 pub mod onnx_ocr;
+
+pub mod network_shield;
+pub mod oled_shader;
+pub mod pack_storage;
+pub mod panel_cinema;
+pub mod phash_mesh;
+pub mod startup_turbo;
+pub mod ambient_synth;
+pub mod etag_cache;
+pub mod jni_fastpath;
+pub mod p2p_crdt;

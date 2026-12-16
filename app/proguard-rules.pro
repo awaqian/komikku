@@ -321,3 +321,13 @@
 -dontwarn org.ietf.jgss.Oid
 -dontwarn com.google.re2j.Matcher
 -dontwarn com.google.re2j.Pattern
+
+# Hyper R8 keep: JNA/UniFFI + ekstensi reflection
+-dontwarn com.sun.jna.**
+-keep class com.sun.jna.** { *; }
+-keep class * implements com.sun.jna.** { *; }
+-keep class eu.kanade.tachiyomi.core.rust.** { *; }
+-keep class eu.kanade.tachiyomi.source.** { *; }
+-keep class eu.kanade.tachiyomi.extension.** { *; }
+-keep class * extends eu.kanade.tachiyomi.source.online.HttpSource { *; }
+-keepattributes Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations,AnnotationDefault

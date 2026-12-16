@@ -77,6 +77,9 @@ android {
         }
         create("preview") {
             initWith(release)
+            // Hyper: R8 Full Mode khusus preview (perintah user 2026-12-16), debug tetap tanpa minify
+            isMinifyEnabled = true
+            isShrinkResources = true
 
             applicationIdSuffix = ".beta"
 
