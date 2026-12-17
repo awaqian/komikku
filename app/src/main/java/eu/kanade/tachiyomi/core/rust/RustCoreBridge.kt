@@ -4,14 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import androidx.compose.runtime.Immutable
-import kotlinx.serialization.Serializable
-import java.io.ByteArrayOutputStream
-import java.security.MessageDigest
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.floor
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
 import eu.kanade.tachiyomi.core.rust.uniffi.BatchOcrBlock as UniFfiBatchOcrBlock
 import eu.kanade.tachiyomi.core.rust.uniffi.BatchOcrMergeRequest as UniFfiBatchOcrMergeRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.BatchOverlayRequest as UniFfiBatchOverlayRequest
@@ -50,6 +42,9 @@ import eu.kanade.tachiyomi.core.rust.uniffi.SyncQueuedEntry as UniFfiSyncQueuedE
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationJobSpec as UniFfiTranslationJobSpec
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationProgress as UniFfiTranslationProgress
 import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiCoverAtlas
+import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiCrdtChapterState
+import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiCrdtMergeResult
+import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiHttpValidatorEntry
 import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiKpackResult
 import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiLibrarySnapshotItem
 import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiMirrorChapterCandidate
@@ -58,26 +53,6 @@ import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiPanelCinemaPlan
 import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiPhashMeshEntry
 import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiPhashMeshMatch
 import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiRateLimitDecision
-import eu.kanade.tachiyomi.core.rust.uniffi.rustApplyOledSmartPaperRgba
-import eu.kanade.tachiyomi.core.rust.uniffi.rustBuildCoverAtlasRgb565
-import eu.kanade.tachiyomi.core.rust.uniffi.rustDecodeLibrarySnapshot
-import eu.kanade.tachiyomi.core.rust.uniffi.rustDetectPanelsLuma
-import eu.kanade.tachiyomi.core.rust.uniffi.rustDomainRateLimitAcquire
-import eu.kanade.tachiyomi.core.rust.uniffi.rustDomainRateLimitReport
-import eu.kanade.tachiyomi.core.rust.uniffi.rustEncodeLibrarySnapshot
-import eu.kanade.tachiyomi.core.rust.uniffi.rustExtractKpackPage
-import eu.kanade.tachiyomi.core.rust.uniffi.rustPackPagesKpack
-import eu.kanade.tachiyomi.core.rust.uniffi.rustPhashMeshSearch
-import eu.kanade.tachiyomi.core.rust.uniffi.rustPrefetchHotFiles
-import eu.kanade.tachiyomi.core.rust.uniffi.rustSelectBestMirrorChapter
-import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiCrdtChapterState
-import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiCrdtMergeResult
-import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiHttpValidatorEntry
-import eu.kanade.tachiyomi.core.rust.uniffi.rustCrdtMergeChapterStates
-import eu.kanade.tachiyomi.core.rust.uniffi.rustEtagLookup
-import eu.kanade.tachiyomi.core.rust.uniffi.rustEtagRecordResponse
-import eu.kanade.tachiyomi.core.rust.uniffi.rustSynthesizeAmbientPcm16
-import eu.kanade.tachiyomi.core.rust.uniffi.rustUpscaleManga2xEdgeDirected
 import eu.kanade.tachiyomi.core.rust.uniffi.batchCacheNames as rustBatchCacheNames
 import eu.kanade.tachiyomi.core.rust.uniffi.batchCategoryIds as rustBatchCategoryIds
 import eu.kanade.tachiyomi.core.rust.uniffi.batchParseMangaDetails as rustBatchParseMangaDetails
@@ -132,6 +107,23 @@ import eu.kanade.tachiyomi.core.rust.uniffi.queueProgressBatch as rustQueueProgr
 import eu.kanade.tachiyomi.core.rust.uniffi.queueReprioritize as rustQueueReprioritize
 import eu.kanade.tachiyomi.core.rust.uniffi.queueTick as rustQueueTick
 import eu.kanade.tachiyomi.core.rust.uniffi.rankRecommendationUrlsMulti as rustRankRecommendationUrlsMulti
+import eu.kanade.tachiyomi.core.rust.uniffi.rustApplyOledSmartPaperRgba
+import eu.kanade.tachiyomi.core.rust.uniffi.rustBuildCoverAtlasRgb565
+import eu.kanade.tachiyomi.core.rust.uniffi.rustCrdtMergeChapterStates
+import eu.kanade.tachiyomi.core.rust.uniffi.rustDecodeLibrarySnapshot
+import eu.kanade.tachiyomi.core.rust.uniffi.rustDetectPanelsLuma
+import eu.kanade.tachiyomi.core.rust.uniffi.rustDomainRateLimitAcquire
+import eu.kanade.tachiyomi.core.rust.uniffi.rustDomainRateLimitReport
+import eu.kanade.tachiyomi.core.rust.uniffi.rustEncodeLibrarySnapshot
+import eu.kanade.tachiyomi.core.rust.uniffi.rustEtagLookup
+import eu.kanade.tachiyomi.core.rust.uniffi.rustEtagRecordResponse
+import eu.kanade.tachiyomi.core.rust.uniffi.rustExtractKpackPage
+import eu.kanade.tachiyomi.core.rust.uniffi.rustPackPagesKpack
+import eu.kanade.tachiyomi.core.rust.uniffi.rustPhashMeshSearch
+import eu.kanade.tachiyomi.core.rust.uniffi.rustPrefetchHotFiles
+import eu.kanade.tachiyomi.core.rust.uniffi.rustSelectBestMirrorChapter
+import eu.kanade.tachiyomi.core.rust.uniffi.rustSynthesizeAmbientPcm16
+import eu.kanade.tachiyomi.core.rust.uniffi.rustUpscaleManga2xEdgeDirected
 import eu.kanade.tachiyomi.core.rust.uniffi.syncAnilistUpdateVarsBatch as rustSyncAnilistUpdateVarsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncChapterDiffBatch as rustSyncChapterDiffBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncChapterMergeBatch as rustSyncChapterMergeBatch
@@ -139,6 +131,14 @@ import eu.kanade.tachiyomi.core.rust.uniffi.syncMalUpdateFormBatch as rustSyncMa
 import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueBatch as rustSyncPlanEnqueueBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueLibrary as rustSyncPlanEnqueueLibrary
 import eu.kanade.tachiyomi.core.rust.uniffi.translationCacheKey as rustTranslationCacheKey
+import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlinx.serialization.Serializable
 
 @Immutable
 @Serializable
