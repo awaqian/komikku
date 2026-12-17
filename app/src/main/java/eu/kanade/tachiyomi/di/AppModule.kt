@@ -173,14 +173,7 @@ class AppModule(val app: Application) : InjektModule {
         addSingletonFactory { ChapterCache(app, get(), get()) }
         addSingletonFactory { CoverCache(app) }
 
-        addSingletonFactory {
-            // KMK --> webview-2: persisted Rust cookie jar in filesDir
-            eu.kanade.tachiyomi.core.rust.RustCoreBridge.initWebCookieJar(
-                java.io.File(app.filesDir, "rust-cookie-jar.json").absolutePath,
-            )
-            // KMK <-- webview-2
-            NetworkHelper(app, get(), eu.kanade.tachiyomi.core.rust.RustCoreBridge::webFetchCookies)
-        }
+        addSingletonFactory { NetworkHelper(app, get()) }
         addSingletonFactory { JavaScriptEngine(app) }
 
         addSingletonFactory<SourceManager> { AndroidSourceManager(app, get(), get()) }

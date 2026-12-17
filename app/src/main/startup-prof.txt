@@ -1,0 +1,16 @@
+# AGP Startup Profile: packs critical cold-start classes contiguously into primary classes.dex
+Leu/kanade/tachiyomi/App;
+Leu/kanade/tachiyomi/ui/main/MainActivity;
+Leu/kanade/tachiyomi/ui/home/HomeScreen;
+Leu/kanade/tachiyomi/ui/library/LibraryTab;
+Leu/kanade/tachiyomi/ui/library/LibraryScreenModel;
+Leu/kanade/tachiyomi/core/rust/RustCoreBridge;
+Leu/kanade/tachiyomi/core/rust/RustDirectJni;
+Leu/kanade/tachiyomi/di/AppModule;
+Leu/kanade/tachiyomi/di/PreferenceModule;
+Leu/kanade/tachiyomi/network/NetworkHelper;
+Leu/kanade/tachiyomi/network/interceptor/AdaptiveRateLimitInterceptor;
+Leu/kanade/presentation/util/NavigatorKt;
+Leu/kanade/presentation/more/settings/PreferenceScreenKt;
+Leu/kanade/presentation/more/settings/screen/SettingsMainScreen;
+Leu/kanade/tachiyomi/data/coil/MangaCoverMetadata;

@@ -43,6 +43,9 @@ import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.setAppCompatDelegateThemeMode
+import eu.kanade.tachiyomi.core.rust.RustCoreBridge
+import eu.kanade.tachiyomi.core.rust.RustDirectJni
+import eu.kanade.tachiyomi.network.interceptor.AdaptiveRateLimitInterceptor
 import eu.kanade.tachiyomi.core.security.PrivacyPreferences
 import eu.kanade.tachiyomi.crash.CrashActivity
 import eu.kanade.tachiyomi.crash.GlobalExceptionHandler
@@ -77,6 +80,7 @@ import exh.log.XLogLogcatLogger
 import exh.log.xLogD
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.onEach
 import logcat.AndroidLogcatLogger
 import logcat.LogPriority
@@ -139,9 +143,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         Injekt.importModule(SYDomainModule())
         // SY <--
 
-        // KMK --> Firebase Crashlytics + Analytics, gated by PrivacyPreferences.analytics
-        val privacyPreferences: PrivacyPreferences = Injekt.get()
-        applyTelemetryPreference(privacyPreferences.analytics.get())
+        // KMK --> Deferred below off the main thread for faster cold start.
         // KMK <--
 
         setupExhLogging() // EXH logging
@@ -163,6 +165,47 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
 
         val scope = ProcessLifecycleOwner.get().lifecycleScope
+
+        // KMK -->
+        // Direct JNI page-cache prefetch + JNA warm-up + live Rust AIMD rate-limiter hook off main thread.
+        scope.launch(Dispatchers.IO) {
+            val dbFile = getDatabasePath("tachiyomi.db")
+            if (RustDirectJni.isAvailable) {
+                RustDirectJni.prefetchFile(dbFile.absolutePath)
+                RustDirectJni.prefetchFile("${dbFile.absolutePath}-wal")
+                RustDirectJni.prefetchFile("${dbFile.absolutePath}-shm")
+            }
+            RustCoreBridge.warmUp()
+            if (!RustDirectJni.isAvailable) {
+                RustCoreBridge.prefetchHotFiles(
+                    listOf(
+                        dbFile.absolutePath,
+                        "${dbFile.absolutePath}-wal",
+                        "${dbFile.absolutePath}-shm",
+                    ),
+                )
+            }
+            AdaptiveRateLimitInterceptor.nativeBridge = object : AdaptiveRateLimitInterceptor.AimdBridge {
+                override fun acquireWaitMs(host: String, nowMs: Long): Long {
+                    return if (RustDirectJni.isAvailable) {
+                        RustDirectJni.aimdAcquireWaitMs(host, nowMs)
+                    } else {
+                        RustCoreBridge.domainRateLimitAcquire(host, nowMs)?.waitMs?.toLong() ?: 0L
+                    }
+                }
+
+                override fun reportOutcome(
+                    host: String,
+                    statusCode: Int,
+                    isCfChallenge: Boolean,
+                    retryAfterMs: Long?,
+                    nowMs: Long,
+                ) {
+                    RustCoreBridge.domainRateLimitReport(host, statusCode, isCfChallenge, retryAfterMs, nowMs)
+                }
+            }
+        }
+        // KMK <--
 
         // Show notification to disable Incognito Mode when it's enabled
         basePreferences.incognitoMode.changes()
@@ -213,21 +256,22 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         setAppCompatDelegateThemeMode(Injekt.get<UiPreferences>().themeMode.get())
 
-        // KMK -->
-        MangaCoverMetadata.load()
+        // KMK --> Defer non-Frame-1 startup work off the main thread for instant cold start.
+        scope.launch(Dispatchers.Default) {
+            val privacyPreferences: PrivacyPreferences = Injekt.get()
+            applyTelemetryPreference(privacyPreferences.analytics.get())
+            MangaCoverMetadata.load()
+            WidgetManager(Injekt.get(), Injekt.get()).apply { init(scope) }
+            if (!WorkManager.isInitialized()) {
+                WorkManager.initialize(this@App, Configuration.Builder().build())
+            }
+            val syncPreferences: SyncPreferences = Injekt.get()
+            val syncTriggerOpt = syncPreferences.getSyncTriggerOptions()
+            if (syncPreferences.isSyncEnabled() && syncTriggerOpt.syncOnAppStart) {
+                SyncDataJob.startNow(this@App)
+            }
+        }
         // KMK <--
-
-        // Updates widget update
-        WidgetManager(Injekt.get(), Injekt.get()).apply { init(scope) }
-
-        if (!WorkManager.isInitialized()) {
-            WorkManager.initialize(this, Configuration.Builder().build())
-        }
-        val syncPreferences: SyncPreferences = Injekt.get()
-        val syncTriggerOpt = syncPreferences.getSyncTriggerOptions()
-        if (syncPreferences.isSyncEnabled() && syncTriggerOpt.syncOnAppStart) {
-            SyncDataJob.startNow(this@App)
-        }
 
         initializeMigrator()
     }

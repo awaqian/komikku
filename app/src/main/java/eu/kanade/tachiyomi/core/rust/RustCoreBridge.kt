@@ -20,7 +20,6 @@ import eu.kanade.tachiyomi.core.rust.uniffi.BatchSplitRequest as UniFfiBatchSpli
 import eu.kanade.tachiyomi.core.rust.uniffi.BubbleInput as UniFfiBubbleInput
 import eu.kanade.tachiyomi.core.rust.uniffi.BubbleLayout as UniFfiBubbleLayout
 import eu.kanade.tachiyomi.core.rust.uniffi.CacheKeyRequest as UniFfiCacheKeyRequest
-import eu.kanade.tachiyomi.core.rust.uniffi.ComicInfoData as UniFfiComicInfoData
 import eu.kanade.tachiyomi.core.rust.uniffi.DedupMangaEntry as UniFfiDedupMangaEntry
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainChapterReadFlag as UniFfiDomainChapterReadFlag
 import eu.kanade.tachiyomi.core.rust.uniffi.DomainRetryAttempt as UniFfiDomainRetryAttempt
@@ -28,17 +27,12 @@ import eu.kanade.tachiyomi.core.rust.uniffi.DomainScheduleInput as UniFfiDomainS
 import eu.kanade.tachiyomi.core.rust.uniffi.DownloadMassCandidate as UniFfiDownloadMassCandidate
 import eu.kanade.tachiyomi.core.rust.uniffi.DownloadMassInput as UniFfiDownloadMassInput
 import eu.kanade.tachiyomi.core.rust.uniffi.DownloadMassQueued as UniFfiDownloadMassQueued
-import eu.kanade.tachiyomi.core.rust.uniffi.EpubMetadata as UniFfiEpubMetadata
-import eu.kanade.tachiyomi.core.rust.uniffi.ImageDecodePlanRequest as UniFfiImageDecodePlanRequest
-import eu.kanade.tachiyomi.core.rust.uniffi.ImagePrefetchCandidate as UniFfiImagePrefetchCandidate
 import eu.kanade.tachiyomi.core.rust.uniffi.JobOutcome as UniFfiJobOutcome
 import eu.kanade.tachiyomi.core.rust.uniffi.LibraryFilterConfig as UniFfiLibraryFilterConfig
 import eu.kanade.tachiyomi.core.rust.uniffi.LibraryFilterItem as UniFfiLibraryFilterItem
 import eu.kanade.tachiyomi.core.rust.uniffi.LibraryGroupBucket as UniFfiLibraryGroupBucket
 import eu.kanade.tachiyomi.core.rust.uniffi.LibraryQueryComponent as UniFfiLibraryQueryComponent
 import eu.kanade.tachiyomi.core.rust.uniffi.LumaImageInput as UniFfiLumaImageInput
-import eu.kanade.tachiyomi.core.rust.uniffi.MigrationSourceIdPair as UniFfiMigrationSourceIdPair
-import eu.kanade.tachiyomi.core.rust.uniffi.OnnxOcrRequest as UniFfiOnnxOcrRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.PageDetectRequest as UniFfiPageDetectRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.PageKeyRequest as UniFfiPageKeyRequest
 import eu.kanade.tachiyomi.core.rust.uniffi.PageLayoutRequest as UniFfiPageLayoutRequest
@@ -53,10 +47,37 @@ import eu.kanade.tachiyomi.core.rust.uniffi.SyncLibraryManga as UniFfiSyncLibrar
 import eu.kanade.tachiyomi.core.rust.uniffi.SyncMalUpdate as UniFfiSyncMalUpdate
 import eu.kanade.tachiyomi.core.rust.uniffi.SyncQueueCandidate as UniFfiSyncQueueCandidate
 import eu.kanade.tachiyomi.core.rust.uniffi.SyncQueuedEntry as UniFfiSyncQueuedEntry
-import eu.kanade.tachiyomi.core.rust.uniffi.TrackerStatusItem as UniFfiTrackerStatusItem
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationJobSpec as UniFfiTranslationJobSpec
 import eu.kanade.tachiyomi.core.rust.uniffi.TranslationProgress as UniFfiTranslationProgress
-import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiChapterNameRow as RustChapterNameRow
+import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiCoverAtlas
+import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiKpackResult
+import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiLibrarySnapshotItem
+import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiMirrorChapterCandidate
+import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiMirrorMatchResult
+import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiPanelCinemaPlan
+import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiPhashMeshEntry
+import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiPhashMeshMatch
+import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiRateLimitDecision
+import eu.kanade.tachiyomi.core.rust.uniffi.rustApplyOledSmartPaperRgba
+import eu.kanade.tachiyomi.core.rust.uniffi.rustBuildCoverAtlasRgb565
+import eu.kanade.tachiyomi.core.rust.uniffi.rustDecodeLibrarySnapshot
+import eu.kanade.tachiyomi.core.rust.uniffi.rustDetectPanelsLuma
+import eu.kanade.tachiyomi.core.rust.uniffi.rustDomainRateLimitAcquire
+import eu.kanade.tachiyomi.core.rust.uniffi.rustDomainRateLimitReport
+import eu.kanade.tachiyomi.core.rust.uniffi.rustEncodeLibrarySnapshot
+import eu.kanade.tachiyomi.core.rust.uniffi.rustExtractKpackPage
+import eu.kanade.tachiyomi.core.rust.uniffi.rustPackPagesKpack
+import eu.kanade.tachiyomi.core.rust.uniffi.rustPhashMeshSearch
+import eu.kanade.tachiyomi.core.rust.uniffi.rustPrefetchHotFiles
+import eu.kanade.tachiyomi.core.rust.uniffi.rustSelectBestMirrorChapter
+import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiCrdtChapterState
+import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiCrdtMergeResult
+import eu.kanade.tachiyomi.core.rust.uniffi.UniFfiHttpValidatorEntry
+import eu.kanade.tachiyomi.core.rust.uniffi.rustCrdtMergeChapterStates
+import eu.kanade.tachiyomi.core.rust.uniffi.rustEtagLookup
+import eu.kanade.tachiyomi.core.rust.uniffi.rustEtagRecordResponse
+import eu.kanade.tachiyomi.core.rust.uniffi.rustSynthesizeAmbientPcm16
+import eu.kanade.tachiyomi.core.rust.uniffi.rustUpscaleManga2xEdgeDirected
 import eu.kanade.tachiyomi.core.rust.uniffi.batchCacheNames as rustBatchCacheNames
 import eu.kanade.tachiyomi.core.rust.uniffi.batchCategoryIds as rustBatchCategoryIds
 import eu.kanade.tachiyomi.core.rust.uniffi.batchParseMangaDetails as rustBatchParseMangaDetails
@@ -67,14 +88,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.batchSchedule as rustBatchSchedule
 import eu.kanade.tachiyomi.core.rust.uniffi.cacheKeysBatch as rustCacheKeysBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.cbzExtractMappedToFiles as rustCbzExtractMappedToFiles
 import eu.kanade.tachiyomi.core.rust.uniffi.chapterPrefetchOrder as rustChapterPrefetchOrder
-import eu.kanade.tachiyomi.core.rust.uniffi.comicinfoParsePatchesBatch as rustComicinfoParsePatchesBatch
-import eu.kanade.tachiyomi.core.rust.uniffi.comicinfoSerializeXml as rustComicinfoSerializeXml
 import eu.kanade.tachiyomi.core.rust.uniffi.coreVersion as rustCoreVersion
-import eu.kanade.tachiyomi.core.rust.uniffi.dbLikeContainsPatternsBatch as rustDbLikePatterns
-import eu.kanade.tachiyomi.core.rust.uniffi.dbPlanInChunksBatch as rustDbPlanInChunks
-import eu.kanade.tachiyomi.core.rust.uniffi.dbSanitizeChapterNamesBatch as rustDbSanitizeChapterNames
-import eu.kanade.tachiyomi.core.rust.uniffi.dbSanitizeQueriesBatch as rustDbSanitizeQueries
-import eu.kanade.tachiyomi.core.rust.uniffi.dbValidateIdentifiersBatch as rustDbValidateIdentifiers
 import eu.kanade.tachiyomi.core.rust.uniffi.decodeAndResize as rustDecodeAndResize
 import eu.kanade.tachiyomi.core.rust.uniffi.dedupDetectNewChaptersBatch as rustDedupDetectNewChapters
 import eu.kanade.tachiyomi.core.rust.uniffi.dedupDuplicateChapterNumbersBatch as rustDedupDuplicateChapterNumbers
@@ -84,10 +98,8 @@ import eu.kanade.tachiyomi.core.rust.uniffi.detectBubbleCandidates as rustDetect
 import eu.kanade.tachiyomi.core.rust.uniffi.detectBubblesBatch as rustDetectBubblesBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.dominantColorsBatch as rustDominantColorsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.downloadPlanMassBatch as rustDownloadPlanMassBatch
-import eu.kanade.tachiyomi.core.rust.uniffi.epubParseBytes as rustEpubParseBytes
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupDigestBatch as rustBackupDigestBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupPackBatch as rustBackupPackBatch
-import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupSummarizeBatch as rustBackupSummarizeBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiBackupUnpackBatch as rustBackupUnpackBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiClassifyBackup as rustClassifyBackup
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiDhashLumaBatch as rustDhashLumaBatch
@@ -96,11 +108,7 @@ import eu.kanade.tachiyomi.core.rust.uniffi.ffiEndpointChatUrl as rustEndpointCh
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiOpenBackup as rustOpenBackup
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiSealBackup as rustSealBackup
 import eu.kanade.tachiyomi.core.rust.uniffi.ffiSettingsNormalizeBatch as rustSettingsNormalizeBatch
-import eu.kanade.tachiyomi.core.rust.uniffi.ffiWasmSourceCall as rustWasmSourceCall
-import eu.kanade.tachiyomi.core.rust.uniffi.ffiWasmSourceManifest as rustWasmSourceManifest
 import eu.kanade.tachiyomi.core.rust.uniffi.halfStartsBatch as rustHalfStartsBatch
-import eu.kanade.tachiyomi.core.rust.uniffi.imageDecodePlansBatch as rustImageDecodePlansBatch
-import eu.kanade.tachiyomi.core.rust.uniffi.imagePrefetchPriorityBatch as rustImagePrefetchPriorityBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubbles as rustLayoutBubbles
 import eu.kanade.tachiyomi.core.rust.uniffi.layoutBubblesBatch as rustLayoutBubblesBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.libraryFilterBatch as rustLibraryFilterBatch
@@ -108,11 +116,9 @@ import eu.kanade.tachiyomi.core.rust.uniffi.libraryGroupBatch as rustLibraryGrou
 import eu.kanade.tachiyomi.core.rust.uniffi.librarySearchBatch as rustLibrarySearchBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.librarySortBatch as rustLibrarySortBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.mergeRegionsBatch as rustMergeRegionsBatch
-import eu.kanade.tachiyomi.core.rust.uniffi.onnxOcrBatch as rustOnnxOcrBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.pageBytesHash as rustPageBytesHash
 import eu.kanade.tachiyomi.core.rust.uniffi.pageHashesBatch as rustPageHashesBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.placeOverlaysBatch as rustPlaceOverlaysBatch
-import eu.kanade.tachiyomi.core.rust.uniffi.planMigrationBatch as rustPlanMigrationBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.prefetchPlansBatch as rustPrefetchPlansBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.preparePageKeysBatch as rustPreparePageKeysBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.queueCancelChapter as rustQueueCancelChapter
@@ -126,24 +132,13 @@ import eu.kanade.tachiyomi.core.rust.uniffi.queueProgressBatch as rustQueueProgr
 import eu.kanade.tachiyomi.core.rust.uniffi.queueReprioritize as rustQueueReprioritize
 import eu.kanade.tachiyomi.core.rust.uniffi.queueTick as rustQueueTick
 import eu.kanade.tachiyomi.core.rust.uniffi.rankRecommendationUrlsMulti as rustRankRecommendationUrlsMulti
-import eu.kanade.tachiyomi.core.rust.uniffi.remapPinnedSourcesBatch as rustRemapPinnedSourcesBatch
-import eu.kanade.tachiyomi.core.rust.uniffi.remapSourceIdsBatch as rustRemapSourceIdsBatch
-import eu.kanade.tachiyomi.core.rust.uniffi.sourceParseChapterNumbersBatch as rustSourceParseChapterNumbers
 import eu.kanade.tachiyomi.core.rust.uniffi.syncAnilistUpdateVarsBatch as rustSyncAnilistUpdateVarsBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncChapterDiffBatch as rustSyncChapterDiffBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncChapterMergeBatch as rustSyncChapterMergeBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncMalUpdateFormBatch as rustSyncMalUpdateFormBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueBatch as rustSyncPlanEnqueueBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.syncPlanEnqueueLibrary as rustSyncPlanEnqueueLibrary
-import eu.kanade.tachiyomi.core.rust.uniffi.trackerParseStatusBatch as rustTrackerParseStatusBatch
 import eu.kanade.tachiyomi.core.rust.uniffi.translationCacheKey as rustTranslationCacheKey
-import eu.kanade.tachiyomi.core.rust.uniffi.webCookieJarExport as rustWebCookieJarExport
-import eu.kanade.tachiyomi.core.rust.uniffi.webCookieJarImport as rustWebCookieJarImport
-import eu.kanade.tachiyomi.core.rust.uniffi.webCookieJarMerge as rustWebCookieJarMerge
-import eu.kanade.tachiyomi.core.rust.uniffi.webEvalJs as rustWebEvalJs
-import eu.kanade.tachiyomi.core.rust.uniffi.webFetch as rustWebFetch
-import eu.kanade.tachiyomi.core.rust.uniffi.webLogin as rustWebLogin
-import eu.kanade.tachiyomi.core.rust.uniffi.webRequest as rustWebRequest
 
 @Immutable
 @Serializable
@@ -323,39 +318,6 @@ data class RustSplitRequest(
     val invert: Boolean,
 )
 
-// KMK -->
-/** One page decode-plan question for [RustCoreBridge.imageDecodePlansBatch]. */
-data class RustImageDecodeRequest(
-    val srcWidth: Int,
-    val srcHeight: Int,
-    val targetWidth: Int = 1600,
-    val targetHeight: Int = 2400,
-    val maxDimension: Int = 0,
-    val splitWide: Boolean = false,
-    val sidePadding: Int = 0,
-)
-
-/** Planned decode for one page; rects are x/y/width/height lists. */
-data class RustImageDecodePlan(
-    val sampleSize: Int,
-    val decodedWidth: Int,
-    val decodedHeight: Int,
-    val isWide: Boolean,
-    val firstRect: List<Int>,
-    val secondRect: List<Int>,
-    val estBytes: Long,
-    val valid: Boolean,
-)
-
-/** One prefetch candidate; state 0 ready, 1 queued, 2 missing, 3 error. */
-data class RustImagePrefetchCandidate(
-    val index: Int,
-    val distance: Int,
-    val state: Int,
-    val estBytes: Long = 0,
-)
-// KMK <--
-
 /** One page of laid-out bubbles for [RustCoreBridge.placeOverlaysBatch]. */
 data class RustOverlayRequest(
     val bubbles: List<RustLaidOutBubble>,
@@ -388,13 +350,6 @@ data class RustOcrRegion(
     val id: String,
     val rect: RustNormalizedRect,
     val text: String,
-)
-
-/** One recognised block from [RustCoreBridge.onnxOcrPage] (ONNX OCR, ML Kit replacement). */
-data class RustOnnxOcrBlock(
-    val rect: RustNormalizedRect,
-    val text: String,
-    val confidence: Float,
 )
 /** One chapter candidate for the sync enqueue planners. */
 data class RustEnqueueCandidate(
@@ -478,13 +433,6 @@ data class RustMalUpdate(
     val finishDate: String?,
 )
 
-/** Data-migration plan for [RustCoreBridge.planMigrationBatch]. */
-data class RustMigrationPlan(
-    val strategy: Int,
-    val runIndices: List<Int>,
-)
-// KMK <--
-
 /**
  * Facade over `komikku_rust_core` UniFFI library with an automatic pure-Kotlin fallback
  * whenever the `.so` is absent (for example on hosts without NDK cross-compile).
@@ -492,6 +440,9 @@ data class RustMigrationPlan(
 object RustCoreBridge {
 
     val isNativeLoaded: Boolean = runCatching { rustCoreVersion() }.isSuccess
+
+    /** Pre-warms JNA + UniFFI native library and checksum checks on a background thread. */
+    fun warmUp(): Boolean = isNativeLoaded
 
     private fun RustNormalizedRect.toUniFfi() = UniFfiRectF(left, top, right, bottom)
 
@@ -976,38 +927,6 @@ object RustCoreBridge {
         return result.map { BackupUnpack(it.raw, it.digestHex) }
     }
 
-    // KMK -->
-    /** Import-preview summary of a backup payload from the Rust export codec. */
-    data class BackupSummary(
-        val mangaCount: Int,
-        val categoryCount: Int,
-        val chapterCount: Int,
-        val mangaTitles: List<String>,
-        val error: String,
-    )
-
-    /**
-     * Summarizes backup payloads (raw protobuf, post-unpack) in one native
-     * call; null when native is unavailable so import falls back to the
-     * Kotlin decoder alone. Cross-compatible both ways: Rust preserves
-     * unknown fields and emits the Kotlin @ProtoNumber schema.
-     */
-    fun backupSummarizeBatch(payloads: List<ByteArray>): List<BackupSummary>? {
-        if (!isNativeLoaded || payloads.isEmpty()) return null
-        val result = runCatching { rustBackupSummarizeBatch(payloads) }.getOrNull() ?: return null
-        if (result.size != payloads.size) return null
-        return result.map {
-            BackupSummary(
-                mangaCount = it.mangaCount.toInt(),
-                categoryCount = it.categoryCount.toInt(),
-                chapterCount = it.chapterCount.toInt(),
-                mangaTitles = it.mangaTitles,
-                error = it.error,
-            )
-        }
-    }
-    // KMK <--
-
     /** One luma plane for the batch perceptual hash. */
     data class LumaImage(val luma: ByteArray, val width: Int, val height: Int)
 
@@ -1374,40 +1293,6 @@ object RustCoreBridge {
         return placed.takeIf { valid }
     }
 
-    /**
-     * On-device ONNX OCR (PP-OCR det+rec in the Rust core) for one page: the
-     * ML Kit replacement. Model files are plain paths under app filesDir so
-     * model bytes never cross the bridge. Returns null when native is absent,
-     * the models are missing, or inference fails — the caller then falls back
-     * to ML Kit for that page. An empty list is a real "no text found" result.
-     */
-    fun onnxOcrPage(
-        pageIndex: Int,
-        bytes: ByteArray,
-        detModelPath: String,
-        recModelPath: String,
-        charsetPath: String,
-    ): List<RustOnnxOcrBlock>? {
-        if (!isNativeLoaded || bytes.isEmpty()) return null
-        if (detModelPath.isBlank() || recModelPath.isBlank() || charsetPath.isBlank()) return null
-        val result = runCatching {
-            rustOnnxOcrBatch(
-                listOf(
-                    UniFfiOnnxOcrRequest(
-                        pageIndex = pageIndex,
-                        bytes = bytes,
-                        detModelPath = detModelPath,
-                        recModelPath = recModelPath,
-                        charsetPath = charsetPath,
-                    ),
-                ),
-            )
-        }.getOrNull() ?: return null
-        val page = result.singleOrNull() ?: return null
-        if (page.engine.isEmpty()) return null
-        return page.blocks.map { RustOnnxOcrBlock(it.rect.toRust(), it.text, it.confidence) }
-    }
-
     /** Merges OCR blocks into bubble candidates for every page at once. */
     fun mergeRegionsBatch(requests: List<RustOcrMergeRequest>): List<List<RustOcrRegion>>? {
         if (!isNativeLoaded || requests.isEmpty()) return null
@@ -1742,60 +1627,6 @@ object RustCoreBridge {
             warnPerSource = plan.warnPerSource,
         )
     }
-
-    /**
-     * Whole data-migration list planned in one native crossing, or null to
-     * fall back to the Kotlin strategy factory. Strategy: 0 noop,
-     * 1 initial (only ALWAYS), 2 version range; indices in execution order.
-     */
-    fun planMigrationBatch(old: Int, new: Int, versions: List<Float>): RustMigrationPlan? {
-        if (!isNativeLoaded) return null
-        val result = runCatching { rustPlanMigrationBatch(old, new, versions) }.getOrNull()
-            ?: return null
-        if (result.strategy !in 0..2) return null
-        if (result.runIndices.any { it < 0 || it >= versions.size }) return null
-        if (result.runIndices.distinct().size != result.runIndices.size) return null
-        return RustMigrationPlan(result.strategy, result.runIndices.map { it.toInt() })
-    }
-
-    /** Source ids remapped through sequential renames, or null for Kotlin. */
-    fun remapSourceIdsBatch(ids: List<Long>, pairs: List<Pair<Long, Long>>): List<Long>? {
-        if (!isNativeLoaded || ids.isEmpty() || pairs.isEmpty()) return null
-        val result = runCatching {
-            rustRemapSourceIdsBatch(ids, pairs.map { UniFfiMigrationSourceIdPair(it.first, it.second) })
-        }.getOrNull() ?: return null
-        return result.takeIf { it.size == ids.size }
-    }
-
-    /** Pinned-source set after sequential renames, or null for Kotlin. */
-    fun remapPinnedSourcesBatch(
-        pinned: Set<String>,
-        pairs: List<Pair<Long, Long>>,
-    ): Set<String>? {
-        if (!isNativeLoaded || pinned.isEmpty() || pairs.isEmpty()) return null
-        val result = runCatching {
-            rustRemapPinnedSourcesBatch(
-                pinned.toList(),
-                pairs.map { UniFfiMigrationSourceIdPair(it.first, it.second) },
-            )
-        }.getOrNull() ?: return null
-        return result.toSet()
-    }
-    // KMK -->
-    /**
-     * Unified TrackStatus ints for (trackerId, status) pairs in one crossing;
-     * -1 means Kotlin null. Null result = native unavailable, caller falls back.
-     */
-    fun trackerParseStatusBatch(items: List<Pair<Long, Long>>): List<Long>? {
-        if (!isNativeLoaded || items.isEmpty()) return null
-        val result = runCatching {
-            rustTrackerParseStatusBatch(items.map { UniFfiTrackerStatusItem(it.first, it.second) })
-        }.getOrNull() ?: return null
-        if (result.size != items.size) return null
-        return result
-    }
-    // KMK <--
-    // KMK <--
 
     private fun sha256Hex(bytes: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
@@ -2162,48 +1993,6 @@ object RustCoreBridge {
         }
     }
 
-    // KMK -->
-    /** Sanitized chapter names for a whole list; null when native is unavailable. */
-    fun dbSanitizeChapterNames(names: List<String>, mangaTitle: String): List<String>? {
-        if (!isNativeLoaded || names.isEmpty()) return null
-        return runCatching { rustDbSanitizeChapterNames(names, mangaTitle) }
-            .getOrNull()
-            ?.takeIf { it.size == names.size }
-    }
-
-    /** Sanitized search queries; null when native is unavailable. */
-    fun dbSanitizeQueries(queries: List<String>, removePrefix: String = ""): List<String>? {
-        if (!isNativeLoaded || queries.isEmpty()) return null
-        return runCatching { rustDbSanitizeQueries(queries, removePrefix) }
-            .getOrNull()
-            ?.takeIf { it.size == queries.size }
-    }
-
-    /** Escaped contains-match LIKE patterns; null when native is unavailable. */
-    fun dbLikeContainsPatterns(queries: List<String>): List<String>? {
-        if (!isNativeLoaded || queries.isEmpty()) return null
-        return runCatching { rustDbLikePatterns(queries) }
-            .getOrNull()
-            ?.takeIf { it.size == queries.size }
-    }
-
-    /** `IN (...)` id chunks under SQLite's variable limit; null when native is unavailable. */
-    fun dbPlanInChunks(ids: List<Long>, chunkSize: UInt = 900u): List<List<Long>>? {
-        if (!isNativeLoaded || ids.isEmpty()) return null
-        return runCatching { rustDbPlanInChunks(ids, chunkSize) }
-            .getOrNull()
-            ?.takeIf { chunks -> chunks.sumOf { it.size } == ids.size }
-    }
-
-    /** Schema identifier validity + duplicate indices; null when native is unavailable. */
-    fun dbValidateIdentifiers(names: List<String>): Pair<List<Boolean>, List<Int>>? {
-        if (!isNativeLoaded || names.isEmpty()) return null
-        val report = runCatching { rustDbValidateIdentifiers(names) }.getOrNull() ?: return null
-        if (report.valid.size != names.size) return null
-        return report.valid to report.duplicateIndices.map { it.toInt() }
-    }
-    // KMK <--
-
     /** Indices kept by `distinctBy { url }`; null when native is unavailable. */
     fun dedupKeepIndices(urls: List<String>): List<Int>? {
         if (!isNativeLoaded || urls.isEmpty()) return null
@@ -2250,22 +2039,6 @@ object RustCoreBridge {
         return result.map { it.chapterNumber to it.indices.map { i -> i.toInt() } }
     }
 
-    // KMK -->
-    /** Chapter numbers for a whole source list in one native call; null = fallback. */
-    fun sourceParseChapterNumbers(rows: List<Triple<String, String, Double?>>): List<Double>? {
-        if (!isNativeLoaded || rows.isEmpty()) return null
-        val input = rows.map {
-            RustChapterNameRow(
-                mangaTitle = it.first,
-                chapterName = it.second,
-                knownNumber = it.third ?: Double.NaN,
-            )
-        }
-        val result = runCatching { rustSourceParseChapterNumbers(input) }.getOrNull() ?: return null
-        return result.takeIf { it.size == rows.size }
-    }
-    // KMK <--
-
     private val fallbackQueue = FallbackQueue()
     private val HEX_CHARS = "0123456789abcdef".toCharArray()
 
@@ -2297,358 +2070,186 @@ object RustCoreBridge {
         return runCatching { rustEndpointChatUrl(base, model, key) }.getOrNull()
     }
 
-    // KMK -->
-    /**
-     * Decode sample-size/split plan for a whole page list in one crossing.
-     * Kotlin fallback mirrors the legacy OCR sample loop exactly.
-     */
-    fun imageDecodePlansBatch(requests: List<RustImageDecodeRequest>): List<RustImageDecodePlan> {
-        if (requests.isEmpty()) return emptyList()
-        if (isNativeLoaded) {
-            val result = runCatching {
-                rustImageDecodePlansBatch(
-                    requests.map {
-                        UniFfiImageDecodePlanRequest(
-                            srcWidth = it.srcWidth.coerceAtLeast(0).toUInt(),
-                            srcHeight = it.srcHeight.coerceAtLeast(0).toUInt(),
-                            targetWidth = it.targetWidth.coerceAtLeast(0).toUInt(),
-                            targetHeight = it.targetHeight.coerceAtLeast(0).toUInt(),
-                            maxDimension = it.maxDimension.coerceAtLeast(0).toUInt(),
-                            splitWide = it.splitWide,
-                            sidePadding = it.sidePadding.coerceAtLeast(0).toUInt(),
-                        )
-                    },
-                ).map {
-                    RustImageDecodePlan(
-                        sampleSize = it.sampleSize.toInt(),
-                        decodedWidth = it.decodedWidth.toInt(),
-                        decodedHeight = it.decodedHeight.toInt(),
-                        isWide = it.isWide,
-                        firstRect = it.firstRect.map { v -> v.toInt() },
-                        secondRect = it.secondRect.map { v -> v.toInt() },
-                        estBytes = it.estBytes.toLong(),
-                        valid = it.valid,
-                    )
-                }
-            }.getOrNull()
-            if (result != null && result.size == requests.size &&
-                result.all { it.sampleSize > 0 && (it.sampleSize and (it.sampleSize - 1)) == 0 }
-            ) {
-                return result
-            }
-        }
-        return requests.map { req ->
-            if (req.srcWidth <= 0 || req.srcHeight <= 0) {
-                RustImageDecodePlan(1, 0, 0, false, listOf(0, 0, 0, 0), listOf(0, 0, 0, 0), 0, false)
-            } else {
-                var sample = 1
-                while (true) {
-                    val next = sample * 2
-                    val overTarget = (req.targetWidth > 0 && req.srcWidth / next >= req.targetWidth) ||
-                        (req.targetHeight > 0 && req.srcHeight / next >= req.targetHeight)
-                    val overCap = req.maxDimension > 0 &&
-                        (req.srcWidth / sample > req.maxDimension || req.srcHeight / sample > req.maxDimension)
-                    if (overTarget || overCap) sample = next else break
-                }
-                val dw = (req.srcWidth / sample).coerceAtLeast(1)
-                val dh = (req.srcHeight / sample).coerceAtLeast(1)
-                val wide = req.srcWidth > req.srcHeight
-                val first: List<Int>
-                val second: List<Int>
-                if (req.splitWide && wide && dw >= 2) {
-                    val half = dw / 2
-                    first = listOf(0, 0, (half + req.sidePadding.coerceAtLeast(0)).coerceAtMost(dw), dh)
-                    second = listOf(half, 0, dw - half, dh)
-                } else {
-                    first = listOf(0, 0, dw, dh)
-                    second = listOf(0, 0, 0, 0)
-                }
-                RustImageDecodePlan(sample, dw, dh, wide, first, second, dw.toLong() * dh * 4, true)
-            }
-        }
+    // KMK --> Wave 6 Hyper-Engine facades (Startup Turbo, Network Shield, Kpack, Panel Cinema, OLED Shader, pHash Mesh)
+
+    /** Asynchronously prefetches hot DB/cache files into the OS page cache via `posix_fadvise(WILLNEED)`. */
+    fun prefetchHotFiles(paths: List<String>, maxBytesPerFile: Long = 16L * 1024 * 1024): Int {
+        if (!isNativeLoaded || paths.isEmpty()) return 0
+        return runCatching {
+            rustPrefetchHotFiles(paths, maxBytesPerFile.coerceAtLeast(0L).toULong()).toInt()
+        }.getOrDefault(0)
     }
 
-    /**
-     * Prefetch order for several candidate pools in one crossing: missing
-     * before error, forward before backward, nearer first. Kotlin fallback
-     * applies the same ordering and budget rules.
-     */
-    fun imagePrefetchPriorityBatch(
-        batches: List<List<RustImagePrefetchCandidate>>,
-        maxCounts: List<Int>,
-        budgets: List<Long>,
-    ): List<List<Int>> {
-        if (batches.isEmpty()) return emptyList()
-        if (isNativeLoaded) {
-            val result = runCatching {
-                rustImagePrefetchPriorityBatch(
-                    batches.map { pool ->
-                        pool.map {
-                            UniFfiImagePrefetchCandidate(
-                                index = it.index.coerceAtLeast(0).toUInt(),
-                                distance = it.distance,
-                                state = it.state.coerceAtLeast(0).toUInt(),
-                                estBytes = it.estBytes.coerceAtLeast(0).toULong(),
-                            )
-                        }
-                    },
-                    maxCounts.map { it.coerceAtLeast(0).toUInt() },
-                    budgets.map { it.coerceAtLeast(0).toULong() },
-                ).map { order -> order.map { it.toInt() } }
-            }.getOrNull()
-            if (result != null && result.size == batches.size &&
-                result.zip(batches).all { (order, pool) ->
-                    order.distinct().size == order.size &&
-                        order.all { idx -> pool.any { it.index == idx } }
-                }
-            ) {
-                return result
-            }
-        }
-        return batches.mapIndexed { i, pool ->
-            val maxCount = maxCounts.getOrElse(i) { 0 }
-            val budget = budgets.getOrElse(i) { 0L }
-            val sorted = pool
-                .filter { it.distance != 0 && (it.state == 2 || it.state == 3) }
-                .sortedWith(
-                    compareBy<RustImagePrefetchCandidate> { it.state }
-                        .thenBy { it.distance < 0 }
-                        .thenBy { kotlin.math.abs(it.distance) }
-                        .thenBy { it.index },
-                )
-            val out = mutableListOf<Int>()
-            var spent = 0L
-            for (c in sorted) {
-                if (maxCount > 0 && out.size >= maxCount) break
-                if (budget > 0 && out.isNotEmpty() && spent + c.estBytes > budget) continue
-                spent += c.estBytes
-                out += c.index
-            }
-            out
-        }
+    /** Encodes top visible library rows into a BLAKE3-verified binary snapshot for instant Frame #1 hydration. */
+    fun encodeLibrarySnapshot(items: List<UniFfiLibrarySnapshotItem>): ByteArray? {
+        if (!isNativeLoaded) return null
+        return runCatching { rustEncodeLibrarySnapshot(items) }.getOrNull()
+    }
+
+    /** Decodes and integrity-verifies a binary library snapshot. */
+    fun decodeLibrarySnapshot(bytes: ByteArray): List<UniFfiLibrarySnapshotItem>? {
+        if (!isNativeLoaded || bytes.isEmpty()) return null
+        return runCatching { rustDecodeLibrarySnapshot(bytes) }.getOrNull()
+    }
+
+    /** Packs RGBA8888 cover tiles into a single RGB565 texture atlas for 1-draw-call Frame #1 rendering. */
+    fun buildCoverAtlasRgb565(
+        rgbaTiles: List<ByteArray>,
+        tileWidth: Int,
+        tileHeight: Int,
+        columns: Int,
+    ): UniFfiCoverAtlas? {
+        if (!isNativeLoaded || rgbaTiles.isEmpty() || tileWidth <= 0 || tileHeight <= 0) return null
+        return runCatching {
+            rustBuildCoverAtlasRgb565(
+                rgbaTiles,
+                tileWidth.toUInt(),
+                tileHeight.toUInt(),
+                columns.coerceAtLeast(1).toUInt(),
+            )
+        }.getOrNull()
+    }
+
+    /** Reserves a pacing slot for `host` via the Rust per-domain AIMD rate limiter. */
+    fun domainRateLimitAcquire(host: String, nowMs: Long = System.currentTimeMillis()): UniFfiRateLimitDecision? {
+        if (!isNativeLoaded || host.isBlank()) return null
+        return runCatching {
+            rustDomainRateLimitAcquire(host, nowMs.coerceAtLeast(0L).toULong())
+        }.getOrNull()
+    }
+
+    /** Reports an HTTP status / Cloudflare challenge back to the Rust AIMD controller. */
+    fun domainRateLimitReport(
+        host: String,
+        statusCode: Int,
+        isCfChallenge: Boolean = false,
+        retryAfterMs: Long? = null,
+        nowMs: Long = System.currentTimeMillis(),
+    ): UniFfiRateLimitDecision? {
+        if (!isNativeLoaded || host.isBlank()) return null
+        return runCatching {
+            rustDomainRateLimitReport(
+                host,
+                statusCode.coerceIn(0, 65535).toUShort(),
+                isCfChallenge,
+                retryAfterMs?.coerceAtLeast(0L)?.toULong(),
+                nowMs.coerceAtLeast(0L).toULong(),
+            )
+        }.getOrNull()
+    }
+
+    /** Selects the best matching chapter from a backup/mirror source for Auto-Mirror failover. */
+    fun selectBestMirrorChapter(
+        targetNumber: Double,
+        targetName: String,
+        targetScanlator: String,
+        candidates: List<UniFfiMirrorChapterCandidate>,
+    ): UniFfiMirrorMatchResult? {
+        if (!isNativeLoaded || candidates.isEmpty()) return null
+        return runCatching {
+            rustSelectBestMirrorChapter(targetNumber, targetName, targetScanlator, candidates)
+        }.getOrNull()
+    }
+
+    /** Packs chapter pages into a single BLAKE3-deduplicated `.kpack` container. */
+    fun packPagesKpack(pages: List<ByteArray>): UniFfiKpackResult? {
+        if (!isNativeLoaded || pages.isEmpty()) return null
+        return runCatching { rustPackPagesKpack(pages) }.getOrNull()
+    }
+
+    /** Extracts a single page from a `.kpack` container in O(1). */
+    fun extractKpackPage(kpack: ByteArray, pageIndex: Int): ByteArray? {
+        if (!isNativeLoaded || kpack.isEmpty() || pageIndex < 0) return null
+        return runCatching { rustExtractKpackPage(kpack, pageIndex.toUInt()) }.getOrNull()
+    }
+
+    /** Detects comic panels & RTL/LTR reading order for Guided Panel Cinema. */
+    fun detectPanelsLuma(luma: ByteArray, width: Int, height: Int, rtl: Boolean = true): UniFfiPanelCinemaPlan? {
+        if (!isNativeLoaded || width <= 0 || height <= 0) return null
+        return runCatching {
+            rustDetectPanelsLuma(luma, width.toUInt(), height.toUInt(), rtl)
+        }.getOrNull()
+    }
+
+    /** Converts outer white margins/gutters to true `#000000` OLED black without inverting artwork. */
+    fun applyOledSmartPaperRgba(rgba: ByteArray, width: Int, height: Int, whiteThreshold: Int = 240): ByteArray? {
+        if (!isNativeLoaded || width <= 0 || height <= 0) return null
+        return runCatching {
+            rustApplyOledSmartPaperRgba(
+                rgba,
+                width.toUInt(),
+                height.toUInt(),
+                whiteThreshold.coerceIn(180, 255).toUByte(),
+            )
+        }.getOrNull()
+    }
+
+    /** Fast 2x edge-directed manga line-art upscaler. */
+    fun upscaleManga2xEdgeDirected(rgba: ByteArray, width: Int, height: Int): ByteArray? {
+        if (!isNativeLoaded || width <= 0 || height <= 0) return null
+        return runCatching {
+            rustUpscaleManga2xEdgeDirected(rgba, width.toUInt(), height.toUInt())
+        }.getOrNull()
+    }
+
+    /** Multi-index POPCNT perceptual hash search for Shared Translation Mesh & visual scene lookup. */
+    fun phashMeshSearch(
+        queryHash: Long,
+        entries: List<UniFfiPhashMeshEntry>,
+        maxHamming: Int = 3,
+        limit: Int = 5,
+    ): List<UniFfiPhashMeshMatch> {
+        if (!isNativeLoaded || entries.isEmpty() || limit <= 0) return emptyList()
+        return runCatching {
+            rustPhashMeshSearch(
+                queryHash.toULong(),
+                entries,
+                maxHamming.coerceAtLeast(0).toUInt(),
+                limit.toUInt(),
+            )
+        }.getOrDefault(emptyList())
     }
     // KMK <--
 
-    // KMK Wave 4 -->
-    /** ComicInfo.xml fields mirrored from the Rust `ComicInfoData` record. */
-    data class RustComicInfo(
-        val title: String? = null,
-        val series: String? = null,
-        val number: String? = null,
-        val summary: String? = null,
-        val writer: String? = null,
-        val penciller: String? = null,
-        val inker: String? = null,
-        val colorist: String? = null,
-        val letterer: String? = null,
-        val coverArtist: String? = null,
-        val translator: String? = null,
-        val genre: String? = null,
-        val tags: String? = null,
-        val web: String? = null,
-        val publishingStatus: String? = null,
-        val categories: String? = null,
-        val source: String? = null,
-        val padding: String? = null,
-    )
+    /** Records ETag / Last-Modified / BLAKE3 body hash; returns true if content changed. */
+    fun etagRecordResponse(url: String, etag: String, lastModified: String, bodyBytes: ByteArray): Boolean {
+        if (!isNativeLoaded || url.isBlank()) return true
+        return runCatching { rustEtagRecordResponse(url, etag, lastModified, bodyBytes) }.getOrDefault(true)
+    }
 
-    /** Serializes ComicInfo.xml in Rust; null when native is unavailable. */
-    fun comicInfoSerializeXml(info: RustComicInfo): String? {
+    /** Looks up cached ETag / Last-Modified validators for conditional 304 requests. */
+    fun etagLookup(url: String): UniFfiHttpValidatorEntry? {
+        if (!isNativeLoaded || url.isBlank()) return null
+        return runCatching { rustEtagLookup(url) }.getOrNull()
+    }
+
+    /** Deterministically merges chapter read/bookmark progress via state-based CRDT for serverless P2P sync. */
+    fun crdtMergeChapterStates(
+        local: List<UniFfiCrdtChapterState>,
+        remote: List<UniFfiCrdtChapterState>,
+    ): UniFfiCrdtMergeResult? {
+        if (!isNativeLoaded) return null
+        return runCatching { rustCrdtMergeChapterStates(local, remote) }.getOrNull()
+    }
+
+    /** Synthesizes seamless loopable 16-bit mono PCM procedural ambient audio (0=rain, 1=wind, 2=room). */
+    fun synthesizeAmbientPcm16(
+        sceneKind: Int = 0,
+        sampleRate: Int = 22050,
+        durationMs: Int = 3000,
+        volume: Float = 0.35f,
+    ): ByteArray? {
         if (!isNativeLoaded) return null
         return runCatching {
-            rustComicinfoSerializeXml(
-                UniFfiComicInfoData(
-                    title = info.title,
-                    series = info.series,
-                    number = info.number,
-                    summary = info.summary,
-                    writer = info.writer,
-                    penciller = info.penciller,
-                    inker = info.inker,
-                    colorist = info.colorist,
-                    letterer = info.letterer,
-                    coverArtist = info.coverArtist,
-                    translator = info.translator,
-                    genre = info.genre,
-                    tags = info.tags,
-                    web = info.web,
-                    publishingStatus = info.publishingStatus,
-                    categories = info.categories,
-                    source = info.source,
-                    padding = info.padding,
-                ),
+            rustSynthesizeAmbientPcm16(
+                sceneKind.coerceIn(0, 2).toUByte(),
+                sampleRate.coerceIn(8000, 48000).toUInt(),
+                durationMs.coerceIn(200, 10000).toUInt(),
+                volume.coerceIn(0f, 1f),
             )
-        }.getOrNull()?.takeIf { it.isNotBlank() }
+        }.getOrNull()
     }
 
-    /** Flattened manga metadata patch parsed from ComicInfo.xml in Rust. */
-    data class RustComicInfoPatch(
-        val title: String?,
-        val author: String?,
-        val artist: String?,
-        val description: String?,
-        val genre: String?,
-        val status: Int,
-    )
-
-    /** Parses ComicInfo.xml documents into manga patches in one native call. */
-    fun comicInfoParsePatchesBatch(xmls: List<String>): List<RustComicInfoPatch>? {
-        if (!isNativeLoaded || xmls.isEmpty()) return null
-        val result = runCatching { rustComicinfoParsePatchesBatch(xmls) }.getOrNull() ?: return null
-        if (result.size != xmls.size) return null
-        return result.map {
-            RustComicInfoPatch(it.title, it.author, it.artist, it.description, it.genre, it.status)
-        }
-    }
-
-    /** EPUB OPF metadata mirrored from the Rust `EpubMetadata` record. */
-    data class RustEpubMetadata(
-        val title: String?,
-        val author: String?,
-        val publisher: String?,
-        val description: String?,
-        val scanlator: String?,
-        val dateRaw: String?,
-        val dateUploadMs: Long?,
-        val imagePaths: List<String>,
-    )
-
-    /** Parses EPUB metadata + ordered image paths in Rust; null on failure. */
-    fun epubParseMetadata(bytes: ByteArray): RustEpubMetadata? {
-        if (!isNativeLoaded || bytes.isEmpty()) return null
-        val meta: UniFfiEpubMetadata =
-            runCatching { rustEpubParseBytes(bytes) }.getOrNull() ?: return null
-        return RustEpubMetadata(
-            title = meta.title,
-            author = meta.author,
-            publisher = meta.publisher,
-            description = meta.description,
-            scanlator = meta.scanlator,
-            dateRaw = meta.dateRaw,
-            dateUploadMs = meta.dateUploadMs,
-            imagePaths = meta.imagePaths,
-        )
-    }
-    // KMK Wave 4 <--
-
-    // KMK full100-wasm -->
-    /** Run one JSON request against a WASM source module; null if native absent. */
-    fun wasmSourceCall(moduleBytes: ByteArray, requestJson: String): String? {
-        if (!isNativeLoaded || moduleBytes.isEmpty()) return null
-        return runCatching { rustWasmSourceCall(moduleBytes, requestJson) }.getOrNull()
-    }
-
-    /** Manifest JSON of a WASM source module; null if native absent. */
-    fun wasmSourceManifest(moduleBytes: ByteArray): String? {
-        if (!isNativeLoaded || moduleBytes.isEmpty()) return null
-        return runCatching { rustWasmSourceManifest(moduleBytes) }.getOrNull()
-    }
-    // KMK full100-wasm <--
-
-    // KMK --> webview sector
-    /**
-     * Rust HTTP client attempt before WebView: returns Set-Cookie values when
-     * the Rust fetch reached the page without a browser challenge, null when
-     * Kotlin must fall back to WebView (interactive login / real challenge).
-     */
-    // KMK --> webview-2 sector: persisted two-way cookie jar + POST + login
-    @Volatile
-    private var webCookieJarJson: String = ""
-
-    @Volatile
-    private var webCookieJarFile: java.io.File? = null
-
-    /** Load the persisted Rust cookie jar (app filesDir) once at startup. */
-    fun initWebCookieJar(filePath: String) {
-        val file = java.io.File(filePath)
-        webCookieJarFile = file
-        webCookieJarJson = runCatching {
-            if (file.exists()) file.readText() else ""
-        }.getOrDefault("")
-    }
-
-    private fun persistWebCookieJar() {
-        val file = webCookieJarFile ?: return
-        runCatching {
-            file.parentFile?.mkdirs()
-            file.writeText(webCookieJarJson)
-        }
-    }
-
-    /** Android -> Rust sync: merge a WebView/OkHttp Cookie header into the jar. */
-    fun webImportAndroidCookies(url: String, cookieHeader: String) {
-        if (!isNativeLoaded || cookieHeader.isBlank()) return
-        webCookieJarJson = runCatching {
-            rustWebCookieJarImport(webCookieJarJson, url, cookieHeader)
-        }.getOrDefault(webCookieJarJson)
-        persistWebCookieJar()
-    }
-
-    /** Rust -> Android sync: Set-Cookie lines for [url] from the jar. */
-    fun webExportCookies(url: String): List<String> {
-        if (!isNativeLoaded) return emptyList()
-        return runCatching { rustWebCookieJarExport(webCookieJarJson, url) }.getOrDefault(emptyList())
-    }
-
-    fun webFetchCookies(url: String, userAgent: String, androidCookieHeader: String = ""): List<String>? {
-        if (!isNativeLoaded) return null
-        webImportAndroidCookies(url, androidCookieHeader)
-        val result = runCatching { rustWebFetch(url, userAgent, webCookieJarJson) }.getOrNull() ?: return null
-        webCookieJarJson = result.cookiesJson
-        persistWebCookieJar()
-        if (result.challenge != 0 || result.status !in 200..399) return null
-        return webExportCookies(result.finalUrl).ifEmpty { result.setCookies }
-    }
-
-    /** POST (form/JSON) on the Rust path; null when Kotlin must fall back. */
-    fun webPostCookies(
-        url: String,
-        userAgent: String,
-        body: ByteArray,
-        contentType: String,
-        androidCookieHeader: String = "",
-    ): List<String>? {
-        if (!isNativeLoaded) return null
-        webImportAndroidCookies(url, androidCookieHeader)
-        val result = runCatching {
-            rustWebRequest("POST", url, userAgent, "", body, contentType, webCookieJarJson)
-        }.getOrNull() ?: return null
-        webCookieJarJson = result.cookiesJson
-        persistWebCookieJar()
-        if (result.challenge != 0 || result.status !in 200..399) return null
-        return webExportCookies(result.finalUrl).ifEmpty { result.setCookies }
-    }
-
-    data class RustWebLogin(val success: Boolean, val setCookies: List<String>, val challenge: Int)
-
-    /**
-     * Interactive login on the Rust path. Credentials are used for this call
-     * only, never stored. Null (or success=false with challenge != 0) means
-     * open WebView: Turnstile/WebAuthn/OAuth consent need a real browser.
-     */
-    fun webLogin(url: String, userAgent: String, username: String, password: String): RustWebLogin? {
-        if (!isNativeLoaded) return null
-        val result = runCatching {
-            rustWebLogin(url, userAgent, username, password, webCookieJarJson)
-        }.getOrNull() ?: return null
-        webCookieJarJson = result.cookiesJson
-        persistWebCookieJar()
-        return RustWebLogin(
-            success = result.success,
-            setCookies = webExportCookies(result.finalUrl).ifEmpty { result.setCookies },
-            challenge = result.challenge,
-        )
-    }
-    // KMK <-- webview-2 sector
-
-    /** Light JS decoder script in the embedded Rust Boa engine; null on failure. */
-    fun webEvalJs(script: String): String? {
-        if (!isNativeLoaded) return null
-        return runCatching { rustWebEvalJs(script) }.getOrNull()?.takeIf { it.isNotEmpty() }
-    }
-    // KMK <-- webview sector
-
-    // KMK -->
     /** Mirrors `clamp_batch_limit` in `rust-core/src/uniffi_api.rs`. */
     private const val MAX_BATCH_LIMIT = 64
 }

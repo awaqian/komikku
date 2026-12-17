@@ -1,10 +1,37 @@
 //! Network resilience & Cloudflare friction-reduction engine:
-//! - Per-domain TCP-AIMD adaptive rate limiter (prevents 429/503/Cloudflare triggers)
+//! - Per-domain TCP-AIMD adaptive rate limiter (FNV-1a HashMap + zero-alloc Cow lookup)
 //! - Conditional ETag / Last-Modified update planner (304 fast-path)
-//! - Auto-Mirror fuzzy chapter resolver (seamless failover on dead chapters)
+//! - Zero-allocation Auto-Mirror fuzzy chapter resolver (seamless failover on dead chapters)
 
+use std::borrow::Cow;
 use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
 use std::sync::{Mutex, OnceLock};
+
+#[derive(Default)]
+struct Fnv1aHasher(u64);
+
+impl Hasher for Fnv1aHasher {
+    #[inline(always)]
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    #[inline(always)]
+    fn write(&mut self, bytes: &[u8]) {
+        let mut h = if self.0 == 0 {
+            0xcbf2_9ce4_8422_2325u64
+        } else {
+            self.0
+        };
+        for &b in bytes {
+            h ^= b as u64;
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        self.0 = h;
+    }
+}
+
+type FastMap<K, V> = HashMap<K, V, BuildHasherDefault<Fnv1aHasher>>;
 
 #[derive(Debug, Clone)]
 struct DomainThrottle {
@@ -36,14 +63,20 @@ pub struct RateLimitDecision {
     pub current_interval_ms: u64,
 }
 
-static DOMAIN_LIMITERS: OnceLock<Mutex<HashMap<String, DomainThrottle>>> = OnceLock::new();
+static DOMAIN_LIMITERS: OnceLock<Mutex<FastMap<String, DomainThrottle>>> = OnceLock::new();
 
-fn limiter_map() -> &'static Mutex<HashMap<String, DomainThrottle>> {
-    DOMAIN_LIMITERS.get_or_init(|| Mutex::new(HashMap::new()))
+fn limiter_map() -> &'static Mutex<FastMap<String, DomainThrottle>> {
+    DOMAIN_LIMITERS.get_or_init(|| Mutex::new(HashMap::default()))
 }
 
-fn normalize_host(host: &str) -> String {
-    host.trim().to_ascii_lowercase()
+#[inline(always)]
+fn normalize_host(host: &str) -> Cow<'_, str> {
+    let trimmed = host.trim();
+    if trimmed.bytes().any(|b| b.is_ascii_uppercase()) {
+        Cow::Owned(trimmed.to_ascii_lowercase())
+    } else {
+        Cow::Borrowed(trimmed)
+    }
 }
 
 /// Reserves the next slot for `host` at `now_ms` using TCP-style AIMD pacing.
@@ -58,7 +91,11 @@ pub fn domain_rate_limit_acquire(host: &str, now_ms: u64) -> RateLimitDecision {
     }
 
     let mut map = limiter_map().lock().unwrap_or_else(|e| e.into_inner());
-    let state = map.entry(key).or_default();
+    let state = if let Some(existing) = map.get_mut(key.as_ref()) {
+        existing
+    } else {
+        map.entry(key.into_owned()).or_default()
+    };
 
     let wait_ms = state.next_allowed_ms.saturating_sub(now_ms);
     let slot_time = now_ms.max(state.next_allowed_ms);
@@ -80,8 +117,6 @@ pub fn domain_rate_limit_acquire(host: &str, now_ms: u64) -> RateLimitDecision {
 }
 
 /// Feeds an HTTP response back into the per-domain AIMD controller.
-/// - `429`, `503`, or `is_cf_challenge == true`: multiplicative backoff (2.5x up to 15s).
-/// - `2xx`/`304`: additive speedup after 3 clean hits (down to 40ms floor).
 pub fn domain_rate_limit_report(
     host: &str,
     status_code: u16,
@@ -99,7 +134,11 @@ pub fn domain_rate_limit_report(
     }
 
     let mut map = limiter_map().lock().unwrap_or_else(|e| e.into_inner());
-    let state = map.entry(key).or_default();
+    let state = if let Some(existing) = map.get_mut(key.as_ref()) {
+        existing
+    } else {
+        map.entry(key.into_owned()).or_default()
+    };
 
     let throttled = is_cf_challenge || status_code == 429 || status_code == 503;
     if throttled {
@@ -113,7 +152,6 @@ pub fn domain_rate_limit_report(
         state.strike_count = 0;
         state.clean_streak = state.clean_streak.saturating_add(1);
         if state.clean_streak >= 3 {
-            // Additive decrease of interval (faster pacing)
             state.interval_ms = state.interval_ms.saturating_sub(40).max(40);
             state.clean_streak = 0;
         }
@@ -148,18 +186,51 @@ pub struct MirrorMatchResult {
     pub score: f32,
 }
 
+/// Zero-allocation case-insensitive alphanumeric equality check for ASCII strings.
+#[inline]
+fn normalized_eq(a: &str, b: &str) -> bool {
+    if a.is_ascii() && b.is_ascii() {
+        let mut ia = a
+            .bytes()
+            .filter(u8::is_ascii_alphanumeric)
+            .map(|c| c.to_ascii_lowercase());
+        let mut ib = b
+            .bytes()
+            .filter(u8::is_ascii_alphanumeric)
+            .map(|c| c.to_ascii_lowercase());
+        loop {
+            match (ia.next(), ib.next()) {
+                (Some(ca), Some(cb)) if ca == cb => continue,
+                (None, None) => return true,
+                _ => return false,
+            }
+        }
+    }
+    normalize_label(a) == normalize_label(b)
+}
+
 fn normalize_label(s: &str) -> String {
-    s.chars()
-        .filter(|c| c.is_alphanumeric() || c.is_whitespace())
-        .flat_map(|c| c.to_lowercase())
-        .collect::<String>()
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
+    let mut out = String::with_capacity(s.len());
+    let mut prev_space = true;
+    for c in s.chars() {
+        if c.is_alphanumeric() {
+            for lc in c.to_lowercase() {
+                out.push(lc);
+            }
+            prev_space = false;
+        } else if c.is_whitespace() && !prev_space {
+            out.push(' ');
+            prev_space = true;
+        }
+    }
+    if out.ends_with(' ') {
+        out.pop();
+    }
+    out
 }
 
 /// Selects the best matching chapter from a backup/mirror source for seamless failover.
-/// Prioritizes exact `chapter_number` match, then scanlator & title token overlap.
+/// Zero heap allocations on the common ASCII exact-match path.
 pub fn select_best_mirror_chapter(
     target_number: f64,
     target_name: &str,
@@ -170,11 +241,11 @@ pub fn select_best_mirror_chapter(
         return None;
     }
 
-    let norm_name = normalize_label(target_name);
-    let norm_scan = normalize_label(target_scanlator);
-    let name_tokens: Vec<&str> = norm_name.split_whitespace().collect();
-
+    let has_target_name = !target_name.is_empty();
+    let has_target_scan = !target_scanlator.is_empty();
+    let mut norm_target_name: Option<String> = None;
     let mut best: Option<MirrorMatchResult> = None;
+
     for cand in candidates {
         let mut score = 0.0f32;
 
@@ -185,24 +256,33 @@ pub fn select_best_mirror_chapter(
             } else if diff < 0.15 {
                 score += 45.0;
             } else {
-                // Wrong chapter number: never pick as failover
                 continue;
             }
         }
 
-        let cand_name = normalize_label(&cand.name);
-        if !norm_name.is_empty() && cand_name == norm_name {
-            score += 25.0;
-        } else if !name_tokens.is_empty() && !cand_name.is_empty() {
-            let hits = name_tokens
-                .iter()
-                .filter(|t| cand_name.contains(*t))
-                .count();
-            score += 15.0 * (hits as f32 / name_tokens.len() as f32);
+        if has_target_name {
+            if normalized_eq(target_name, &cand.name) {
+                score += 25.0;
+            } else if !cand.name.is_empty() {
+                let norm_name = norm_target_name.get_or_insert_with(|| normalize_label(target_name));
+                let cand_name = normalize_label(&cand.name);
+                if !norm_name.is_empty() && !cand_name.is_empty() {
+                    let mut total = 0u32;
+                    let mut hits = 0u32;
+                    for tok in norm_name.split(' ') {
+                        total += 1;
+                        if cand_name.contains(tok) {
+                            hits += 1;
+                        }
+                    }
+                    if total > 0 {
+                        score += 15.0 * (hits as f32 / total as f32);
+                    }
+                }
+            }
         }
 
-        let cand_scan = normalize_label(&cand.scanlator);
-        if !norm_scan.is_empty() && cand_scan == norm_scan {
+        if has_target_scan && normalized_eq(target_scanlator, &cand.scanlator) {
             score += 10.0;
         }
 
@@ -260,8 +340,9 @@ mod tests {
                 scanlator: "BetaScans".to_string(),
             },
         ];
-        let matched = select_best_mirror_chapter(101.0, "Chapter 101: Eclipse", "AlphaScans", &cands)
-            .expect("should match");
+        let matched =
+            select_best_mirror_chapter(101.0, "Chapter 101: Eclipse", "AlphaScans", &cands)
+                .expect("should match");
         assert_eq!(matched.chapter_id, 2);
     }
 }

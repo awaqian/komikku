@@ -56,6 +56,10 @@ class Lanraragi(delegate: HttpSource, val context: Context) :
     private fun isTankoubon(manga: SManga) = TANKOUBON_ID_REGEX.containsMatchIn(manga.url)
     // KMK <--
 
+    private fun getThumbnailId(url: String): String {
+        return THUMBNAIL_ID_REGEX.find(url)?.groupValues?.get(1) ?: ""
+    }
+
     // Helper
     private suspend fun getRandomID(query: String): String {
         val searchRandom = client.newCall(GET("$baseUrl/api/search/random?count=1&$query", headers)).awaitSuccess()
@@ -265,5 +269,6 @@ class Lanraragi(delegate: HttpSource, val context: Context) :
         // KMK -->
         private val TANKOUBON_ID_REGEX = Regex("""TANK_[0-9]{10}""")
         // KMK <--
+        private val THUMBNAIL_ID_REGEX = Regex("""/(\w{40})/thumbnail""")
     }
 }

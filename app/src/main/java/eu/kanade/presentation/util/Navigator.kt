@@ -72,6 +72,7 @@ fun DefaultNavigatorScreenTransition(
             materialSharedAxisX(
                 forward = navigator.lastEvent != StackEvent.Pop,
                 slideDistance = slideDistance,
+                durationMillis = 150,
             )
         },
         modifier = modifier,

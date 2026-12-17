@@ -850,29 +850,7 @@ class Downloader(
         // Remove the old file
         dir.findFile(COMIC_INFO_FILE)?.delete()
         dir.createFile(COMIC_INFO_FILE)!!.openOutputStream().use {
-            // KMK Wave 4: serialize ComicInfo.xml in Rust, Kotlin XML fallback.
-            val comicInfoString = RustCoreBridge.comicInfoSerializeXml(
-                RustCoreBridge.RustComicInfo(
-                    title = comicInfo.title?.value,
-                    series = comicInfo.series?.value,
-                    number = comicInfo.number?.value,
-                    summary = comicInfo.summary?.value,
-                    writer = comicInfo.writer?.value,
-                    penciller = comicInfo.penciller?.value,
-                    inker = comicInfo.inker?.value,
-                    colorist = comicInfo.colorist?.value,
-                    letterer = comicInfo.letterer?.value,
-                    coverArtist = comicInfo.coverArtist?.value,
-                    translator = comicInfo.translator?.value,
-                    genre = comicInfo.genre?.value,
-                    tags = comicInfo.tags?.value,
-                    web = comicInfo.web?.value,
-                    publishingStatus = comicInfo.publishingStatus?.value,
-                    categories = comicInfo.categories?.value,
-                    source = comicInfo.source?.value,
-                    padding = comicInfo.padding?.value,
-                ),
-            ) ?: xml.encodeToString(ComicInfo.serializer(), comicInfo)
+            val comicInfoString = xml.encodeToString(ComicInfo.serializer(), comicInfo)
             it.write(comicInfoString.toByteArray())
         }
     }

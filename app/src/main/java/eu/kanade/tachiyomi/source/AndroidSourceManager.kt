@@ -15,8 +15,6 @@ import eu.kanade.tachiyomi.source.online.all.MergedSource
 import eu.kanade.tachiyomi.source.online.all.NHentai
 import eu.kanade.tachiyomi.source.online.all.Pururin
 import eu.kanade.tachiyomi.source.online.english.EightMuses
-import eu.kanade.tachiyomi.source.wasm.WasmSourceCatalog
-import eu.kanade.tachiyomi.source.worker.WorkerCatalogStore
 import exh.log.xLogD
 import exh.log.xLogE
 import exh.source.BlacklistedSources
@@ -163,35 +161,6 @@ class AndroidSourceManager(
                             registerStubSource(StubSource.from(it))
                         }
                     }
-                    // KMK full100-wasm -->
-                    // WASM source modules berdampingan with APK extensions:
-                    // an installed extension with the same id wins, the WASM
-                    // module is the fallback when no extension provides it.
-                    // KMK full100-wasm2 -->
-                    // A module whose manifest sets preferWasm replaces the
-                    // APK extension instead: staged removal of the APK
-                    // extension loader, one proven source at a time.
-                    // KMK full100-wasm2 <--
-                    runCatching { WasmSourceCatalog.load(context) }
-                        .getOrDefault(emptyList())
-                        .forEach { wasmSource ->
-                            if (wasmSource.preferWasm || !mutableMap.containsKey(wasmSource.id)) {
-                                mutableMap[wasmSource.id] = wasmSource
-                                registerStubSource(StubSource.from(wasmSource))
-                            }
-                        }
-                    // KMK full100-wasm <--
-                    // Mode Worker: katalog dari link Worker user
-                    // (komikku-worker/1) berdampingan; ekstensi/WASM
-                    // dengan id sama menang, Worker jadi cadangan gateway.
-                    runCatching { WorkerCatalogStore.loadSources(context) }
-                        .getOrDefault(emptyList())
-                        .forEach { workerSource ->
-                            if (!mutableMap.containsKey(workerSource.id)) {
-                                mutableMap[workerSource.id] = workerSource
-                                registerStubSource(StubSource.from(workerSource))
-                            }
-                        }
                     sourcesMapFlow.value = mutableMap
                     _isInitialized.value = true
                 }
@@ -289,6 +258,11 @@ class AndroidSourceManager(
             it.id !in BlacklistedSources.HIDDEN_SOURCES
         }
 
+    fun getDelegatedSources() = sourcesMapFlow.value.values
+        .filterIsInstance<EnhancedHttpSource>()
+        .mapNotNull { enhancedHttpSource ->
+            enhancedHttpSource.enhancedSource as? DelegatedHttpSource
+        }
     // SY <--
 
     // KMK -->

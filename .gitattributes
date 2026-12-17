@@ -22,7 +22,3 @@
 *.woff binary
 *.pyc binary
 *.swp binary
-
-# WASM source modules are binary
-*.wasm binary
-*.onnx binary

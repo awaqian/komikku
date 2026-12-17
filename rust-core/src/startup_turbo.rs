@@ -189,6 +189,9 @@ pub fn decode_library_snapshot(bytes: &[u8]) -> Option<Vec<LibrarySnapshotItem>>
 
 /// Packs fixed-size RGBA8888 cover thumbnails (`tile_w * tile_h * 4` bytes each) into a single
 /// compact RGB565 texture atlas for 1-upload / 1-draw-call Frame #1 cover rendering.
+///
+/// Uses statically-sized `as_chunks::<4>()` / `as_chunks_mut::<2>()` row streaming so LLVM
+/// auto-vectorizes the RGBA8888 -> RGB565 conversion cleanly across x86_64 AVX/SSE and ARM NEON.
 pub fn build_cover_atlas_rgb565(
     rgba_tiles: &[Vec<u8>],
     tile_w: u32,
@@ -208,9 +211,14 @@ pub fn build_cover_atlas_rgb565(
     let rows = (rgba_tiles.len() as u32).div_ceil(cols);
     let atlas_w = cols * tile_w;
     let atlas_h = rows * tile_h;
-    let expected_tile_bytes = (tile_w as usize) * (tile_h as usize) * 4;
+    let tw = tile_w as usize;
+    let th = tile_h as usize;
+    let aw = atlas_w as usize;
+    let src_row_bytes = tw * 4;
+    let dst_row_bytes = tw * 2;
+    let expected_tile_bytes = src_row_bytes * th;
 
-    let mut rgb565 = vec![0u8; (atlas_w as usize) * (atlas_h as usize) * 2];
+    let mut rgb565 = vec![0u8; aw * (atlas_h as usize) * 2];
     let mut tiles = Vec::with_capacity(rgba_tiles.len());
 
     for (idx, rgba) in rgba_tiles.iter().enumerate() {
@@ -220,18 +228,20 @@ pub fn build_cover_atlas_rgb565(
         let dst_y = row * tile_h;
 
         if rgba.len() >= expected_tile_bytes {
-            for y in 0..tile_h as usize {
-                let src_row = y * (tile_w as usize) * 4;
-                let dst_row = ((dst_y as usize + y) * (atlas_w as usize) + dst_x as usize) * 2;
-                for x in 0..tile_w as usize {
-                    let s = src_row + x * 4;
-                    let r = rgba[s] as u16;
-                    let g = rgba[s + 1] as u16;
-                    let b = rgba[s + 2] as u16;
-                    let px = ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
-                    let d = dst_row + x * 2;
-                    rgb565[d] = (px & 0xFF) as u8;
-                    rgb565[d + 1] = (px >> 8) as u8;
+            let dx = dst_x as usize;
+            let dy = dst_y as usize;
+            for y in 0..th {
+                let src_start = y * src_row_bytes;
+                let dst_start = ((dy + y) * aw + dx) * 2;
+                let (src_px, _) = rgba[src_start..src_start + src_row_bytes].as_chunks::<4>();
+                let (dst_px, _) =
+                    rgb565[dst_start..dst_start + dst_row_bytes].as_chunks_mut::<2>();
+
+                for (s, d) in src_px.iter().zip(dst_px.iter_mut()) {
+                    let px = (((s[0] as u16) & 0xF8) << 8)
+                        | (((s[1] as u16) & 0xFC) << 3)
+                        | ((s[2] as u16) >> 3);
+                    *d = px.to_le_bytes();
                 }
             }
         }
@@ -299,9 +309,15 @@ mod tests {
         assert_eq!(atlas.height, 2);
         assert_eq!(atlas.tiles.len(), 2);
         // Pixel (0,0) should be 0xF800 (little-endian: 0x00, 0xF8)
-        assert_eq!(u16::from_le_bytes([atlas.rgb565_bytes[0], atlas.rgb565_bytes[1]]), 0xF800);
+        assert_eq!(
+            u16::from_le_bytes([atlas.rgb565_bytes[0], atlas.rgb565_bytes[1]]),
+            0xF800
+        );
         // Pixel (2,0) should be 0x001F
-        assert_eq!(u16::from_le_bytes([atlas.rgb565_bytes[4], atlas.rgb565_bytes[5]]), 0x001F);
+        assert_eq!(
+            u16::from_le_bytes([atlas.rgb565_bytes[4], atlas.rgb565_bytes[5]]),
+            0x001F
+        );
     }
 
     #[test]

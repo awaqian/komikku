@@ -99,19 +99,9 @@ jobs:
       - name: Create Tag '${{ steps.prepare_env.outputs.TAG_NAME }}'
         if: ${{ github.ref }} == "refs/heads/master"
         run: |
-          tag="${{ steps.prepare_env.outputs.TAG_NAME }}"
-          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-            tagged_sha=$(git rev-list -n 1 "$tag")
-            if [ "$tagged_sha" = "$(git rev-parse HEAD)" ]; then
-              echo "Tag $tag already exists at HEAD; reusing it"
-              exit 0
-            fi
-            echo "Tag $tag already exists at $tagged_sha, not HEAD" >&2
-            exit 1
-          fi
-          git tag "$tag"
-          git push origin "$tag"
-          echo "New tag created: $tag"
+          git tag "${{ steps.prepare_env.outputs.TAG_NAME }}"
+          git push origin "${{ steps.prepare_env.outputs.TAG_NAME }}"
+          echo "New tag created: ${{ steps.prepare_env.outputs.TAG_NAME }}"
 
       - name: Commit logs
         id: commit_logs
@@ -186,23 +176,7 @@ jobs:
         with:
           merge-multiple: true
 
-      # Signing secrets are optional in this fork (same as CI): preview
-      # already carries the debug signing config, so without secrets the
-      # debug-signed APK is released instead of failing the workflow.
-      - name: Check signing secrets
-        id: signing
-        env:
-          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
-        run: |
-          if [ -n "$SIGNING_KEY" ]; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "SIGNING_KEY secret not set; keeping debug-signed preview APK"
-          fi
-
       - name: Sign APK
-        if: steps.signing.outputs.available == 'true'
         uses: r0adkll/sign-android-release@f30bdd30588842ac76044ecdbd4b6d0e3e813478
         with:
           releaseDirectory: app/build/outputs/apk/preview
@@ -219,11 +193,7 @@ jobs:
           set -e
 
           # ARM64-only: splits.abi produces a single arm64-v8a APK and no universal APK.
-          if [ -f app/build/outputs/apk/${{ needs.prepare-build.outputs.ARTIFACTS_PREFIX }}-arm64-v8a-preview-signed.apk ]; then
-            mv app/build/outputs/apk/${{ needs.prepare-build.outputs.ARTIFACTS_PREFIX }}-arm64-v8a-preview-signed.apk Komikku-${{ needs.prepare-build.outputs.TAG_NAME }}.apk
-          else
-            mv app/build/outputs/apk/${{ needs.prepare-build.outputs.ARTIFACTS_PREFIX }}-arm64-v8a-preview.apk Komikku-${{ needs.prepare-build.outputs.TAG_NAME }}.apk
-          fi
+          mv app/build/outputs/apk/${{ needs.prepare-build.outputs.ARTIFACTS_PREFIX }}-arm64-v8a-preview-signed.apk Komikku-${{ needs.prepare-build.outputs.TAG_NAME }}.apk
 
       - name: Create release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4

@@ -651,6 +651,12 @@ class MainActivity : BaseActivity() {
     @Suppress("Deprecation")
     private fun setSplashScreenExitAnimation(splashScreen: SplashScreen?) {
         val root = findViewById<View>(android.R.id.content)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && splashScreen != null) {
+            splashScreen.setOnExitAnimationListener { splashProvider ->
+                splashProvider.remove()
+            }
+            return
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && splashScreen != null) {
             window.statusBarColor = Color.TRANSPARENT
             window.navigationBarColor = Color.TRANSPARENT
@@ -783,7 +789,7 @@ class MainActivity : BaseActivity() {
 // Splash screen
 private const val SPLASH_MIN_DURATION = 500 // ms
 private const val SPLASH_MAX_DURATION = 5000 // ms
-private const val SPLASH_EXIT_ANIM_DURATION = 400L // ms
+private const val SPLASH_EXIT_ANIM_DURATION = 80L // ms
 
 // KMK -->
 private val PendingReleaseSaver = listSaver<Release?, String>(

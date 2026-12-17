@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.network
 
 import android.content.Context
+import eu.kanade.tachiyomi.network.interceptor.AdaptiveRateLimitInterceptor
 import eu.kanade.tachiyomi.network.interceptor.CloudflareInterceptor
 import eu.kanade.tachiyomi.network.interceptor.MangaDexUserAgentInterceptor
 import eu.kanade.tachiyomi.network.interceptor.UncaughtExceptionInterceptor
@@ -23,9 +24,6 @@ import kotlin.random.Random
 /* SY --> */ open /* SY <-- */ class NetworkHelper(
     private val context: Context,
     private val preferences: NetworkPreferences,
-    // KMK --> webview sector
-    private val rustWebFetch: ((String, String, String) -> List<String>?)? = null,
-    // KMK <-- webview sector
 ) {
 
     /* SY --> */ open /* SY <-- */val cookieJar = AndroidCookieJar()
@@ -50,10 +48,11 @@ import kotlin.random.Random
             .cache(
                 Cache(
                     directory = File(context.cacheDir, "network_cache"),
-                    maxSize = 5L * 1024 * 1024, // 5 MiB
+                    maxSize = 25L * 1024 * 1024, // 25 MiB for faster 304 ETag updates
                 ),
             )
             .addInterceptor(UncaughtExceptionInterceptor())
+            .addInterceptor(AdaptiveRateLimitInterceptor())
             // KMK -->
             .addUserAgentInterceptors(::defaultUserAgentProvider)
         // KMK <--
@@ -87,7 +86,7 @@ import kotlin.random.Random
     /* SY --> */ open /* SY <-- */ val client /* KMK --> */ by lazy /* KMK <-- */ {
         clientBuilder()
             .addInterceptor(
-                CloudflareInterceptor(context, cookieJar, ::defaultUserAgentProvider, rustWebFetch),
+                CloudflareInterceptor(context, cookieJar, ::defaultUserAgentProvider),
             )
             .build()
     }
@@ -102,7 +101,7 @@ import kotlin.random.Random
         callTimeout: Long = 120,
     ) = clientBuilder(connectTimeout, readTimeout, callTimeout)
         .addInterceptor(
-            CloudflareInterceptor(context, cookieJar, ::defaultUserAgentProvider, rustWebFetch),
+            CloudflareInterceptor(context, cookieJar, ::defaultUserAgentProvider),
         )
         .build()
 

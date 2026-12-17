@@ -65,20 +65,11 @@ class SyncChaptersWithSource(
         val dedupedRawChapters = RustCoreBridge.dedupKeepIndices(rawSourceChapters.map { it.url })
             ?.map { rawSourceChapters[it] }
             ?: rawSourceChapters.distinctBy { it.url }
-        // KMK -->
-        val sanitizedNames = RustCoreBridge.dbSanitizeChapterNames(
-            dedupedRawChapters.map { it.name },
-            manga.title,
-        )
-        // KMK <--
         val sourceChapters = dedupedRawChapters
             .mapIndexed { i, sChapter ->
                 Chapter.create()
                     .copyFromSChapter(sChapter)
-                    .copy(
-                        name = sanitizedNames?.get(i)
-                            ?: with(ChapterSanitizer) { sChapter.name.sanitize(manga.title) },
-                    )
+                    .copy(name = with(ChapterSanitizer) { sChapter.name.sanitize(manga.title) })
                     .copy(mangaId = manga.id, sourceOrder = i.toLong())
             }
 
@@ -99,12 +90,6 @@ class SyncChaptersWithSource(
                 }
             }
 
-        // KMK -->
-        val rustChapterNumbers = RustCoreBridge.sourceParseChapterNumbers(
-            sourceChapters.map { Triple(manga.title, it.name, it.chapterNumber) },
-        )
-        // KMK <--
-
         // Used to not set upload date of older chapters
         // to a higher value than newer chapters
         var maxSeenUploadDate = 0L
@@ -121,14 +106,11 @@ class SyncChaptersWithSource(
             }
 
             // Recognize chapter number for the chapter.
-            // KMK -->
-            val chapterNumber = rustChapterNumbers?.takeIf { chapter.name == sourceChapter.name }?.getOrNull(sourceIndex)
-                ?: ChapterRecognition.parseChapterNumber(
-                    manga.title,
-                    chapter.name,
-                    chapter.chapterNumber,
-                )
-            // KMK <--
+            val chapterNumber = ChapterRecognition.parseChapterNumber(
+                manga.title,
+                chapter.name,
+                chapter.chapterNumber,
+            )
             chapter = chapter.copy(chapterNumber = chapterNumber)
 
             val dbChapter = if (dedupDetection != null && chapter.url == sourceChapter.url) {

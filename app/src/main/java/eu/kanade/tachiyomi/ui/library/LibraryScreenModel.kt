@@ -537,21 +537,36 @@ class LibraryScreenModel(
         // KMK <--
 
         // KMK -->
-        // Whole-list Rust filter in one crossing; null (native absent or
-        // error) falls through to the Kotlin predicates below unchanged.
-        val rustKeptIds = run {
+        // O(1) fast-path when no filter is active: skip both JNA serialization and per-item predicate pass.
+        val hasActiveFilter = filterDownloaded != TriState.DISABLED ||
+            filterUnread != TriState.DISABLED ||
+            filterStarted != TriState.DISABLED ||
+            filterBookmarked != TriState.DISABLED ||
+            filterCompleted != TriState.DISABLED ||
+            filterIntervalCustom != TriState.DISABLED ||
+            filterLewd != TriState.DISABLED ||
+            skipOutsideReleasePeriod ||
+            includedTracks.isNotEmpty() ||
+            excludedTracks.isNotEmpty() ||
+            filterCategories
+        if (!hasActiveFilter) return this
+
+        // Whole-list Rust filter in one crossing for large libraries; small
+        // libraries stay in-JVM to avoid JNA marshaling overhead. Text fields
+        // unused by filter_library are omitted to cut buffer copies.
+        val rustKeptIds = if (size >= 250 && RustCoreBridge.isNativeLoaded) {
             val records = ArrayList<LibraryFilterItem>(size)
             for (item in this) {
                 val manga = item.libraryManga.manga
                 records += LibraryFilterItem(
                     id = item.id,
-                    title = manga.title,
-                    author = manga.author,
-                    artist = manga.artist,
-                    description = manga.description,
-                    genre = manga.genre.orEmpty(),
+                    title = "",
+                    author = null,
+                    artist = null,
+                    description = null,
+                    genre = emptyList(),
                     sourceId = manga.source,
-                    sourceName = item.source?.name,
+                    sourceName = null,
                     status = manga.status,
                     categories = item.libraryManga.categories,
                     trackerIds = trackMap[item.id].orEmpty().map { it.trackerId },
@@ -597,6 +612,8 @@ class LibraryScreenModel(
                     excludedCategories = excludedCategories.toList(),
                 ),
             )
+        } else {
+            null
         }
         if (rustKeptIds != null) {
             val kept = rustKeptIds.toHashSet()

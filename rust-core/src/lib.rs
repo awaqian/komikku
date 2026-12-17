@@ -20,7 +20,6 @@ pub mod overlay;
 pub mod palette;
 pub mod prefetch;
 pub mod batch;
-pub mod export_proto;
 #[cfg(test)]
 mod reader_checks;
 // KMK <--
@@ -48,16 +47,11 @@ pub mod image_cache;
 pub mod download_plan;
 pub mod sync_batch;
 pub mod sync_diff;
-pub mod tracker_batch;
 pub mod tracker_payload;
 // KMK <--
 // KMK -->
 pub mod domain_batch;
 pub mod library_filter;
-// KMK -->
-pub mod migration;
-pub mod image_plan;
-pub mod web_client;
 // KMK <--
 // KMK -->
 pub mod settings_rules;
@@ -66,20 +60,6 @@ pub mod settings_rules;
 pub mod dedup;
 // KMK <--
 pub mod download_batch;
-// KMK -->
-pub mod db_batch;
-pub mod source_batch;
-// KMK <--
-
-// KMK full100-wasm -->
-#[cfg(feature = "wasm-host")]
-pub mod wasm_source;
-// KMK full100-wasm <--
-// KMK Wave 4 -->
-pub mod comicinfo;
-pub mod epub;
-// KMK Wave 4 <--
-pub mod onnx_ocr;
 
 pub mod network_shield;
 pub mod oled_shader;
@@ -91,4 +71,3 @@ pub mod ambient_synth;
 pub mod etag_cache;
 pub mod jni_fastpath;
 pub mod p2p_crdt;
-pub mod apex_features;

@@ -15,8 +15,6 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.browse.ExtensionStoresScreen
-import eu.kanade.presentation.more.settings.screen.browse.WasmModulesScreen
-import eu.kanade.presentation.more.settings.screen.browse.WorkerSourcesScreen
 import eu.kanade.tachiyomi.ui.category.sources.SourceCategoryScreen
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
 import kotlinx.collections.immutable.persistentListOf
@@ -148,20 +146,6 @@ object SettingsBrowseScreen : SearchableSettings {
                         subtitle = pluralStringResource(MR.plurals.num_repos, reposCount.toInt(), reposCount),
                         onClick = {
                             navigator.push(ExtensionStoresScreen())
-                        },
-                    ),
-                    Preference.PreferenceItem.TextPreference(
-                        title = "Modul WASM",
-                        subtitle = "Import source .wasm dari file",
-                        onClick = {
-                            navigator.push(WasmModulesScreen())
-                        },
-                    ),
-                    Preference.PreferenceItem.TextPreference(
-                        title = "Source Worker",
-                        subtitle = "Kasih link Worker, katalog source langsung terpasang",
-                        onClick = {
-                            navigator.push(WorkerSourcesScreen())
                         },
                     ),
                 ),

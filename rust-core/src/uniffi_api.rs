@@ -177,37 +177,6 @@ pub struct BatchOcrRegion {
     pub text: String,
 }
 
-/// One page of an [`onnx_ocr_batch`] call. Kotlin: `OnnxOcrRequest`.
-/// Model paths are plain files (app `filesDir/onnx-ocr/`); empty path = no model,
-/// which the Kotlin side treats as "fall back to ML Kit".
-#[derive(Debug, Clone, PartialEq, uniffi::Record)]
-pub struct OnnxOcrRequest {
-    pub page_index: i32,
-    pub bytes: Vec<u8>,
-    pub det_model_path: String,
-    pub rec_model_path: String,
-    pub charset_path: String,
-}
-
-/// One recognised block from [`onnx_ocr_batch`]. Kotlin: `OnnxOcrBlock`.
-#[derive(Debug, Clone, PartialEq, uniffi::Record)]
-pub struct OnnxOcrBlock {
-    pub rect: RectF,
-    pub text: String,
-    pub confidence: f32,
-}
-
-/// Result row of [`onnx_ocr_batch`]. Kotlin: `OnnxOcrPageResult`.
-/// `engine` is `onnx-ppocr` on success and empty when the page failed, so the
-/// Kotlin facade can fall back to ML Kit per page.
-#[derive(Debug, Clone, PartialEq, uniffi::Record)]
-pub struct OnnxOcrPageResult {
-    pub page_index: i32,
-    pub engine: String,
-    pub blocks: Vec<OnnxOcrBlock>,
-    pub score: i64,
-}
-
 // ---------------------------------------------------------------------------
 // Batch records (wave BATCH): one call carries a whole list/document
 // ---------------------------------------------------------------------------
@@ -839,38 +808,6 @@ pub fn batch_category_ids(ids: Vec<i64>) -> Vec<i64> {
 pub fn batch_domain_plan(request: DomainBatchRequest) -> DomainBatchResponse {
     crate::domain_batch::batch_plan(request)
 }
-
-// KMK --> migration sector batch exports
-/// Whole data-migration list planned in one crossing: strategy plus the
-/// indices to run, in execution order. Mirrors `MigrationStrategyFactory`
-/// and the strategy filters; migration bodies stay Kotlin.
-#[uniffi::export]
-pub fn plan_migration_batch(
-    old: i32,
-    new: i32,
-    versions: Vec<f32>,
-) -> crate::migration::MigrationPlan {
-    crate::migration::plan_migration_batch(old, new, versions)
-}
-
-/// Every row's source id remapped through sequential renames, one crossing.
-#[uniffi::export]
-pub fn remap_source_ids_batch(
-    ids: Vec<i64>,
-    pairs: Vec<crate::migration::MigrationSourceIdPair>,
-) -> Vec<i64> {
-    crate::migration::remap_source_ids_batch(ids, pairs)
-}
-
-/// Pinned-source set after sequential renames, one crossing.
-#[uniffi::export]
-pub fn remap_pinned_sources_batch(
-    pinned: Vec<String>,
-    pairs: Vec<crate::migration::MigrationSourceIdPair>,
-) -> Vec<String> {
-    crate::migration::remap_pinned_sources_batch(pinned, pairs)
-}
-// KMK <--
 // KMK --> parsing sector batch exports
 /// One parsed legacy `details.json` document; mirrors
 /// `core-metadata/.../MangaDetails.kt`. `error` is set instead of `details`
@@ -1006,53 +943,6 @@ pub fn place_overlays_batch(
         .collect()
 }
 
-/// On-device ONNX OCR (PP-OCR det+rec via tract) for a batch of pages: the ML Kit
-/// replacement. A page whose models are missing or whose inference fails comes
-/// back with an empty `engine`, which is the Kotlin side's cue to fall back to
-/// ML Kit for that page. Page images never leave the device; only the recognised
-/// text crosses to the translator, exactly like the ML Kit path.
-#[uniffi::export]
-pub fn onnx_ocr_batch(requests: Vec<OnnxOcrRequest>) -> Vec<OnnxOcrPageResult> {
-    requests
-        .into_iter()
-        .map(|req| {
-            let config = crate::onnx_ocr::OnnxOcrConfig {
-                det_model_path: req.det_model_path,
-                rec_model_path: req.rec_model_path,
-                charset_path: req.charset_path,
-                det_threshold: 0.0,
-                box_threshold: 0.0,
-                max_boxes: 0,
-            };
-            match crate::onnx_ocr::recognize_page(&req.bytes, &config) {
-                Ok(blocks) => {
-                    let score =
-                        crate::onnx_ocr::score_texts(blocks.iter().map(|b| b.text.as_str()));
-                    OnnxOcrPageResult {
-                        page_index: req.page_index,
-                        engine: "onnx-ppocr".to_string(),
-                        blocks: blocks
-                            .into_iter()
-                            .map(|b| OnnxOcrBlock {
-                                rect: b.rect.into(),
-                                text: b.text,
-                                confidence: b.confidence,
-                            })
-                            .collect(),
-                        score,
-                    }
-                }
-                Err(_) => OnnxOcrPageResult {
-                    page_index: req.page_index,
-                    engine: String::new(),
-                    blocks: Vec::new(),
-                    score: 0,
-                },
-            }
-        })
-        .collect()
-}
-
 /// Merges post-OCR regions for every page in one bridge call.
 #[uniffi::export]
 pub fn merge_regions_batch(
@@ -1076,105 +966,6 @@ pub fn merge_regions_batch(
 #[uniffi::export]
 pub fn dominant_colors_batch(pages: Vec<Vec<u32>>) -> Vec<Option<u32>> {
     crate::batch::dominant_colors_batch(&pages)
-}
-
-
-// ===========================================================================
-// Komikku Apex 2026 UniFFI Exports (Featherlight Engine)
-// ===========================================================================
-
-use crate::apex_features::{
-    ApexSearchItem, CoverCandidate, GutterCropBounds, HttpHeaderPair, LibraryRepairCandidate,
-    LibraryRepairReport, MissingChapterSummary, OpdsEntry, ReadingEvent, ReadingWrapReport,
-    StreamingBackupChunk, TtsChunk, YomitanEntry,
-};
-
-#[uniffi::export]
-pub fn apex_filter_library_boolean(
-    items: Vec<ApexSearchItem>,
-    query: String,
-    content_pref: i32,
-) -> Vec<i64> {
-    crate::apex_features::filter_library_boolean_ast(&items, &query, content_pref)
-}
-
-#[uniffi::export]
-pub fn apex_compute_reading_insights(
-    events: Vec<ReadingEvent>,
-    now_epoch_sec: i64,
-) -> ReadingWrapReport {
-    crate::apex_features::compute_reading_insights(&events, now_epoch_sec)
-}
-
-#[uniffi::export]
-pub fn apex_lookup_yomitan(
-    query: String,
-    dictionary: Vec<YomitanEntry>,
-    max_results: u32,
-) -> Vec<YomitanEntry> {
-    crate::apex_features::lookup_yomitan_terms(&query, &dictionary, max_results)
-}
-
-#[uniffi::export]
-pub fn apex_pick_smart_cover(candidates: Vec<CoverCandidate>) -> i32 {
-    crate::apex_features::pick_smart_cover_index(&candidates)
-}
-
-#[uniffi::export]
-pub fn apex_detect_gutter_crop(luma: Vec<u8>, width: u32, height: u32) -> GutterCropBounds {
-    crate::apex_features::detect_gutter_crop_bounds(&luma, width, height)
-}
-
-#[uniffi::export]
-pub fn apex_should_block_webview_url(url: String, custom_blocked_hosts: Vec<String>) -> bool {
-    crate::apex_features::should_block_webview_url(&url, &custom_blocked_hosts)
-}
-
-#[uniffi::export]
-pub fn apex_redact_http_headers(headers: Vec<HttpHeaderPair>) -> Vec<HttpHeaderPair> {
-    crate::apex_features::redact_http_headers(&headers)
-}
-
-#[uniffi::export]
-pub fn apex_build_fingerprint_spoof_js(session_seed: u64) -> String {
-    crate::apex_features::build_fingerprint_spoof_js(session_seed)
-}
-
-#[uniffi::export]
-pub fn apex_analyze_missing_chapters(chapter_numbers: Vec<f32>) -> MissingChapterSummary {
-    crate::apex_features::analyze_missing_chapters(&chapter_numbers)
-}
-
-#[uniffi::export]
-pub fn apex_plan_library_repair(entries: Vec<LibraryRepairCandidate>) -> LibraryRepairReport {
-    crate::apex_features::plan_library_repair(&entries)
-}
-
-#[uniffi::export]
-pub fn apex_parse_opds_catalog(xml: String) -> Vec<OpdsEntry> {
-    crate::apex_features::parse_opds_catalog(&xml)
-}
-
-#[uniffi::export]
-pub fn apex_chunk_novel_for_tts(
-    text: String,
-    max_chars: u32,
-    words_per_minute: u32,
-) -> Vec<TtsChunk> {
-    crate::apex_features::chunk_novel_for_tts(&text, max_chars, words_per_minute)
-}
-
-#[uniffi::export]
-pub fn apex_split_backup_streaming(
-    payload: Vec<u8>,
-    chunk_size: u32,
-) -> Vec<StreamingBackupChunk> {
-    crate::apex_features::split_backup_streaming_chunks(&payload, chunk_size)
-}
-
-#[uniffi::export]
-pub fn apex_reassemble_backup_streaming(chunks: Vec<StreamingBackupChunk>) -> Option<Vec<u8>> {
-    crate::apex_features::reassemble_backup_streaming_chunks(&chunks)
 }
 
 #[cfg(test)]
@@ -2147,9 +1938,6 @@ use crate::sync_batch::{
 };
 use crate::sync_diff::{ChapterKey, MergeSide};
 use crate::tracker_payload::{AnilistUpdateVars, FuzzyDate, MalUpdateFields};
-use crate::tracker_batch::{
-    anilist_status_from_api_batch, mal_status_from_api_batch, parse_tracker_status_batch,
-};
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct SyncQueueCandidate {
@@ -2926,48 +2714,6 @@ pub fn cbz_extract_mapped_to_files(
     u32::try_from(crate::cbz::cbz_extract_to_files(bytes, &names, &dests)).unwrap_or(0)
 }
 
-// KMK -->
-/// Database sector: sanitize a whole chapter list's names in one crossing
-/// (mirror of ChapterSanitizer).
-#[uniffi::export]
-pub fn db_sanitize_chapter_names_batch(names: Vec<String>, manga_title: String) -> Vec<String> {
-    crate::db_batch::sanitize_chapter_names_batch(&names, &manga_title)
-}
-
-/// Database sector: sanitize search queries in one crossing
-/// (mirror of QuerySanitizer).
-#[uniffi::export]
-pub fn db_sanitize_queries_batch(queries: Vec<String>, remove_prefix: String) -> Vec<String> {
-    crate::db_batch::sanitize_queries_batch(&queries, &remove_prefix)
-}
-
-/// Database sector: escaped contains-match LIKE patterns (`ESCAPE '\'`).
-#[uniffi::export]
-pub fn db_like_contains_patterns_batch(queries: Vec<String>) -> Vec<String> {
-    crate::db_batch::like_contains_patterns_batch(&queries)
-}
-
-/// Database sector: plan `IN (...)` chunks under SQLite's variable limit.
-#[uniffi::export]
-pub fn db_plan_in_chunks_batch(ids: Vec<i64>, chunk_size: u32) -> Vec<Vec<i64>> {
-    crate::db_batch::plan_in_chunks(&ids, chunk_size)
-}
-
-/// Database sector: schema identifier validation result.
-#[derive(uniffi::Record)]
-pub struct DbIdentifierReport {
-    pub valid: Vec<bool>,
-    pub duplicate_indices: Vec<i64>,
-}
-
-/// Database sector: validate table/column identifiers in one crossing.
-#[uniffi::export]
-pub fn db_validate_identifiers_batch(names: Vec<String>) -> DbIdentifierReport {
-    let (valid, duplicate_indices) = crate::db_batch::validate_identifiers_batch(&names);
-    DbIdentifierReport { valid, duplicate_indices }
-}
-// KMK <--
-
 #[cfg(test)]
 mod archive_batch_tests {
     use super::*;
@@ -3320,398 +3066,383 @@ pub fn download_plan_mass_batch(input: DownloadMassInput) -> DownloadMassPlan {
         warn_per_source: plan.warn_per_source,
     }
 }
-// KMK --> export/import sector exports
-/// Import-preview summary of one backup payload (export_proto).
+// KMK <--
+
+// KMK --> Wave 6 Hyper-Engine UniFFI exports (Startup Turbo, Network Shield, Kpack, Panel Cinema, OLED Shader, pHash Mesh)
+
 #[derive(Debug, Clone, uniffi::Record)]
-pub struct BackupSummaryRecord {
-    pub manga_count: u32,
-    pub category_count: u32,
-    pub source_count: u32,
-    pub preference_count: u32,
-    pub extension_store_count: u32,
-    pub saved_search_count: u32,
-    pub feed_count: u32,
-    pub chapter_count: u32,
-    pub unknown_field_count: u32,
-    pub manga_titles: Vec<String>,
-    pub error: String,
-}
-
-/// Summarizes every backup payload in one bridge crossing.
-#[uniffi::export]
-pub fn ffi_backup_summarize_batch(payloads: Vec<Vec<u8>>) -> Vec<BackupSummaryRecord> {
-    crate::export_proto::summarize_backup_batch(&payloads)
-        .into_iter()
-        .map(|s| BackupSummaryRecord {
-            manga_count: s.manga_count,
-            category_count: s.category_count,
-            source_count: s.source_count,
-            preference_count: s.preference_count,
-            extension_store_count: s.extension_store_count,
-            saved_search_count: s.saved_search_count,
-            feed_count: s.feed_count,
-            chapter_count: s.chapter_count,
-            unknown_field_count: s.unknown_field_count,
-            manga_titles: s.manga_titles,
-            error: s.error,
-        })
-        .collect()
-}
-// KMK --> tracker sector batch exports
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct TrackerStatusItem {
-    pub tracker_id: i64,
-    pub status: i64,
-}
-
-/// Unified TrackStatus ints for every track in one crossing; -1 = Kotlin null.
-#[uniffi::export]
-pub fn tracker_parse_status_batch(items: Vec<TrackerStatusItem>) -> Vec<i64> {
-    let pairs: Vec<(i64, i64)> = items.into_iter().map(|i| (i.tracker_id, i.status)).collect();
-    parse_tracker_status_batch(&pairs)
-}
-
-/// AniList API status strings -> stored statuses; -1 = unknown.
-#[uniffi::export]
-pub fn tracker_anilist_status_from_api_batch(statuses: Vec<String>) -> Vec<i64> {
-    anilist_status_from_api_batch(&statuses)
+pub struct UniFfiLibrarySnapshotItem {
+    pub manga_id: i64,
+    pub category_id: i64,
+    pub unread_count: i32,
+    pub dominant_color: i32,
+    pub title: String,
+    pub cover_url: String,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
-pub struct MalStatusItem {
-    pub status: Option<String>,
-    pub is_rereading: bool,
-}
-
-/// MAL list-item statuses -> stored statuses in one crossing.
-#[uniffi::export]
-pub fn tracker_mal_status_from_api_batch(items: Vec<MalStatusItem>) -> Vec<i64> {
-    let pairs: Vec<(Option<String>, bool)> =
-        items.into_iter().map(|i| (i.status, i.is_rereading)).collect();
-    mal_status_from_api_batch(&pairs)
-}
-
-/// One page decode-plan request inside `image_decode_plans_batch`.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct ImageDecodePlanRequest {
-    pub src_width: u32,
-    pub src_height: u32,
-    pub target_width: u32,
-    pub target_height: u32,
-    pub max_dimension: u32,
-    pub split_wide: bool,
-    pub side_padding: u32,
-}
-
-/// Planned decode for one page; rects are x/y/width/height, second rect
-/// zero-sized when the page is not split.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct ImageDecodePlan {
-    pub sample_size: u32,
-    pub decoded_width: u32,
-    pub decoded_height: u32,
-    pub is_wide: bool,
-    pub first_rect: Vec<u32>,
-    pub second_rect: Vec<u32>,
-    pub est_bytes: u64,
-    pub valid: bool,
-}
-
-/// Plan decode sample-size/split for a whole page list in one FFI call.
-#[uniffi::export]
-pub fn image_decode_plans_batch(requests: Vec<ImageDecodePlanRequest>) -> Vec<ImageDecodePlan> {
-    let internal: Vec<crate::image_plan::DecodePlanRequest> = requests
-        .into_iter()
-        .map(|r| crate::image_plan::DecodePlanRequest {
-            src_width: r.src_width,
-            src_height: r.src_height,
-            target_width: r.target_width,
-            target_height: r.target_height,
-            max_dimension: r.max_dimension,
-            split_wide: r.split_wide,
-            side_padding: r.side_padding,
-        })
-        .collect();
-    crate::image_plan::plan_decode_batch(&internal)
-        .into_iter()
-        .map(|p| ImageDecodePlan {
-            sample_size: p.sample_size,
-            decoded_width: p.decoded_width,
-            decoded_height: p.decoded_height,
-            is_wide: p.is_wide,
-            first_rect: p.first_rect.to_vec(),
-            second_rect: p.second_rect.to_vec(),
-            est_bytes: p.est_bytes,
-            valid: p.valid,
-        })
-        .collect()
-}
-
-/// One prefetch candidate; state 0 ready, 1 queued, 2 missing, 3 error.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct ImagePrefetchCandidate {
+pub struct UniFfiAtlasTileRect {
     pub index: u32,
-    pub distance: i32,
-    pub state: u32,
-    pub est_bytes: u64,
-}
-
-/// Order prefetch candidates for several chapters/windows in one FFI call.
-/// `limits` pairs each candidate list with (max_count, budget_bytes).
-#[uniffi::export]
-pub fn image_prefetch_priority_batch(
-    batches: Vec<Vec<ImagePrefetchCandidate>>,
-    max_counts: Vec<u32>,
-    budgets: Vec<u64>,
-) -> Vec<Vec<u32>> {
-    let internal: Vec<(Vec<crate::image_plan::PrefetchCandidate>, u32, u64)> = batches
-        .into_iter()
-        .enumerate()
-        .map(|(i, pool)| {
-            (
-                pool.into_iter()
-                    .map(|c| crate::image_plan::PrefetchCandidate {
-                        index: c.index,
-                        distance: c.distance,
-                        state: c.state,
-                        est_bytes: c.est_bytes,
-                    })
-                    .collect(),
-                max_counts.get(i).copied().unwrap_or(0),
-                budgets.get(i).copied().unwrap_or(0),
-            )
-        })
-        .collect();
-    crate::image_plan::plan_prefetch_priority_batch(&internal)
-}
-// KMK <--
-
-// KMK -->
-#[derive(uniffi::Record)]
-pub struct UniFfiChapterNameRow {
-    pub manga_title: String,
-    pub chapter_name: String,
-    pub known_number: f64,
-}
-
-#[uniffi::export]
-pub fn source_parse_chapter_numbers_batch(rows: Vec<UniFfiChapterNameRow>) -> Vec<f64> {
-    let rows: Vec<crate::source_batch::ChapterNameRow> = rows
-        .into_iter()
-        .map(|r| crate::source_batch::ChapterNameRow {
-            manga_title: r.manga_title,
-            chapter_name: r.chapter_name,
-            known_number: r.known_number,
-        })
-        .collect();
-    crate::source_batch::parse_chapter_numbers_batch(&rows)
-}
-
-#[uniffi::export]
-pub fn source_natural_sort_keys_batch(names: Vec<String>) -> Vec<String> {
-    crate::source_batch::natural_sort_keys_batch(&names)
-}
-
-#[uniffi::export]
-pub fn source_validate_urls_batch(urls: Vec<String>) -> Vec<String> {
-    crate::source_batch::validate_urls_batch(&urls)
-}
-
-#[uniffi::export]
-pub fn source_format_sizes_batch(bytes: Vec<i64>) -> Vec<String> {
-    crate::source_batch::format_sizes_batch(&bytes)
-}
-// KMK <--
-
-
-// KMK Wave 4: ComicInfo.xml & EPUB native exports -->
-#[uniffi::export]
-pub fn comicinfo_parse_xml(xml: String) -> crate::comicinfo::ComicInfoData {
-    crate::comicinfo::parse_comicinfo_xml(&xml)
-}
-
-#[uniffi::export]
-pub fn comicinfo_parse_batch(xmls: Vec<String>) -> Vec<crate::comicinfo::ComicInfoData> {
-    crate::comicinfo::parse_comicinfo_batch(&xmls)
-}
-
-#[uniffi::export]
-pub fn comicinfo_parse_patches_batch(
-    xmls: Vec<String>,
-) -> Vec<crate::comicinfo::ComicInfoMangaPatch> {
-    crate::comicinfo::parse_comicinfo_patches_batch(&xmls)
-}
-
-#[uniffi::export]
-pub fn comicinfo_serialize_xml(info: crate::comicinfo::ComicInfoData) -> String {
-    crate::comicinfo::serialize_comicinfo_xml(&info)
-}
-
-#[uniffi::export]
-pub fn epub_parse_bytes(epub_bytes: Vec<u8>) -> Option<crate::epub::EpubMetadata> {
-    crate::epub::parse_epub_bytes(&epub_bytes).ok()
-}
-// KMK Wave 4 <--
-
-// KMK full100-wasm -->
-/// Run one JSON request against a WASM source module (`komikku-wasm-source/1`).
-/// Returns JSON; `{"error":...}` on any failure so callers fall back to the
-/// APK extension of the same source.
-#[cfg(feature = "wasm-host")]
-#[uniffi::export]
-pub fn ffi_wasm_source_call(module_bytes: Vec<u8>, request_json: String) -> String {
-    crate::wasm_source::wasm_source_call(&module_bytes, &request_json)
-}
-
-/// Manifest JSON of a WASM source module, or `{"error":...}`.
-#[cfg(feature = "wasm-host")]
-#[uniffi::export]
-pub fn ffi_wasm_source_manifest(module_bytes: Vec<u8>) -> String {
-    crate::wasm_source::wasm_source_manifest(&module_bytes)
-}
-// KMK full100-wasm <--
-// KMK --> webview sector: Rust HTTP client + cookie jar + JS engine
-#[derive(Debug, Clone, uniffi::Record)]
-pub struct WebFetchRecord {
-    pub status: i32,
-    pub final_url: String,
-    pub body: Vec<u8>,
-    pub set_cookies: Vec<String>,
-    pub cookies_json: String,
-    /// 0 none, 1 Cloudflare browser, 2 interactive login, 3 bot wall.
-    pub challenge: i32,
-    pub error: String,
-}
-
-/// Fetch a source page in Rust (ureq/rustls + cookie jar). Challenge != 0
-/// means Kotlin should fall back to WebView (interactive login / real
-/// browser challenge only).
-#[uniffi::export]
-pub fn web_fetch(url: String, user_agent: String, cookies_json: String) -> WebFetchRecord {
-    let result = crate::web_client::web_fetch(
-        &url,
-        &user_agent,
-        &std::collections::BTreeMap::new(),
-        &cookies_json,
-    );
-    WebFetchRecord {
-        status: result.status as i32,
-        final_url: result.final_url,
-        body: result.body,
-        set_cookies: result.set_cookies,
-        cookies_json: result.cookies_json,
-        challenge: result.challenge.code(),
-        error: result.error,
-    }
-}
-
-/// Evaluate a light JS decoder/token script in the embedded Boa engine.
-/// Empty string on error; callers fall back to their Kotlin path.
-#[uniffi::export]
-pub fn web_eval_js(script: String) -> String {
-    crate::web_client::eval_js(&script).unwrap_or_default()
-}
-
-/// Classify a response without fetching: 0 none, 1 Cloudflare browser,
-/// 2 interactive login, 3 bot wall.
-#[uniffi::export]
-pub fn web_classify_challenge(status: i32, cf_mitigated: String, body: Vec<u8>) -> i32 {
-    let mut headers = std::collections::BTreeMap::new();
-    if !cf_mitigated.is_empty() {
-        headers.insert("cf-mitigated".to_string(), cf_mitigated);
-    }
-    crate::web_client::classify_challenge(status.max(0) as u16, &headers, &body).code()
-}
-// KMK --> webview-2 sector: POST, Rust-path login, two-way cookie sync
-/// General request (POST form/JSON search + login submits). `headers_json`
-/// is a JSON object of extra headers; empty string means none.
-#[uniffi::export]
-pub fn web_request(
-    method: String,
-    url: String,
-    user_agent: String,
-    headers_json: String,
-    body: Vec<u8>,
-    content_type: String,
-    cookies_json: String,
-) -> WebFetchRecord {
-    let headers: std::collections::BTreeMap<String, String> =
-        serde_json::from_str(&headers_json).unwrap_or_default();
-    let result = crate::web_client::web_request(
-        &crate::web_client::WebRequest { method, url, body, content_type },
-        &user_agent,
-        &headers,
-        &cookies_json,
-    );
-    WebFetchRecord {
-        status: result.status as i32,
-        final_url: result.final_url,
-        body: result.body,
-        set_cookies: result.set_cookies,
-        cookies_json: result.cookies_json,
-        challenge: result.challenge.code(),
-        error: result.error,
-    }
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
-pub struct WebLoginRecord {
-    pub success: bool,
-    pub status: i32,
-    pub final_url: String,
-    pub set_cookies: Vec<String>,
-    pub cookies_json: String,
-    /// 0 none, 1 Cloudflare browser, 2 interactive login, 3 bot wall.
-    pub challenge: i32,
-    pub error: String,
+pub struct UniFfiCoverAtlas {
+    pub width: u32,
+    pub height: u32,
+    pub rgb565_bytes: Vec<u8>,
+    pub tiles: Vec<UniFfiAtlasTileRect>,
 }
 
-/// Interactive login on the Rust path: GET the login page, submit its
-/// password form (hidden/CSRF fields preserved). Credentials are used for
-/// this call only and never stored. success=false + challenge!=0 means
-/// Kotlin should open WebView (Turnstile/WebAuthn/OAuth consent).
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct UniFfiRateLimitDecision {
+    pub wait_ms: u64,
+    pub recommended_concurrency: u32,
+    pub current_interval_ms: u64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct UniFfiMirrorChapterCandidate {
+    pub chapter_id: i64,
+    pub chapter_number: f64,
+    pub name: String,
+    pub scanlator: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct UniFfiMirrorMatchResult {
+    pub chapter_id: i64,
+    pub score: f32,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct UniFfiKpackResult {
+    pub page_count: u32,
+    pub unique_blobs: u32,
+    pub deduplicated_bytes: u64,
+    pub pack_bytes: Vec<u8>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct UniFfiPanelRect {
+    pub left: f32,
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
+    pub reading_order: u32,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct UniFfiPanelCinemaPlan {
+    pub is_double_spread: bool,
+    pub panels: Vec<UniFfiPanelRect>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct UniFfiPhashMeshEntry {
+    pub id: i64,
+    pub phash: u64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct UniFfiPhashMeshMatch {
+    pub id: i64,
+    pub hamming_distance: u32,
+}
+
 #[uniffi::export]
-pub fn web_login(
-    url: String,
-    user_agent: String,
-    username: String,
-    password: String,
-    cookies_json: String,
-) -> WebLoginRecord {
-    let result = crate::web_client::login::web_login(&url, &user_agent, &username, &password, &cookies_json);
-    WebLoginRecord {
-        success: result.success,
-        status: result.fetch.status as i32,
-        final_url: result.fetch.final_url,
-        set_cookies: result.fetch.set_cookies,
-        cookies_json: result.fetch.cookies_json,
-        challenge: result.fetch.challenge.code(),
-        error: result.fetch.error,
+pub fn rust_prefetch_hot_files(paths: Vec<String>, max_bytes_per_file: u64) -> u32 {
+    crate::startup_turbo::prefetch_hot_files(&paths, max_bytes_per_file)
+}
+
+#[uniffi::export]
+pub fn rust_encode_library_snapshot(items: Vec<UniFfiLibrarySnapshotItem>) -> Vec<u8> {
+    let mapped: Vec<crate::startup_turbo::LibrarySnapshotItem> = items
+        .into_iter()
+        .map(|it| crate::startup_turbo::LibrarySnapshotItem {
+            manga_id: it.manga_id,
+            category_id: it.category_id,
+            unread_count: it.unread_count,
+            dominant_color: it.dominant_color,
+            title: it.title,
+            cover_url: it.cover_url,
+        })
+        .collect();
+    crate::startup_turbo::encode_library_snapshot(&mapped)
+}
+
+#[uniffi::export]
+pub fn rust_decode_library_snapshot(bytes: Vec<u8>) -> Option<Vec<UniFfiLibrarySnapshotItem>> {
+    crate::startup_turbo::decode_library_snapshot(&bytes).map(|items| {
+        items
+            .into_iter()
+            .map(|it| UniFfiLibrarySnapshotItem {
+                manga_id: it.manga_id,
+                category_id: it.category_id,
+                unread_count: it.unread_count,
+                dominant_color: it.dominant_color,
+                title: it.title,
+                cover_url: it.cover_url,
+            })
+            .collect()
+    })
+}
+
+#[uniffi::export]
+pub fn rust_build_cover_atlas_rgb565(
+    rgba_tiles: Vec<Vec<u8>>,
+    tile_w: u32,
+    tile_h: u32,
+    columns: u32,
+) -> UniFfiCoverAtlas {
+    let res = crate::startup_turbo::build_cover_atlas_rgb565(&rgba_tiles, tile_w, tile_h, columns);
+    UniFfiCoverAtlas {
+        width: res.width,
+        height: res.height,
+        rgb565_bytes: res.rgb565_bytes,
+        tiles: res
+            .tiles
+            .into_iter()
+            .map(|t| UniFfiAtlasTileRect {
+                index: t.index,
+                x: t.x,
+                y: t.y,
+                width: t.width,
+                height: t.height,
+            })
+            .collect(),
     }
 }
 
-/// Android -> Rust cookie sync: merge a WebView/OkHttp Cookie header for
-/// `url` into the persisted jar JSON, returning the new jar JSON.
 #[uniffi::export]
-pub fn web_cookie_jar_import(cookies_json: String, url: String, cookie_header: String) -> String {
-    let mut jar = crate::web_client::CookieJar::from_json(&cookies_json);
-    jar.import_cookie_header(&url, &cookie_header);
-    jar.to_json()
+pub fn rust_domain_rate_limit_acquire(host: String, now_ms: u64) -> UniFfiRateLimitDecision {
+    let d = crate::network_shield::domain_rate_limit_acquire(&host, now_ms);
+    UniFfiRateLimitDecision {
+        wait_ms: d.wait_ms,
+        recommended_concurrency: d.recommended_concurrency,
+        current_interval_ms: d.current_interval_ms,
+    }
 }
 
-/// Rust -> Android cookie sync: Set-Cookie lines for `url` from the jar.
 #[uniffi::export]
-pub fn web_cookie_jar_export(cookies_json: String, url: String) -> Vec<String> {
-    let mut jar = crate::web_client::CookieJar::from_json(&cookies_json);
-    jar.export_set_cookies(&url)
+pub fn rust_domain_rate_limit_report(
+    host: String,
+    status_code: u16,
+    is_cf_challenge: bool,
+    retry_after_ms: Option<u64>,
+    now_ms: u64,
+) -> UniFfiRateLimitDecision {
+    let d = crate::network_shield::domain_rate_limit_report(
+        &host,
+        status_code,
+        is_cf_challenge,
+        retry_after_ms,
+        now_ms,
+    );
+    UniFfiRateLimitDecision {
+        wait_ms: d.wait_ms,
+        recommended_concurrency: d.recommended_concurrency,
+        current_interval_ms: d.current_interval_ms,
+    }
 }
 
-/// Merge two persisted jar JSON documents (second wins per cookie).
 #[uniffi::export]
-pub fn web_cookie_jar_merge(base_json: String, other_json: String) -> String {
-    let mut jar = crate::web_client::CookieJar::from_json(&base_json);
-    jar.merge_json(&other_json);
-    jar.to_json()
+pub fn rust_select_best_mirror_chapter(
+    target_number: f64,
+    target_name: String,
+    target_scanlator: String,
+    candidates: Vec<UniFfiMirrorChapterCandidate>,
+) -> Option<UniFfiMirrorMatchResult> {
+    let mapped: Vec<crate::network_shield::MirrorChapterCandidate> = candidates
+        .into_iter()
+        .map(|c| crate::network_shield::MirrorChapterCandidate {
+            chapter_id: c.chapter_id,
+            chapter_number: c.chapter_number,
+            name: c.name,
+            scanlator: c.scanlator,
+        })
+        .collect();
+    crate::network_shield::select_best_mirror_chapter(
+        target_number,
+        &target_name,
+        &target_scanlator,
+        &mapped,
+    )
+    .map(|m| UniFfiMirrorMatchResult {
+        chapter_id: m.chapter_id,
+        score: m.score,
+    })
 }
-// KMK <-- webview-2 sector
-// KMK <-- webview sector
+
+#[uniffi::export]
+pub fn rust_pack_pages_kpack(pages: Vec<Vec<u8>>) -> UniFfiKpackResult {
+    let res = crate::pack_storage::pack_pages_kpack(&pages);
+    UniFfiKpackResult {
+        page_count: res.page_count,
+        unique_blobs: res.unique_blobs,
+        deduplicated_bytes: res.deduplicated_bytes,
+        pack_bytes: res.pack_bytes,
+    }
+}
+
+#[uniffi::export]
+pub fn rust_extract_kpack_page(kpack: Vec<u8>, page_index: u32) -> Option<Vec<u8>> {
+    crate::pack_storage::extract_kpack_page(&kpack, page_index)
+}
+
+#[uniffi::export]
+pub fn rust_detect_panels_luma(
+    luma: Vec<u8>,
+    width: u32,
+    height: u32,
+    rtl: bool,
+) -> UniFfiPanelCinemaPlan {
+    let plan = crate::panel_cinema::detect_panels_luma(&luma, width, height, rtl);
+    UniFfiPanelCinemaPlan {
+        is_double_spread: plan.is_double_spread,
+        panels: plan
+            .panels
+            .into_iter()
+            .map(|p| UniFfiPanelRect {
+                left: p.left,
+                top: p.top,
+                right: p.right,
+                bottom: p.bottom,
+                reading_order: p.reading_order,
+            })
+            .collect(),
+    }
+}
+
+#[uniffi::export]
+pub fn rust_apply_oled_smart_paper_rgba(
+    rgba: Vec<u8>,
+    width: u32,
+    height: u32,
+    white_threshold: u8,
+) -> Vec<u8> {
+    crate::oled_shader::apply_oled_smart_paper_rgba(&rgba, width, height, white_threshold)
+}
+
+#[uniffi::export]
+pub fn rust_upscale_manga_2x_edge_directed(rgba: Vec<u8>, width: u32, height: u32) -> Vec<u8> {
+    crate::oled_shader::upscale_manga_2x_edge_directed(&rgba, width, height)
+}
+
+#[uniffi::export]
+pub fn rust_phash_mesh_search(
+    query_hash: u64,
+    entries: Vec<UniFfiPhashMeshEntry>,
+    max_hamming: u32,
+    limit: u32,
+) -> Vec<UniFfiPhashMeshMatch> {
+    let mapped: Vec<crate::phash_mesh::PhashMeshEntry> = entries
+        .into_iter()
+        .map(|e| crate::phash_mesh::PhashMeshEntry {
+            id: e.id,
+            phash: e.phash,
+        })
+        .collect();
+    crate::phash_mesh::phash_mesh_search(query_hash, &mapped, max_hamming, limit as usize)
+        .into_iter()
+        .map(|m| UniFfiPhashMeshMatch {
+            id: m.id,
+            hamming_distance: m.hamming_distance,
+        })
+        .collect()
+}
+// KMK <--
+
+// KMK --> Wave 7 Hyper-Engine UniFFI exports (ETag Cache, LAN/P2P CRDT, Procedural Ambient Synth)
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct UniFfiHttpValidatorEntry {
+    pub url: String,
+    pub etag: String,
+    pub last_modified: String,
+    pub content_hash_hex: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct UniFfiCrdtChapterState {
+    pub chapter_key: String,
+    pub read: bool,
+    pub bookmark: bool,
+    pub last_page_read: i32,
+    pub updated_at_ms: i64,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct UniFfiCrdtMergeResult {
+    pub merged: Vec<UniFfiCrdtChapterState>,
+    pub local_wins: u32,
+    pub remote_wins: u32,
+}
+
+#[uniffi::export]
+pub fn rust_etag_record_response(
+    url: String,
+    etag: String,
+    last_modified: String,
+    body_bytes: Vec<u8>,
+) -> bool {
+    crate::etag_cache::etag_record_response(&url, &etag, &last_modified, &body_bytes)
+}
+
+#[uniffi::export]
+pub fn rust_etag_lookup(url: String) -> Option<UniFfiHttpValidatorEntry> {
+    crate::etag_cache::etag_lookup(&url).map(|e| UniFfiHttpValidatorEntry {
+        url: e.url,
+        etag: e.etag,
+        last_modified: e.last_modified,
+        content_hash_hex: e.content_hash_hex,
+    })
+}
+
+#[uniffi::export]
+pub fn rust_crdt_merge_chapter_states(
+    local: Vec<UniFfiCrdtChapterState>,
+    remote: Vec<UniFfiCrdtChapterState>,
+) -> UniFfiCrdtMergeResult {
+    let map_in = |xs: Vec<UniFfiCrdtChapterState>| -> Vec<crate::p2p_crdt::CrdtChapterState> {
+        xs.into_iter()
+            .map(|c| crate::p2p_crdt::CrdtChapterState {
+                chapter_key: c.chapter_key,
+                read: c.read,
+                bookmark: c.bookmark,
+                last_page_read: c.last_page_read,
+                updated_at_ms: c.updated_at_ms,
+            })
+            .collect()
+    };
+    let res = crate::p2p_crdt::crdt_merge_chapter_states(&map_in(local), &map_in(remote));
+    UniFfiCrdtMergeResult {
+        merged: res
+            .merged
+            .into_iter()
+            .map(|c| UniFfiCrdtChapterState {
+                chapter_key: c.chapter_key,
+                read: c.read,
+                bookmark: c.bookmark,
+                last_page_read: c.last_page_read,
+                updated_at_ms: c.updated_at_ms,
+            })
+            .collect(),
+        local_wins: res.local_wins,
+        remote_wins: res.remote_wins,
+    }
+}
+
+#[uniffi::export]
+pub fn rust_synthesize_ambient_pcm16(
+    scene_kind: u8,
+    sample_rate: u32,
+    duration_ms: u32,
+    volume: f32,
+) -> Vec<u8> {
+    crate::ambient_synth::synthesize_ambient_pcm16(scene_kind, sample_rate, duration_ms, volume)
+}
+// KMK <--

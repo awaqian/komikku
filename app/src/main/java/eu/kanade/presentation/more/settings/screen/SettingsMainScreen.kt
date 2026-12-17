@@ -139,6 +139,7 @@ object SettingsMainScreen : Screen() {
                     itemsIndexed(
                         items = items,
                         key = { _, item -> "settings-main-${item.hashCode()}" },
+                        contentType = { _, _ -> "settings-main-item" },
                     ) { index, item ->
                         val selected = indexSelected == index
                         var modifier: Modifier = Modifier

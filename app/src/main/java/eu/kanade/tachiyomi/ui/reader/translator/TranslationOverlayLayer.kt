@@ -62,16 +62,8 @@ fun TranslationOverlayLayer(
         return
     }
 
-    val normalized = remember(opacityPercent, fontScalePercent) {
-        RustCoreBridge.settingsNormalizeBatch(
-            listOf(
-                RustCoreBridge.SettingRow(kind = 1, intValue = opacityPercent),
-                RustCoreBridge.SettingRow(kind = 3, intValue = fontScalePercent),
-            ),
-        )
-    }
-    val alpha = ((normalized?.getOrNull(0)?.intValue ?: opacityPercent.coerceIn(55, 100)) / 100f)
-    val fontScale = ((normalized?.getOrNull(1)?.intValue ?: fontScalePercent.coerceIn(70, 150)) / 100f)
+    val alpha = opacityPercent.coerceIn(55, 100) / 100f
+    val fontScale = fontScalePercent.coerceIn(70, 150) / 100f
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val density = LocalDensity.current

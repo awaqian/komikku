@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.data.track
 
 import dev.icerock.moko.resources.StringResource
-import eu.kanade.tachiyomi.core.rust.RustCoreBridge
 import eu.kanade.tachiyomi.data.track.anilist.Anilist
 import eu.kanade.tachiyomi.data.track.bangumi.Bangumi
 import eu.kanade.tachiyomi.data.track.kitsu.Kitsu
@@ -25,13 +24,6 @@ enum class TrackStatus(val int: Int, val res: StringResource) {
 
     companion object {
         fun parseTrackerStatus(trackerManager: TrackerManager, tracker: Long, status: Long): TrackStatus? {
-            // KMK --> Rust batch mapping first, Kotlin table below as fallback.
-            RustCoreBridge.trackerParseStatusBatch(listOf(tracker to status))
-                ?.firstOrNull()
-                ?.let { unified ->
-                    return if (unified < 0) null else entries.firstOrNull { it.int.toLong() == unified }
-                }
-            // KMK <--
             return when (tracker) {
                 trackerManager.mdList.id -> {
                     when (FollowStatus.fromLong(status)) {

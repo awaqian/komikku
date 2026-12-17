@@ -21,6 +21,7 @@ import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
+import org.jsoup.Jsoup
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
@@ -35,10 +36,6 @@ class CloudflareInterceptor(
     private val context: Context,
     private val cookieManager: AndroidCookieJar,
     defaultUserAgentProvider: () -> String,
-    // KMK --> webview sector: Rust HTTP client attempt before WebView.
-    // Returns Set-Cookie values on success, null to fall back to WebView.
-    private val rustWebFetch: ((String, String, String) -> List<String>?)? = null,
-    // KMK <-- webview sector
 ) : WebViewInterceptor(context, defaultUserAgentProvider) {
 
     private val executor = ContextCompat.getMainExecutor(context)
@@ -95,22 +92,6 @@ class CloudflareInterceptor(
                     throw IOException(context.stringResource(MR.strings.information_cloudflare_bypass_failure))
                 }
                 // KMK <--
-                // KMK --> webview sector: try the Rust HTTP client + cookie jar
-                // first; WebView only for interactive login / real-browser
-                // challenges the Rust fetch could not pass.
-                val rustCookies = rustWebFetch?.invoke(
-                    request.url.toString(),
-                    request.header("User-Agent").orEmpty(),
-                    // KMK --> webview-2: Android -> Rust cookie sync
-                    cookieManager.get(request.url).joinToString("; ") { "${it.name}=${it.value}" },
-                    // KMK <-- webview-2
-                )
-                if (rustCookies != null) {
-                    rustCookies.forEach { cookieManager.saveFromResponse(request.url, listOfNotNull(okhttp3.Cookie.parse(request.url, it))) }
-                    response.close()
-                    return@write
-                }
-                // KMK <-- webview sector
                 if (!prepareWebView()) return response
                 // KMK -->
                 try {

@@ -15,6 +15,10 @@
 # KMK -->
 # UniFFI resolves the generated JNA interface and methods by their native symbol names.
 -keep class eu.kanade.tachiyomi.core.rust.uniffi.** { *; }
+-dontwarn com.sun.jna.**
+-keep class com.sun.jna.** { *; }
+-keep class * implements com.sun.jna.** { *; }
+-keep class eu.kanade.tachiyomi.core.rust.RustDirectJni { *; }
 # KMK <--
 
 # Keep common dependencies used in extensions
@@ -173,23 +177,11 @@
 -keep class * extends coil3.util.FetcherServiceLoaderTarget { *; }
 # KMK <--
 
-# Design library (Featherlight: keep only inflated XML view constructors instead of entire Material library)
+# Design library
 -dontwarn com.google.android.material.**
--keepclasseswithmembers class com.google.android.material.** {
-    public <init>(android.content.Context, android.util.AttributeSet);
-    public <init>(android.content.Context, android.util.AttributeSet, int);
-}
+-keep class com.google.android.material.** { *; }
+-keep interface com.google.android.material.** { *; }
 -keep public class com.google.android.material.R$* { *; }
-
-# Featherlight R8 optimizations: strip verbose/debug log calls & dead strings in release/preview
--optimizationpasses 5
--allowaccessmodification
--assumenosideeffects class android.util.Log {
-    public static boolean isLoggable(java.lang.String, int);
-    public static int v(...);
-    public static int d(...);
-    public static int i(...);
-}
 
 -keep class com.hippo.image.** { *; }
 -keep interface com.hippo.image.** { *; }
@@ -333,13 +325,3 @@
 -dontwarn org.ietf.jgss.Oid
 -dontwarn com.google.re2j.Matcher
 -dontwarn com.google.re2j.Pattern
-
-# Hyper R8 keep: JNA/UniFFI + ekstensi reflection
--dontwarn com.sun.jna.**
--keep class com.sun.jna.** { *; }
--keep class * implements com.sun.jna.** { *; }
--keep class eu.kanade.tachiyomi.core.rust.** { *; }
--keep class eu.kanade.tachiyomi.source.** { *; }
--keep class eu.kanade.tachiyomi.extension.** { *; }
--keep class * extends eu.kanade.tachiyomi.source.online.HttpSource { *; }
--keepattributes Signature,InnerClasses,EnclosingMethod,RuntimeVisibleAnnotations,AnnotationDefault

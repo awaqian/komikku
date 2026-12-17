@@ -114,12 +114,22 @@ object MangaCoverMetadata {
             // subsampled pixels Palette would quantise; null (native absent,
             // failed, or no opaque pixel) keeps the Palette swatch below.
             // Vibrant scoring stays on Palette either way.
-            val rustDominant = if (mangaCover.isMangaFavorite && coverBitmap.width > 0 && coverBitmap.height > 0) {
+            val rustDominant = if (
+                mangaCover.isMangaFavorite &&
+                RustCoreBridge.isNativeLoaded &&
+                coverBitmap.width > 0 &&
+                coverBitmap.height > 0
+            ) {
                 val pixels = IntArray(coverBitmap.width * coverBitmap.height)
                 coverBitmap.getPixels(pixels, 0, coverBitmap.width, 0, 0, coverBitmap.width, coverBitmap.height)
                 RustCoreBridge.dominantColorsBatch(listOf(pixels))?.firstOrNull()
             } else {
                 null
+            }
+            if (onlyDominantColor && mangaCover.isMangaFavorite && rustDominant != null) {
+                mangaCover.dominantCoverColors =
+                    rustDominant to Palette.Swatch(rustDominant, 1).titleTextColor
+                return@let
             }
             // KMK <--
             Palette.from(coverBitmap).generate { palette ->

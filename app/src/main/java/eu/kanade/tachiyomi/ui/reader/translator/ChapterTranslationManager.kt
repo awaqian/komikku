@@ -40,9 +40,7 @@ class ChapterTranslationManager(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val cacheStore = TranslationCacheStore(context)
-    // KMK -->
-    private val ocrEngine = PageOcrEngine(OnnxOcrModels.ensureInstalled(context))
-    // KMK <--
+    private val ocrEngine = PageOcrEngine()
     private val translator = OpenAiCompatibleTranslator(httpClient, preferences)
 
     private val _status = MutableStateFlow(

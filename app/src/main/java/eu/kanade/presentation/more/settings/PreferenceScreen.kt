@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,26 +52,39 @@ fun PreferenceScreen(
                 is Preference.PreferenceGroup -> {
                     if (!preference.enabled) return@fastForEachIndexed
 
-                    item {
+                    item(
+                        key = "group-header-$i-${preference.title}",
+                        contentType = "group-header",
+                    ) {
                         Column {
                             PreferenceGroupHeader(title = preference.title)
                         }
                     }
-                    items(preference.preferenceItems) { item ->
+                    itemsIndexed(
+                        items = preference.preferenceItems,
+                        key = { j, item -> "group-$i-item-$j-${item.title}" },
+                        contentType = { _, item -> item::class.java },
+                    ) { _, item ->
                         PreferenceItem(
                             item = item,
                             highlightKey = highlightKey,
                         )
                     }
-                    item {
-                        if (i < items.lastIndex) {
+                    if (i < items.lastIndex) {
+                        item(
+                            key = "group-spacer-$i",
+                            contentType = "group-spacer",
+                        ) {
                             Spacer(modifier = Modifier.height(12.dp))
                         }
                     }
                 }
 
                 // Create Preference Item
-                is Preference.PreferenceItem<*, *> -> item {
+                is Preference.PreferenceItem<*, *> -> item(
+                    key = "item-$i-${preference.title}",
+                    contentType = preference::class.java,
+                ) {
                     PreferenceItem(
                         item = preference,
                         highlightKey = highlightKey,
