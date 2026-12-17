@@ -418,7 +418,7 @@
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>
-        <!-- KMK <-- -->
+        <!-- /KMK -->
     </application>
 
 </manifest>
