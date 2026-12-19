@@ -262,9 +262,6 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             applyTelemetryPreference(privacyPreferences.analytics.get())
             MangaCoverMetadata.load()
             WidgetManager(Injekt.get(), Injekt.get()).apply { init(scope) }
-            if (!WorkManager.isInitialized()) {
-                WorkManager.initialize(this@App, Configuration.Builder().build())
-            }
             val syncPreferences: SyncPreferences = Injekt.get()
             val syncTriggerOpt = syncPreferences.getSyncTriggerOptions()
             if (syncPreferences.isSyncEnabled() && syncTriggerOpt.syncOnAppStart) {
@@ -273,6 +270,12 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         }
         // KMK <--
 
+        // KMK --> WorkManager must exist before migrations/MainActivity schedule jobs;
+        // deferring it raced BackupCreateJob.setupTask on first launch (crash).
+        if (!WorkManager.isInitialized()) {
+            WorkManager.initialize(this, Configuration.Builder().build())
+        }
+        // KMK <--
         initializeMigrator()
     }
 
