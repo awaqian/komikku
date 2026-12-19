@@ -229,7 +229,7 @@ class AboutScreen : Screen() {
                         title = stringResource(MR.strings.help_translate),
                         onPreferenceClick = {
                             uriHandler.openUri(
-                                "https://hosted.weblate.org/engage/komikku-app/",
+                                "https://github.com/awaqian/komikku",
                             )
                         },
                     )
@@ -245,7 +245,7 @@ class AboutScreen : Screen() {
                 item {
                     TextPreferenceWidget(
                         title = stringResource(MR.strings.privacy_policy),
-                        onPreferenceClick = { uriHandler.openUri("https://komikku-app.github.io/privacy/") },
+                        onPreferenceClick = { uriHandler.openUri("https://github.com/awaqian/komikku") },
                     )
                 }
 
@@ -259,7 +259,7 @@ class AboutScreen : Screen() {
                         LinkIcon(
                             label = stringResource(MR.strings.website),
                             icon = Icons.Outlined.Public,
-                            url = "https://komikku-app.github.io",
+                            url = "https://github.com/awaqian/komikku",
                         )
                         LinkIcon(
                             label = "Discord",
@@ -284,7 +284,7 @@ class AboutScreen : Screen() {
                         LinkIcon(
                             label = "GitHub",
                             icon = CustomIcons.Github,
-                            url = "https://github.com/komikku-app",
+                            url = "https://github.com/awaqian/komikku",
                         )
                     }
                 }

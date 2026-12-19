@@ -150,7 +150,7 @@ jobs:
       - uses: ./.github/actions/build-rust
 
       - name: Build app
-        run: ./gradlew assemblePreview -Penable-updater
+        run: ./gradlew assemblePreview
 
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest

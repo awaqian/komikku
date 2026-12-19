@@ -23,7 +23,7 @@ internal const val RICH_PRESENCE_APPLICATION_ID = "1424627741256585271"
 // KMK -->
 val DOWNLOAD_BUTTON_LABEL_RES = KMR.strings.discord_download_button
 // KMK <--
-const val DOWNLOAD_BUTTON_URL = "https://komikku-app.github.io/download/"
+const val DOWNLOAD_BUTTON_URL = "https://github.com/awaqian/komikku"
 const val DISCORD_BUTTON_LABEL = "Discord"
 const val DISCORD_BUTTON_URL = "https://discord.gg/85jB7V5AJR"
 

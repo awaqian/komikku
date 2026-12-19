@@ -41,8 +41,8 @@ private fun ComingUpdatesScreenPreview() {
                 Foobar
 
                 ### More info
-                [komikku-app/komikku@23d862d17...48fb4a2e6](https://github.com/komikku-app/komikku/compare/23d862d17...48fb4a2e6)
-                - Hello ([@cuong-tran](@https://github.com/cuong-tran))
+                [awaqian/komikku@23d862d17...48fb4a2e6](https://github.com/awaqian/komikku/compare/23d862d17...48fb4a2e6)
+                - Hello ([@awaqian](https://github.com/awaqian))
                 - World
                 """,
             ),

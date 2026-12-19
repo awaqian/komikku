@@ -5,7 +5,9 @@ package eu.kanade.tachiyomi.util.system
 import eu.kanade.tachiyomi.BuildConfig
 
 val updaterEnabled: Boolean
-    inline get() = BuildConfig.UPDATER_ENABLED
+    // KMK --> auto update aplikasi dihapus
+    inline get() = false
+    // KMK <--
 
 val isDebugBuildType: Boolean
     inline get() = BuildConfig.BUILD_TYPE == "debug"
