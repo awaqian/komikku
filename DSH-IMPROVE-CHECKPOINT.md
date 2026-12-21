@@ -1,0 +1,94 @@
+# DSH-IMPROVE-CHECKPOINT — Komikku Brutal Turbo v2
+
+Run: DSH qwen4-max via OpenCode Go. Basis: HEAD `57240d2a` (== `origin/master`, "master Brutal Turbo v2").
+Tujuan: perbaikan berdampak terbesar yang aman + verifikasi lokal + commit lokal per kelompok. TANPA push.
+
+## Status branch (PENTING)
+
+- Worktree ini (`komikku-brutal-replace`) memakai branch `brutal-replace` yang ISINYA sama persis dengan
+  `origin/master` @ 57240d2a (garis keturunan master).
+- Ref lokal `master` sedang di-checkout worktree lain (`/home/hatch/workspace/komikku-revamp`, @ ef6bca58,
+  ADA perubahan staged milik run lain) sehingga tidak bisa dipakai/di-update dari sini tanpa merusak worktree itu.
+- Keputusan: semua commit run ini mendarat di `brutal-replace` (garis master, tanpa branch baru).
+  Integrasi ke ref `master` = satu fast-forward setelah worktree revamp bersih:
+  `git -C /home/hatch/workspace/komikku-revamp merge --ff-only brutal-replace` (atau checkout master di sini setelah worktree itu dilepas).
+  Tidak ada push, sesuai perintah.
+
+## Batasan keras (dipegang sepanjang run)
+
+- Pure Kotlin+Rust; arm64-v8a only; moko-resources 0.26.4 & SQLDelight 2.3.2 DITAHAN.
+- Tanpa minify/R8 release; auto-update OFF permanen; About/Help/Sponsor tetap tidak ada di More;
+  link GitHub tetap awaqian/komikku; URL repo ekstensi tidak diubah.
+- OCR/WASM/Worker/tracker/Slint yang sudah dihapus TIDAK dihidupkan lagi.
+- Master satu-satunya tujuan (lihat Status branch); tanpa push / repo publik / CI sementara / kirim APK.
+
+## Toolchain lokal (fakta verifikasi)
+
+- `cargo 1.100.1` / `rustc 1.100.1` ada di `~/.cargo/bin` → cargo test + example bench BISA jalan lokal.
+- JDK 21 ada (`~/toolchain/jdk-21.0.5+11`). kotlinc standalone 1.9.23 ada
+  (`~/toolchain/kotlinc/kotlinc/bin/kotlinc`) → SYNTAX CHECK file Kotlin yang diedit BISA jalan lokal
+  (tanpa classpath dependensi: error "unresolved reference" adalah noise; error sintaks = 0 yang dihitung).
+- Gradle 9.9.4 ada di `~/workspace/gradle-9.9.4` TAPI: SDK hanya android-34 (repo butuh compileSdk 37.2),
+  cache dependensi gradle-home kosong (2.7 MB), RAM tersedia ~1 GB (mesin 4 core/8 GB).
+  → `./gradlew` (spotless/compile penuh/unit test Kotlin) TIDAK bisa jalan lokal: butuh unduh ~1 GB dependensi
+  + platform SDK 37.2 + risiko OOM. Perubahan Kotlin diverifikasi lewat: syntax check kotlinc + review manual
+  ketat + subagent reviewer independen + gate tes HP Nimda.
+- `sqlite3` + python3 ada → migrasi SQLDelight bisa diuji terhadap DDL asli secara lokal.
+- Gate terakhir tetap tes HP Nimda; CI hijau bukan klaim selesai.
+
+## Hasil audit (ringkas, per area)
+
+Sudah beres di master (jangan diulang): cold start App.kt (defer off-main-thread, prefetch DB via JNI/JNA,
+WorkManager.initialize sebelum migrator — fix 9c0b3922), filter library Rust batch (>=250 item),
+planMassDownload di Downloader, backup pack/seal/open/unpack Rust (BackupCreator/BackupDecoder/BackupFileValidator),
+dedup chapter Rust di SyncChaptersWithSource, prefetch reader Rust, search collector batch 200 ms (anti CPU-storm).
+
+Temuan yang masih terbuka (prioritas run ini):
+
+| # | Area | Temuan | Sumber | Dampak |
+|---|------|--------|--------|--------|
+| A1 | Library | `applySort` lowercase judul per perbandingan + indexOfFirst tag per perbandingan → O(n log n) alokasi string | LibraryScreenModel.kt:730-800 | speed library besar |
+| A2 | Search | ganti filter Pinned/All membuang hasil antre di channel → refetch sumber yang sudah selesai | ISSUES.md + SearchScreenModel.kt:180-274 | speed + kuota jaringan |
+| A3 | Download | `if (e is CancellationException) throw e` di 3 catch Downloader → CancellationException milik ekstensi menghentikan download diam-diam, chapter nyangkut DOWNLOADING | ISSUES.md + Downloader.kt:271,614,663 | bug nyata |
+| A4 | Reader | offer queue ganda per page + AtomicInt global untuk tie-break | ISSUES.md + HttpPageLoader.kt | perf kecil, kontensi |
+| B1 | Backup/DB | tidak ada UNIQUE(source,url) di mangas; duplikat → restore menulis ke baris bayangan | ISSUES.md (moderate) | integritas data |
+| C1 | WebView | popup window WebView tidak pernah di-destroy saat screen tutup | ISSUES.md (leak) | memori |
+| C2 | Ekstensi | currentDelegatedSources tidak pernah dibersihkan saat ekstensi di-uninstall | ISSUES.md (minor) | perilaku sync |
+| D1 | Rust | ukur bench yang ada (examples/bench_*), optimasi hanya bila terukur | rust-core/examples | speed |
+| — | Cloudflare | hostLocks tak pernah dipangkas (leak kecil, restrukturisasi berisiko) | ISSUES.md | DITUNDA, catat sisa |
+
+## Rencana eksekusi (milestone)
+
+- [ ] M0: baseline `cargo test --release` rust-core (job bash-d5c4bae9b83b4a71) + catat angka bench awal.
+- [ ] M-A: A1+A2+A3+A4 (Kotlin speed/stall) → 1 commit koheren "perf+fix reader/search/download/library".
+- [ ] M-B: B1 migrasi 51.sqm dedup + unique index + mirror mangas.sq; uji SQL lokal terhadap DDL asli; commit terpisah.
+- [ ] M-C: C1+C2 (leak/ext) → commit terpisah.
+- [ ] M-D: bench Rust sebelum/sesudah bila ada perubahan Rust; commit terpisah hanya bila ada perubahan.
+- [ ] Review independen (subagent read-only, skill subagent-reviewer) atas seluruh diff; fix blocker; re-verify.
+- [ ] Laporan akhir: hash commit, angka speed, test pass/fail, sisa kerja, gate HP Nimda.
+
+## Log milestone
+
+### M0 — baseline (SELESAI)
+- `cargo test --release` di rust-core: **321 passed; 0 failed; 0 ignored** (exit 0, job bash-d5c4bae9b83b4a71).
+- Angka bench awal: dicatat saat M-D (examples/bench_*).
+
+### M-A — Kotlin speed/stall (edit selesai, commit bertahap)
+- A1 LibraryScreenModel.applySort: cache lowercase judul + indeks tag per item (semula per perbandingan).
+- A2 SearchScreenModel: channel hasil disimpan di field `pendingResults`; ganti filter same-query men-drain
+  channel sebelum membangun item map → sumber yang hasilnya sudah antre tidak di-refetch.
+  Sisa race mikro: batch yang sedang dipegang collector (antara tryReceive dan putItems) masih bisa hilang
+  saat cancel tepat di jendela itu → paling buruk 1 sumber refetch (perilaku lama, jauh lebih jarang).
+- A3 CancellationException ekstensi: `currentCoroutineContext().ensureActive()` menggantikan rethrow buta di
+  Downloader (3 catch), MigrationListScreenModel.migrateMangas, MangaScreen.mergeWithAnother,
+  MergedSource.fetchChaptersAndSync, LibraryUpdateJob initial-track MangaDex. Entri ISSUES.md dihapus.
+- A4 HttpPageLoader: `queuedEntries` per index (offer duplikat dilewati, prioritas lebih tinggi menggantikan),
+  tie-break pakai index halaman (AtomicInt global dihapus), cleanup cancel/recycle ikut membersihkan map.
+- Verifikasi: kotlinc syntax check 8 file yang diedit → 0 error sintaks (log /tmp/ktcheck-ma.log, /tmp/ktcheck-a3b.log).
+  Type-check penuh & unit test Kotlin terblokir toolchain (lihat atas). cargo test tetap hijau (tak tersentuh).
+
+## Sisa pekerjaan / risiko (diperbarui tiap milestone)
+
+- Kotlin compile/unit test/spotless tidak bisa lokal (toolchain) → wajib tes HP Nimda untuk semua perubahan Kotlin.
+- hostLocks Cloudflare, N+1 merged-manga di filter Downloaded (FIXME LibraryScreenModel:467),
+  duplikasi setLoading/rotateDualPage holder, tombol page-layout vs dualPageSplit: dicatat, tidak disentuh run ini.
