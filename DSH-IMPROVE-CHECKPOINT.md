@@ -92,3 +92,7 @@ Temuan yang masih terbuka (prioritas run ini):
 - Kotlin compile/unit test/spotless tidak bisa lokal (toolchain) → wajib tes HP Nimda untuk semua perubahan Kotlin.
 - hostLocks Cloudflare, N+1 merged-manga di filter Downloaded (FIXME LibraryScreenModel:467),
   duplikasi setLoading/rotateDualPage holder, tombol page-layout vs dualPageSplit: dicatat, tidak disentuh run ini.
+### Berhenti kuota (2026-12-21 22:30 WITA)
+- DSH qwen4-max via OpenCode Go kena 429 GoUsageLimitError (5-hour, resets in 4h ≈ 02:30 WITA 2026-12-22). Run berhenti di tengah desain M-B (migrasi dedup UNIQUE(source,url)); TIDAK ada perubahan tak-tercommit.
+- Commit lokal selesai: 90c191fd (checkpoint), 96bf24e7 (CancellationException ekstensi), 6df4b294 (perf library/search/reader).
+- Lanjut dari checkpoint ini (M-B → M-C → M-D → review independen), jangan restart dari nol, jangan ganti model tanpa perintah Nimda.
