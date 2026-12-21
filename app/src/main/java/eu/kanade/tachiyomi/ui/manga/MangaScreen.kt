@@ -93,9 +93,10 @@ import exh.source.getMainSource
 import exh.source.isEhBasedSource
 import exh.ui.metadata.MetadataViewScreen
 import exh.ui.smartsearch.SmartSearchScreen
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.take
@@ -930,7 +931,10 @@ class MangaScreen(
                 }
                 context.toast(SYMR.strings.entry_merged)
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
+                // KMK -->
+                // An extension's CancellationException is a failed merge to report, not a silent stop.
+                currentCoroutineContext().ensureActive()
+                // KMK <--
 
                 context.toast(context.stringResource(SYMR.strings.failed_merge, e.message.orEmpty()))
             }

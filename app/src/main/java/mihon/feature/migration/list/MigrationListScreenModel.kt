@@ -351,7 +351,11 @@ class MigrationListScreenModel(
                             )
                         }
                     } catch (e: Exception) {
-                        if (e is CancellationException) throw e
+                        // KMK -->
+                        // Only the job's own cancellation stops the migration; an extension's
+                        // CancellationException (its own withTimeout) skips this entry, not the rest.
+                        currentCoroutineContext().ensureActive()
+                        // KMK <--
                         logcat(LogPriority.WARN, throwable = e)
                     }
                     mutableState.update {
