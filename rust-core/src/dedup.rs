@@ -108,20 +108,42 @@ pub struct DedupMangaGroup {
 /// other: same `title.lowercase()`, different id. Rows repeating the same id
 /// never form a group on their own. Groups are ordered by first appearance.
 pub fn duplicate_manga_groups(entries: &[DedupMangaEntry]) -> Vec<DedupMangaGroup> {
-    let mut order: Vec<String> = Vec::new();
-    let mut by_title: HashMap<String, Vec<i64>> = HashMap::new();
-    for (i, entry) in entries.iter().enumerate() {
-        let key = entry.title.to_lowercase();
-        let slot = by_title.entry(key.clone()).or_insert_with(|| {
-            order.push(key);
-            Vec::new()
-        });
-        slot.push(i as i64);
+    // KMK -->
+    // Group titles are stored once, indexed by an FNV-1a hash of the normalized title
+    // (collisions resolved by comparing the stored title), and an already-lowercase title
+    // is borrowed instead of allocated. The previous shape cloned the key into both an
+    // order list and a SipHash map on every row.
+    fn fnv1a(bytes: &[u8]) -> u64 {
+        let mut h = 0xcbf2_9ce4_8422_2325u64;
+        for &b in bytes {
+            h ^= b as u64;
+            h = h.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        h
     }
-    order
+
+    let mut groups: Vec<(String, Vec<i64>)> = Vec::new();
+    let mut by_hash: HashMap<u64, Vec<usize>> = HashMap::with_capacity(entries.len());
+    for (i, entry) in entries.iter().enumerate() {
+        let key: std::borrow::Cow<'_, str> = if entry.title.chars().any(|c| c.is_uppercase()) {
+            std::borrow::Cow::Owned(entry.title.to_lowercase())
+        } else {
+            std::borrow::Cow::Borrowed(entry.title.as_str())
+        };
+        let candidates = by_hash.entry(fnv1a(key.as_bytes())).or_default();
+        let group_index = match candidates.iter().find(|&&idx| groups[idx].0 == key.as_ref()) {
+            Some(&idx) => idx,
+            None => {
+                groups.push((key.into_owned(), Vec::new()));
+                candidates.push(groups.len() - 1);
+                groups.len() - 1
+            }
+        };
+        groups[group_index].1.push(i as i64);
+    }
+    groups
         .into_iter()
-        .filter_map(|title| {
-            let indices = by_title.remove(&title)?;
+        .filter_map(|(title, indices)| {
             let first_id = entries[indices[0] as usize].id;
             let has_other_id = indices.iter().any(|&i| entries[i as usize].id != first_id);
             if indices.len() >= 2 && has_other_id {
@@ -134,6 +156,7 @@ pub fn duplicate_manga_groups(entries: &[DedupMangaEntry]) -> Vec<DedupMangaGrou
             }
         })
         .collect()
+    // KMK <--
 }
 
 /// Chapter numbers colliding inside one manga (duplicate uploads/scanlators).

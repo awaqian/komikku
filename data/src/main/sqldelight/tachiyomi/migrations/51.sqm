@@ -106,12 +106,20 @@ SET
         JOIN chapter_dedup_map map ON map.dup_id = dup_history.chapter_id
         WHERE map.keep_id = history.chapter_id
     ), 0),
-    last_read = max(coalesce(last_read, 0), coalesce((
-        SELECT max(dup_history.last_read)
-        FROM history dup_history
-        JOIN chapter_dedup_map map ON map.dup_id = dup_history.chapter_id
-        WHERE map.keep_id = history.chapter_id
-    ), 0))
+    last_read = CASE
+        WHEN last_read IS NULL AND (
+            SELECT max(dup_history.last_read)
+            FROM history dup_history
+            JOIN chapter_dedup_map map ON map.dup_id = dup_history.chapter_id
+            WHERE map.keep_id = history.chapter_id
+        ) IS NULL THEN NULL
+        ELSE max(coalesce(last_read, 0), coalesce((
+            SELECT max(dup_history.last_read)
+            FROM history dup_history
+            JOIN chapter_dedup_map map ON map.dup_id = dup_history.chapter_id
+            WHERE map.keep_id = history.chapter_id
+        ), 0))
+    END
 WHERE chapter_id IN (SELECT keep_id FROM chapter_dedup_map);
 
 DELETE FROM history
@@ -121,6 +129,43 @@ AND EXISTS (
     FROM chapter_dedup_map map
     JOIN history keep_history ON keep_history.chapter_id = map.keep_id
     WHERE map.dup_id = history.chapter_id
+);
+
+-- With more than two copies and no history on the kept chapter, several duplicate histories
+-- remain: fold them into the oldest one, delete the rest, then repoint the survivor.
+UPDATE history
+SET
+    time_read = (
+        SELECT sum(other.time_read)
+        FROM history other
+        JOIN chapter_dedup_map other_map ON other_map.dup_id = other.chapter_id
+        WHERE other_map.keep_id = (
+            SELECT keep_id FROM chapter_dedup_map WHERE dup_id = history.chapter_id
+        )
+    ),
+    last_read = (
+        SELECT max(other.last_read)
+        FROM history other
+        JOIN chapter_dedup_map other_map ON other_map.dup_id = other.chapter_id
+        WHERE other_map.keep_id = (
+            SELECT keep_id FROM chapter_dedup_map WHERE dup_id = history.chapter_id
+        )
+    )
+WHERE chapter_id IN (SELECT dup_id FROM chapter_dedup_map)
+AND _id IN (
+    SELECT min(other._id)
+    FROM history other
+    JOIN chapter_dedup_map other_map ON other_map.dup_id = other.chapter_id
+    GROUP BY other_map.keep_id
+);
+
+DELETE FROM history
+WHERE chapter_id IN (SELECT dup_id FROM chapter_dedup_map)
+AND _id NOT IN (
+    SELECT min(other._id)
+    FROM history other
+    JOIN chapter_dedup_map other_map ON other_map.dup_id = other.chapter_id
+    GROUP BY other_map.keep_id
 );
 
 UPDATE history
@@ -166,10 +211,14 @@ UPDATE merged
 SET merge_id = (SELECT keep_id FROM manga_dedup_map WHERE dup_id = merged.merge_id)
 WHERE merge_id IN (SELECT dup_id FROM manga_dedup_map);
 
-DELETE FROM merged WHERE manga_id IS NOT NULL AND manga_id = merge_id;
+DELETE FROM merged
+WHERE manga_id IS NOT NULL AND manga_id = merge_id
+AND merge_id IN (SELECT keep_id FROM manga_dedup_map);
 
 DELETE FROM merged
-WHERE _id NOT IN (
+WHERE (merge_id IN (SELECT keep_id FROM manga_dedup_map)
+    OR manga_id IN (SELECT keep_id FROM manga_dedup_map))
+AND _id NOT IN (
     SELECT min(_id) FROM merged
     GROUP BY merge_id, manga_id, manga_url, manga_source
 );
@@ -199,6 +248,16 @@ AND EXISTS (
     WHERE map.dup_id = libraryUpdateError.manga_id
 );
 
+-- More than two copies and no error on the kept manga: keep only the oldest duplicate's error.
+DELETE FROM libraryUpdateError
+WHERE manga_id IN (SELECT dup_id FROM manga_dedup_map)
+AND _id NOT IN (
+    SELECT min(other._id)
+    FROM libraryUpdateError other
+    JOIN manga_dedup_map other_map ON other_map.dup_id = other.manga_id
+    GROUP BY other_map.keep_id
+);
+
 UPDATE libraryUpdateError
 SET manga_id = (SELECT keep_id FROM manga_dedup_map WHERE dup_id = libraryUpdateError.manga_id)
 WHERE manga_id IN (SELECT dup_id FROM manga_dedup_map);
@@ -213,9 +272,43 @@ AND EXISTS (
     WHERE map.dup_id = search_metadata.manga_id
 );
 
+DELETE FROM search_metadata
+WHERE manga_id IN (SELECT dup_id FROM manga_dedup_map)
+AND manga_id NOT IN (
+    SELECT min(other.manga_id)
+    FROM search_metadata other
+    JOIN manga_dedup_map other_map ON other_map.dup_id = other.manga_id
+    GROUP BY other_map.keep_id
+);
+
 UPDATE search_metadata
 SET manga_id = (SELECT keep_id FROM manga_dedup_map WHERE dup_id = search_metadata.manga_id)
 WHERE manga_id IN (SELECT dup_id FROM manga_dedup_map);
+
+-- Search titles/tags: repoint, then drop pairs the merge duplicated.
+UPDATE search_titles
+SET manga_id = (SELECT keep_id FROM manga_dedup_map WHERE dup_id = search_titles.manga_id)
+WHERE manga_id IN (SELECT dup_id FROM manga_dedup_map);
+
+DELETE FROM search_titles
+WHERE manga_id IN (SELECT keep_id FROM manga_dedup_map)
+AND _id NOT IN (
+    SELECT min(_id) FROM search_titles
+    WHERE manga_id IN (SELECT keep_id FROM manga_dedup_map)
+    GROUP BY manga_id, title, type
+);
+
+UPDATE search_tags
+SET manga_id = (SELECT keep_id FROM manga_dedup_map WHERE dup_id = search_tags.manga_id)
+WHERE manga_id IN (SELECT dup_id FROM manga_dedup_map);
+
+DELETE FROM search_tags
+WHERE manga_id IN (SELECT keep_id FROM manga_dedup_map)
+AND _id NOT IN (
+    SELECT min(_id) FROM search_tags
+    WHERE manga_id IN (SELECT keep_id FROM manga_dedup_map)
+    GROUP BY manga_id, namespace, name, type
+);
 
 DELETE FROM mangas WHERE _id IN (SELECT dup_id FROM manga_dedup_map);
 

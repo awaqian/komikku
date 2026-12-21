@@ -172,11 +172,7 @@ class AndroidSourceManager(
                         }
                     }
                     // KMK -->
-                    (currentDelegatedSources as? ListenMutableMap<*, *>)?.replaceAll(delegatedSources)
-                        ?: run {
-                            currentDelegatedSources.clear()
-                            currentDelegatedSources.putAll(delegatedSources)
-                        }
+                    currentDelegatedSourcesMap.replaceAll(delegatedSources)
                     // KMK <--
                     sourcesMapFlow.value = mutableMap
                     _isInitialized.value = true
@@ -357,8 +353,12 @@ class AndroidSourceManager(
         )
         // KMK <--
 
-        val currentDelegatedSources: MutableMap<Long, DelegatedSource> =
-            ListenMutableMap(mutableMapOf(), ::handleSourceLibrary)
+        // KMK -->
+        private val currentDelegatedSourcesMap =
+            ListenMutableMap<Long, DelegatedSource>(mutableMapOf(), ::handleSourceLibrary)
+
+        val currentDelegatedSources: MutableMap<Long, DelegatedSource> = currentDelegatedSourcesMap
+        // KMK <--
 
         data class DelegatedSource(
             val sourceName: String,

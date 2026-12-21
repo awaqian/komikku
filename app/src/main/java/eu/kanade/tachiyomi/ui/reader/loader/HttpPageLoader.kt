@@ -33,6 +33,7 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.PriorityBlockingQueue
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.min
 
 /**
@@ -72,11 +73,19 @@ internal class HttpPageLoader(
         var effective: PriorityPage? = null
         queuedEntries.compute(page.index) { _, existing ->
             if (existing != null && existing.priority >= priority) {
+                // KMK -->
+                existing.holders.incrementAndGet()
+                // KMK <--
                 effective = existing
                 return@compute existing
             }
             if (existing != null) queue.remove(existing)
-            val entry = PriorityPage(page, priority)
+            // KMK -->
+            // An upgrade shares the replaced entry's holder count, so a holder of the old entry
+            // cancelling cannot drop the upgraded entry another subscription still waits on.
+            val entry = PriorityPage(page, priority, existing?.holders ?: AtomicInteger(0))
+            entry.holders.incrementAndGet()
+            // KMK <--
             queue.offer(entry)
             effective = entry
             entry
@@ -211,9 +220,14 @@ internal class HttpPageLoader(
             continuation.invokeOnCancellation {
                 queuedPages.forEach {
                     if (it.page.status == Page.State.Queue) {
-                        queue.remove(it)
                         // KMK -->
-                        queuedEntries.remove(it.page.index, it)
+                        // The entry may be shared with another subscription (offerPage returns the
+                        // queued entry instead of stacking a second one); only the last holder
+                        // cancelling removes it from the queue.
+                        if (it.holders.decrementAndGet() <= 0) {
+                            queuedEntries.remove(it.page.index)?.let { current -> queue.remove(current) }
+                            queue.remove(it)
+                        }
                         // KMK <--
                     }
                 }
@@ -414,6 +428,10 @@ internal class HttpPageLoader(
 private class PriorityPage(
     val page: ReaderPage,
     val priority: Int,
+    // KMK -->
+    /** Subscriptions waiting on this entry; the queue entry survives until the last one cancels. */
+    val holders: AtomicInteger = AtomicInteger(1),
+    // KMK <--
 ) : Comparable<PriorityPage> {
     companion object {
         const val RETRY = 2

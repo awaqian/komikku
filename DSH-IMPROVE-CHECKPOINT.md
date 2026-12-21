@@ -124,3 +124,33 @@ Temuan yang masih terbuka (prioritas run ini):
   handleSourceLibrary jalan sekali); uninstall ekstensi delegated kini membuang ID-nya.
 - Verifikasi: kotlinc syntax check 2 file (JDK21) → 0 error sintaks; 391 error unresolved-reference
   = noise tanpa classpath Android/Compose. Type-check penuh tetap gate HP/CI. Entri ISSUES C1/C2 dihapus.
+
+### M-D — bench Rust (SELESAI, Muse)
+- cargo test --release: 321 passed. bench_library_filter n=5000: filter_batch 4.018ms,
+  search_batch 2.852ms, sort_batch 2.579ms, group_batch 3.502ms (host x86, bukan arm64 HP).
+  bench_queue: enqueue 40k job 19.91ms, drain 18.97ms. dedup detect new/removed n=5000:
+  Rust 0.86ms vs algoritma Kotlin 77-145ms (90-164x).
+- duplicate_manga_groups kalah dari algoritma Kotlin (0.54x, n=10000: 4.05ms) → dioptimasi:
+  judul grup disimpan sekali, indeks hash FNV-1a, judul yang sudah lowercase di-borrow.
+  Sesudah: 1.79ms (2.27x lebih cepat; bench pembanding Kotlin hanya menghitung grup,
+  Rust membangun grup+indices, jadi rasio 0.72x tidak apel-ke-apel). Test dedup 11 passed.
+
+### Review independen + fix blocker (SELESAI, Muse)
+Reviewer read-only menemukan 2 blocker + 2 major, semua difix:
+- B1 compile error cast star-projection replaceAll → backing map bertipe konkret
+  (currentDelegatedSourcesMap private, currentDelegatedSources tetap MutableMap publik).
+- B2 migrasi 51 gagal UNIQUE bila duplikat >2 salinan & keep tanpa history/error/metadata →
+  fold/survivor antar-duplikat sebelum repoint. Terverifikasi skenario 3 salinan di DDL asli.
+- M1 search_titles/search_tags kini di-repoint + dedup (sebelumnya hilang cascade).
+- M2 reader: entri antre bersama kini refcount (holders AtomicInteger, dibagi saat upgrade
+  prioritas); cancel satu langganan tidak lagi membuang entri langganan lain.
+- Minor: dedup merged ter-scope manga hasil merge; history last_read NULL dipertahankan.
+- Sisa dugaan reviewer: CREATE TEMP TABLE di .sqm belum terbukti diterima parser SQLDelight
+  2.3.2 (wajib cek di compile/CI pertama); WebView double-destroy mungkin, umumnya harmless;
+  trigger migrasi membump version/favorite_modified_at keep (bukan rekursi).
+
+### Status akhir run ini
+- Semua milestone M0-M-D + review selesai. Commit lokal di brutal-replace, BELUM push.
+- Belum terbukti: compile Kotlin penuh/spotless/unit test (toolchain lokal), parser SQLDelight
+  atas 51.sqm, speed di HP arm64, perilaku WebView/reader/ekstensi di perangkat.
+  Gate terakhir: build CI + tes HP Nimda. Keputusan Nimda: push/build/tes HP.
