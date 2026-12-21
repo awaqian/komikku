@@ -170,3 +170,18 @@ Reviewer read-only menemukan 2 blocker + 2 major, semua difix:
   Package .dev = install berdampingan dengan .beta r304, data terpisah.
 - Belum terbukti: perilaku/speed di HP Nimda (gate terakhir). Test Lab dilewati
   (kuota dibagi project kamera).
+
+### Build preview R8 (2026-12-22 07:24-07:50 WITA, perintah Nimda)
+- Workflow baru build_preview_r8_apk.yml di Randaljz/komikku-build-ci (adaptasi workflow debug,
+  assemblePreview, upload mapping), checkout awaqian/komikku@408b81d7 apel-ke-apel dgn debug.
+- Run 50924958627 HIJAU: Rust clippy+test, native arm64, Spotless, verifySqlDelightMigration,
+  unit test Kotlin, assemblePreview (R8 minify+shrink), verify arm64, upload APK+mapping.
+- APK Komikku-preview-r8-408b81d7-arm64-v8a.apk 51.738.250 B, sha256
+  f79e4166af1aee88a6939b3b3dddee007ce6e6a3d8991a2453a2b812410e0fcd, package app.komikku.beta
+  1.14.2-100x (82), minSdk 26 target 36, arm64-v8a only, 4 dex (debug 88.506.347 B, 39 dex;
+  R8 r304 51,7 MB). Telegram Awan msg 238, ukuran cocok lokal.
+- Cert SHA256 77f0c918... (debug CI ephemeral; beda dari debug .dev 6aa9c553... dan .beta r301
+  4efd8bf5...) -> install menimpa .beta lama bisa ditolak signature; backup .tachibk dulu
+  sebelum uninstall .beta lama. .beta vs .dev berdampingan.
+- Belum terbukti: ekstensi load di R8, speed/perilaku HP Nimda (gate terakhir). Test Lab
+  dilewati (kuota dibagi kamera). Mapping R8 tersimpan lokal ~/workspace/komikku-r8-build/mapping.txt.
