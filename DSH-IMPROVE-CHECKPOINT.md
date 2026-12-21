@@ -115,3 +115,12 @@ Temuan yang masih terbuka (prioritas run ini):
   foreign_key_check bersih, insert duplikat ditolak UNIQUE. Migrasi di DB kosong juga lolos.
 - MangaRestorer.restore sudah handler.await(inTransaction = true) membungkus find+insert;
   dengan unique index, race insert jadi constraint error, bukan duplikat diam-diam.
+
+### M-C — leak WebView + delegated sources (SELESAI, Muse)
+- C1 WebViewScreenContent: DisposableEffect screen sekarang destroy() semua windowStack webView
+  saat screen tutup (popup tidak lagi bocor page/renderer), webView di-null-kan.
+- C2 AndroidSourceManager: currentDelegatedSources dibangun ulang per emisi installedExtensionsFlow
+  (map lokal selama toInternalSource, lalu ListenMutableMap.replaceAll satu langkah →
+  handleSourceLibrary jalan sekali); uninstall ekstensi delegated kini membuang ID-nya.
+- Verifikasi: kotlinc syntax check 2 file (JDK21) → 0 error sintaks; 391 error unresolved-reference
+  = noise tanpa classpath Android/Compose. Type-check penuh tetap gate HP/CI. Entri ISSUES C1/C2 dihapus.

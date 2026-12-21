@@ -25,13 +25,6 @@ Severity: **race** = only under a thread-timing window, **minor** = small user i
 - **Fix:** use `xLogE(...)` in both handlers. `DiscordLoginScreen` uses `logcat` elsewhere too (it came from Anikku), so switch those at the same time or leave the file consistent and note why.
 - **Upstream:** not applicable (Komikku's own code). SY's `EhLoginWebViewScreen` has no renderer-crash handler.
 
-## The WebView screen never destroys the WebViews of popup windows
-
-- **Severity:** leak (pre-existing, from mihon)
-- **Where:** the `WebView` `onDispose` and the `windowStack` in `app/src/main/java/eu/kanade/presentation/webview/WebViewScreenContent.kt`.
-- **What happens:** every window a page opens with `window.open` (`onCreateWindow`) gets its own `WebView`, kept in `WebViewWindow.webView` so it can be shown again after going back. Only the WebView currently composed gets `onDispose`, and it is destroyed only when its window is no longer in `windowStack`. When the screen closes with popups open, the window is still on the stack, so no WebView is destroyed. They keep their page, clients and renderer resources until they are garbage collected. Because they stay alive with the shared `webClient`, all of them also get `onRenderProcessGone` when the renderer dies, so that handler must act only once per screen.
-- **Fix:** when the composable leaves composition (a `DisposableEffect` over the screen), destroy every window's `webView`.
-- **Upstream:** not fixed; mihon/main's dispose logic is unchanged, including after its Navigation 3 rewrite (`c0d3aeaeb5`).
 
 ## `CloudflareInterceptor.hostLocks` is never pruned
 
@@ -115,20 +108,6 @@ Severity: **race** = only under a thread-timing window, **minor** = small user i
 - **Fix:** have `Kavita.loadOAuth` loop over `KAVITA_IDS.withIndex()` (the set keeps the order of instances 1 to 3, which `oauth.authentications` is indexed by) and `SuwayomiApi` use `SUWAYOMI_IDS.single()`, deleting their MD5 code.
 - **Not fixed in komikku-app/komikku's chore/source-id-matching:** that branch only replaces class-name matching with ID matching, and both files are mihon code; changing how they find their source is a separate change to upstream code.
 - **Upstream:** not applicable (mihon matches these trackers by class name and computes the IDs only in the tracker code).
-
-## Delegated source IDs are kept after their extension is uninstalled
-
-- **Severity:** minor (until the app restarts)
-- **Where:** `toInternalSource` and `currentDelegatedSources` in `app/src/main/java/eu/kanade/tachiyomi/source/AndroidSourceManager.kt`, and `handleSourceLibrary` in `app/src/main/java/exh/source/SourceHelper.kt`.
-- **What happens:** `toInternalSource` adds an entry to `currentDelegatedSources` for every delegated extension source, and nothing removes one. When a delegated extension (MangaDex, NHentai, Pururin, 8Muses, LANraragi) is uninstalled, its IDs stay in `mangaDexSourceIds`, `nHentaiSourceIds`, `lanraragiSourceIds` and `metadataDelegatedSourceIds` until the process restarts, so its manga are still treated as delegated (for example by the MangaDex follows sync in `LibraryUpdateJob`, or `isMetadataSource`).
-- **How to hit it:** uninstall the MangaDex extension while the app runs, then run a library update with MangaDex follows sync on.
-- **Fix:** rebuild `currentDelegatedSources` from the delegated sources of each extension-list emission (replace its contents in one step, so `handleSourceLibrary` runs once), instead of only adding to it.
-- **Not fixed in komikku-app/komikku's chore/source-id-matching:** the problem predates that branch (class-name matching had it too), and the fix changes how the map is filled, beyond replacing class names with IDs.
-- **Upstream:** not fixed; SY master fills the map the same way.
-
-
-
-
 
 
 ## An all-zero category flag decodes to `Descending`, not to the default `Ascending`
