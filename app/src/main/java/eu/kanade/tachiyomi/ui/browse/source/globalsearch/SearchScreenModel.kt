@@ -56,6 +56,9 @@ abstract class SearchScreenModel(
     // KMK -->
     // Numbers the searches, so a batch from one that a newer search replaced is never written into its items
     private var lastSearchId = 0
+    // The running search's results channel, kept so a filter switch can drain results that were
+    // queued but not yet collected instead of refetching those sources.
+    private var pendingResults: Channel<Pair<Source, SearchItemResult>>? = null
     // KMK <--
 
     private val enabledLanguages = sourcePreferences.enabledLanguages.get()
@@ -192,6 +195,15 @@ abstract class SearchScreenModel(
         searchJob?.cancel()
         // KMK -->
         val searchId = ++lastSearchId
+        // Drain what the cancelled search had queued but not yet collected: those results are
+        // finished work, and dropping them made a Pinned/All switch refetch those sources.
+        val drainedResults = mutableMapOf<Source, SearchItemResult>()
+        pendingResults?.let { channel ->
+            while (true) {
+                val (source, result) = channel.tryReceive().getOrNull() ?: break
+                drainedResults[source] = result
+            }
+        }
         // KMK <--
 
         val sources = getSelectedSources()
@@ -201,7 +213,16 @@ abstract class SearchScreenModel(
             val existingResults = state.value.items
             updateItems(
                 sources
-                    .associateWith { existingResults[it] ?: SearchItemResult.Loading }
+                    .associateWith { source ->
+                        // KMK -->
+                        val previous = existingResults[source]
+                        if (previous != null && previous !is SearchItemResult.Loading) {
+                            previous
+                        } else {
+                            drainedResults[source] ?: SearchItemResult.Loading
+                        }
+                        // KMK <--
+                    }
                     .toPersistentMap(),
                 // KMK -->
                 searchId,
@@ -218,10 +239,15 @@ abstract class SearchScreenModel(
             )
         }
 
+        // KMK -->
+        // Created here, not inside the job, so the next search() can drain it even if this job
+        // has not started yet. Sources hand their results to a single collector, which adds
+        // them to the state in batches.
+        val results = Channel<Pair<Source, SearchItemResult>>(Channel.UNLIMITED)
+        pendingResults = results
+        // KMK <--
         searchJob = ioCoroutineScope.launch {
             // KMK -->
-            // Sources hand their results to a single collector, which adds them to the state in batches
-            val results = Channel<Pair<Source, SearchItemResult>>(Channel.UNLIMITED)
             launch { collectResults(results, searchId) }
             // KMK <--
             sources.map { source ->

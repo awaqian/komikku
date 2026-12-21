@@ -712,6 +712,10 @@ class LibraryScreenModel(
         groupSort: LibrarySort? = null,
         // SY <--
     ): Map<Category, List</* LibraryItem */ Long>> {
+        // KMK -->
+        // Tag-list rank per manga, computed once per sort pass instead of per comparison.
+        val tagIndexCache = HashMap<Long, Int>()
+        // KMK <--
         // SY -->
         val listOfTags by lazy {
             libraryPreferences.sortTagsForLibrary.get()
@@ -727,9 +731,16 @@ class LibraryScreenModel(
         }
         // SY <--
 
+        // KMK -->
+        // Lowercase each title once per sort pass instead of once per comparison:
+        // sortedWith compares O(n log n) times and every comparison allocated two new strings.
+        val lowerTitleCache = HashMap<Long, String>()
+        // KMK <--
         val sortAlphabetically: (LibraryItem, LibraryItem) -> Int = { manga1, manga2 ->
-            val title1 = manga1.libraryManga.manga.title.lowercase()
-            val title2 = manga2.libraryManga.manga.title.lowercase()
+            // KMK -->
+            val title1 = lowerTitleCache.getOrPut(manga1.id) { manga1.libraryManga.manga.title.lowercase() }
+            val title2 = lowerTitleCache.getOrPut(manga2.id) { manga2.libraryManga.manga.title.lowercase() }
+            // KMK <--
             title1.compareToWithCollator(title2)
         }
 
@@ -790,12 +801,14 @@ class LibraryScreenModel(
                 }
                 // SY -->
                 LibrarySort.Type.TagList -> {
-                    val manga1IndexOfTag = listOfTags.indexOfFirst {
-                        manga1.libraryManga.manga.genre?.contains(it) ?: false
+                    // KMK -->
+                    val manga1IndexOfTag = tagIndexCache.getOrPut(manga1.id) {
+                        listOfTags.indexOfFirst { manga1.libraryManga.manga.genre?.contains(it) ?: false }
                     }
-                    val manga2IndexOfTag = listOfTags.indexOfFirst {
-                        manga2.libraryManga.manga.genre?.contains(it) ?: false
+                    val manga2IndexOfTag = tagIndexCache.getOrPut(manga2.id) {
+                        listOfTags.indexOfFirst { manga2.libraryManga.manga.genre?.contains(it) ?: false }
                     }
+                    // KMK <--
                     manga1IndexOfTag.compareTo(manga2IndexOfTag)
                 }
                 // SY <--

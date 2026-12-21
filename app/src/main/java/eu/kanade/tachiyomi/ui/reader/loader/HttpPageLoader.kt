@@ -33,9 +33,6 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.PriorityBlockingQueue
-import kotlin.concurrent.atomics.AtomicInt
-import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.math.min
 
 /**
@@ -58,6 +55,44 @@ internal class HttpPageLoader(
      * A queue used to manage requests one by one while allowing priorities.
      */
     private val queue = PriorityBlockingQueue<PriorityPage>()
+
+    // KMK -->
+    /**
+     * The queued entry per page index, so a page already queued is not offered again (a retried
+     * or prefetched page used to sit in the queue twice and load as a no-op the second time).
+     * A higher-priority offer replaces the queued entry instead of stacking on it.
+     */
+    private val queuedEntries = ConcurrentHashMap<Int, PriorityPage>()
+
+    /**
+     * Offers [page] unless an entry of the same or higher priority is already queued for it.
+     * Returns the entry now representing the page in the queue.
+     */
+    private fun offerPage(page: ReaderPage, priority: Int): PriorityPage {
+        var effective: PriorityPage? = null
+        queuedEntries.compute(page.index) { _, existing ->
+            if (existing != null && existing.priority >= priority) {
+                effective = existing
+                return@compute existing
+            }
+            if (existing != null) queue.remove(existing)
+            val entry = PriorityPage(page, priority)
+            queue.offer(entry)
+            effective = entry
+            entry
+        }
+        return effective!!
+    }
+
+    /**
+     * Takes the next entry and forgets it, so the page can be offered again while it loads.
+     */
+    private fun takeQueued(): PriorityPage {
+        val entry = queue.take()
+        queuedEntries.remove(entry.page.index, entry)
+        return entry
+    }
+    // KMK <--
 
     private val preloadSize = /* SY --> */ readerPreferences.preloadSize.get() // SY <--
 
@@ -91,7 +126,9 @@ internal class HttpPageLoader(
             scope.launchIO {
                 flow {
                     while (true) {
-                        emit(runInterruptible { queue.take() })
+                        // KMK -->
+                        emit(runInterruptible { takeQueued() })
+                        // KMK <--
                     }
                 }
                     .filter {
@@ -136,7 +173,9 @@ internal class HttpPageLoader(
         if (readerPreferences.aggressivePageLoading.get()) {
             rp.forEach {
                 if (it.status == Page.State.Queue) {
-                    queue.offer(PriorityPage(it, 0))
+                    // KMK -->
+                    offerPage(it, PriorityPage.ADJACENT)
+                    // KMK <--
                 }
             }
         }
@@ -162,7 +201,9 @@ internal class HttpPageLoader(
 
         val queuedPages = mutableListOf<PriorityPage>()
         if (page.status == Page.State.Queue) {
-            queuedPages += PriorityPage(page, PriorityPage.DEFAULT).also { queue.offer(it) }
+            // KMK -->
+            queuedPages += offerPage(page, PriorityPage.DEFAULT)
+            // KMK <--
         }
         queuedPages += preloadNextPages(page, preloadSize)
 
@@ -171,6 +212,9 @@ internal class HttpPageLoader(
                 queuedPages.forEach {
                     if (it.page.status == Page.State.Queue) {
                         queue.remove(it)
+                        // KMK -->
+                        queuedEntries.remove(it.page.index, it)
+                        // KMK <--
                     }
                 }
             }
@@ -200,7 +244,9 @@ internal class HttpPageLoader(
             // KMK <--
         } else {
             // EXH <--
-            queue.offer(PriorityPage(page, PriorityPage.RETRY))
+            // KMK -->
+            offerPage(page, PriorityPage.RETRY)
+            // KMK <--
         }
     }
 
@@ -208,6 +254,9 @@ internal class HttpPageLoader(
         super.recycle()
         scope.cancel()
         queue.clear()
+        // KMK -->
+        queuedEntries.clear()
+        // KMK <--
 
         // Cache current page list progress for online chapters to allow a faster reopen
         chapter.pages?.let { pages ->
@@ -239,7 +288,9 @@ internal class HttpPageLoader(
             .subList(pageIndex + 1, min(pageIndex + 1 + amount, pages.size))
             .mapNotNull {
                 if (it.status == Page.State.Queue) {
-                    PriorityPage(it, PriorityPage.ADJACENT).apply { queue.offer(this) }
+                    // KMK -->
+                    offerPage(it, PriorityPage.ADJACENT)
+                    // KMK <--
                 } else {
                     null
                 }
@@ -349,7 +400,9 @@ internal class HttpPageLoader(
             // KMK <--
             val target = pages[idx]
             if (target.status == Page.State.Queue) {
-                queue.offer(PriorityPage(target, PriorityPage.ADJACENT))
+                // KMK -->
+                offerPage(target, PriorityPage.ADJACENT)
+                // KMK <--
             }
         }
     }
@@ -358,23 +411,22 @@ internal class HttpPageLoader(
 /**
  * Data class used to keep ordering of pages in order to maintain priority.
  */
-@OptIn(ExperimentalAtomicApi::class)
 private class PriorityPage(
     val page: ReaderPage,
     val priority: Int,
 ) : Comparable<PriorityPage> {
     companion object {
-        private val idGenerator = AtomicInt(0)
-
         const val RETRY = 2
         const val DEFAULT = 1
         const val ADJACENT = 0
     }
 
-    private val identifier = idGenerator.incrementAndFetch()
-
+    // KMK -->
+    // Tie-break by page index: same-priority pages load in reading order, and unrelated
+    // loaders no longer contend on one process-wide atomic counter just to break ties.
     override fun compareTo(other: PriorityPage): Int {
         val p = other.priority.compareTo(priority)
-        return if (p != 0) p else identifier.compareTo(other.identifier)
+        return if (p != 0) p else page.index.compareTo(other.page.index)
     }
+    // KMK <--
 }

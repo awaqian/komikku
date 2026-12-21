@@ -126,15 +126,7 @@ Severity: **race** = only under a thread-timing window, **minor** = small user i
 - **Not fixed in komikku-app/komikku's chore/source-id-matching:** the problem predates that branch (class-name matching had it too), and the fix changes how the map is filled, beyond replacing class names with IDs.
 - **Upstream:** not fixed; SY master fills the map the same way.
 
-## Switching the global search filter refetches results that were waiting for the next batch
 
-- **Severity:** minor (a few extra network requests)
-- **Where:** `search` and `collectResults` in `app/src/main/java/eu/kanade/tachiyomi/ui/browse/source/globalsearch/SearchScreenModel.kt`.
-- **What happens:** sources send their results through a channel to one collector, which adds them to the state at most every 200 ms. Switching between Pinned and All with the same query cancels the running search, and the results still queued in its channel are dropped, so `search` sees those sources as loading and fetches them again.
-- **How to hit it:** search with the Pinned filter and tap All while results are still arriving.
-- **Why the results are batched:** each source used to add its result and re-sort the whole result map inside `mutableState.update`. With hundreds of sources finishing together, `update` reran the sort for every concurrent write: up to 62 threads in `sortComparator`, the app at 700–880% CPU, and an ANR while the main thread recomposed the list once per source. One collector that sorts once per batch removes the retries and caps recomposition at five times a second. The refetch is the price: up to 200 ms of finished results can be lost on a filter switch, against a CPU storm on every search with many sources.
-- **Fix:** keep the running search's channel in a field and, when `search` reuses the previous results for the same query, drain that channel into them before it builds the new item map.
-- **Upstream:** mihon/main doesn't refetch here because it adds each result as soon as it arrives, so nothing is queued when the search is cancelled. But it pays for that by re-sorting the whole result map inside `update` in `SearchViewModel` for every result, which is exactly what causes the CPU storm and ANR described above.
 
 
 
@@ -155,13 +147,7 @@ Severity: **race** = only under a thread-timing window, **minor** = small user i
 - **How to hit it:** set the library sort to "Alphabetical, descending", then create a category: it is stored with `flags = 0`, and `Category.sort` reads back as `Descending` only because `Descending` happens to be the fallback. Any code that treats a zero flag as "unset" and substitutes `LibrarySort.default` would silently flip that category to `Ascending`.
 - **Fix:** none is safe as-is. Giving `Descending` a non-zero flag needs a migration that rewrites every `categories.flags` and `library_preferences.sortingMode` value; special-casing `flags == 0` in `valueOf` to return `default` would flip the categories described above from `Descending` to `Ascending`. Either way the flag encoding stops being a pure bitmask and `Long.contains` needs the same treatment. Do it as one change, with a migration, not as a drive-by.
 - **Upstream:** mihon/main and SY master encode `Direction` the same way (`Ascending = 0b01000000`, `Descending = 0`), so the ambiguity is inherited.
-## The reader's page loader offers the same page to the priority queue more than once
 
-- **Severity:** perf (small, per page)
-- **Where:** `retryPage` (`app/src/main/java/eu/kanade/tachiyomi/ui/reader/loader/HttpPageLoader.kt:201`), `boostPage` (`:240`) and `prefetchChapterPages` (`:329`).
-- **What happens:** every call allocates a new `PriorityPage` and offers it, even when that page index is already queued, so a page that is retried or boosted twice sits in the queue twice and the second entry is loaded as a no-op. Each `PriorityPage` also takes a number from one process-wide `AtomicInt` (`:344`, `:351`) just to break ties, so unrelated loaders contend on the same counter.
-- **Fix:** keep the page index as the tie-breaker (the queue already orders by priority, then insertion) instead of a global counter, and skip the offer when the index is already queued.
-- **Upstream:** both come from mihon's loader; the global `AtomicInt` is from its retry fix (`dea3d5ba`, mihonapp/mihon#3089).
 
 ## The pager and webtoon transition holders carry byte-identical `setLoading`, and the two page holders an identical `rotateDualPage`
 
