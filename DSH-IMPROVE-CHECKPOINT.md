@@ -154,3 +154,19 @@ Reviewer read-only menemukan 2 blocker + 2 major, semua difix:
 - Belum terbukti: compile Kotlin penuh/spotless/unit test (toolchain lokal), parser SQLDelight
   atas 51.sqm, speed di HP arm64, perilaku WebView/reader/ekstensi di perangkat.
   Gate terakhir: build CI + tes HP Nimda. Keputusan Nimda: push/build/tes HP.
+
+### Push + build (2026-12-22 01:03-02:29 WITA, perintah Nimda)
+- Push 7 commit ke awaqian/komikku master terbukti: 57240d2a -> 408b81d7 (fast-forward).
+- Actions awaqian/komikku tetap disabled GitHub-side (dispatch 422). Mirror blobs ke
+  Randaljz/komikku-build (private) menghabiskan rate limit API 5000/jam sebelum selesai;
+  build akhirnya via repo private Randaljz/komikku-build-ci yang checkout
+  awaqian/komikku@408b81d7 (source sudah publik) dengan workflow debug yang sama
+  minus langkah preview R8.
+- Run 50865423336 HIJAU: Rust clippy+test, native lib, Spotless, verifySqlDelightMigration
+  (parser CREATE TEMP TABLE 51.sqm terbukti), unit test Kotlin, assembleDebug, verify arm64.
+- APK debug tanpa minify: Komikku-debug-408b81d7-arm64-v8a.apk 88.506.347 B,
+  sha256 c0548b31b46aedfff13c623f3216717bef7751c51b8bf807583a8b80a34edd32,
+  package app.komikku.dev 1.14.2-100x (82), arm64-v8a only, Telegram Awan msg 237.
+  Package .dev = install berdampingan dengan .beta r304, data terpisah.
+- Belum terbukti: perilaku/speed di HP Nimda (gate terakhir). Test Lab dilewati
+  (kuota dibagi project kamera).
