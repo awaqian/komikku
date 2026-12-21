@@ -1,0 +1,225 @@
+-- KMK -->
+-- A manga is identified by (source, url) everywhere in the app, but the schema never enforced it:
+-- a restore racing a browse insert (or a backup that already contained the pair twice) could create
+-- duplicate rows, after which getMangaByUrlAndSource returned the older shadow row while the library
+-- showed the other copy. Merge duplicates into one kept row (a favorited row wins, then the lowest
+-- _id), repoint every referencing table at the kept row, delete the rest, then enforce the pair with
+-- a unique index (mirrored in mangas.sq).
+
+CREATE TEMP TABLE manga_dedup_map AS
+SELECT
+    dup._id AS dup_id,
+    (
+        SELECT keep._id
+        FROM mangas keep
+        WHERE keep.source = dup.source
+        AND keep.url = dup.url
+        ORDER BY keep.favorite DESC, keep._id ASC
+        LIMIT 1
+    ) AS keep_id
+FROM mangas dup
+WHERE EXISTS (
+    SELECT 0
+    FROM mangas other
+    WHERE other.source = dup.source
+    AND other.url = dup.url
+    AND other._id <> dup._id
+);
+
+DELETE FROM manga_dedup_map WHERE dup_id = keep_id;
+
+-- The kept row inherits favorite/initialized from any duplicate, so merging never drops a manga
+-- out of the library or marks it uninitialized again.
+UPDATE mangas
+SET favorite = 1
+WHERE _id IN (SELECT keep_id FROM manga_dedup_map)
+AND EXISTS (
+    SELECT 0 FROM mangas dup
+    JOIN manga_dedup_map map ON map.dup_id = dup._id
+    WHERE map.keep_id = mangas._id AND dup.favorite = 1
+);
+
+UPDATE mangas
+SET initialized = 1
+WHERE _id IN (SELECT keep_id FROM manga_dedup_map)
+AND EXISTS (
+    SELECT 0 FROM mangas dup
+    JOIN manga_dedup_map map ON map.dup_id = dup._id
+    WHERE map.keep_id = mangas._id AND dup.initialized = 1
+);
+
+-- Chapters move to the kept manga first; duplicate chapters created by the move are merged below.
+UPDATE chapters
+SET manga_id = (SELECT keep_id FROM manga_dedup_map WHERE dup_id = chapters.manga_id)
+WHERE manga_id IN (SELECT dup_id FROM manga_dedup_map);
+
+CREATE TEMP TABLE chapter_dedup_map AS
+SELECT
+    dup._id AS dup_id,
+    (
+        SELECT keep._id
+        FROM chapters keep
+        WHERE keep.manga_id = dup.manga_id
+        AND keep.url = dup.url
+        ORDER BY keep.read DESC, keep.bookmark DESC, keep.last_page_read DESC, keep._id ASC
+        LIMIT 1
+    ) AS keep_id
+FROM chapters dup
+WHERE dup.manga_id IN (SELECT keep_id FROM manga_dedup_map)
+AND EXISTS (
+    SELECT 0
+    FROM chapters other
+    WHERE other.manga_id = dup.manga_id
+    AND other.url = dup.url
+    AND other._id <> dup._id
+);
+
+DELETE FROM chapter_dedup_map WHERE dup_id = keep_id;
+
+-- The kept chapter inherits the furthest reading progress of its duplicates.
+UPDATE chapters
+SET
+    read = max(read, coalesce((
+        SELECT max(dup.read) FROM chapters dup
+        JOIN chapter_dedup_map map ON map.dup_id = dup._id
+        WHERE map.keep_id = chapters._id
+    ), read)),
+    bookmark = max(bookmark, coalesce((
+        SELECT max(dup.bookmark) FROM chapters dup
+        JOIN chapter_dedup_map map ON map.dup_id = dup._id
+        WHERE map.keep_id = chapters._id
+    ), bookmark)),
+    last_page_read = max(last_page_read, coalesce((
+        SELECT max(dup.last_page_read) FROM chapters dup
+        JOIN chapter_dedup_map map ON map.dup_id = dup._id
+        WHERE map.keep_id = chapters._id
+    ), last_page_read))
+WHERE _id IN (SELECT keep_id FROM chapter_dedup_map);
+
+-- History follows the kept chapter; when both copies have history, fold the duplicate's
+-- time_read/last_read into the kept row instead of dropping it.
+UPDATE history
+SET
+    time_read = time_read + coalesce((
+        SELECT sum(dup_history.time_read)
+        FROM history dup_history
+        JOIN chapter_dedup_map map ON map.dup_id = dup_history.chapter_id
+        WHERE map.keep_id = history.chapter_id
+    ), 0),
+    last_read = max(coalesce(last_read, 0), coalesce((
+        SELECT max(dup_history.last_read)
+        FROM history dup_history
+        JOIN chapter_dedup_map map ON map.dup_id = dup_history.chapter_id
+        WHERE map.keep_id = history.chapter_id
+    ), 0))
+WHERE chapter_id IN (SELECT keep_id FROM chapter_dedup_map);
+
+DELETE FROM history
+WHERE chapter_id IN (SELECT dup_id FROM chapter_dedup_map)
+AND EXISTS (
+    SELECT 0
+    FROM chapter_dedup_map map
+    JOIN history keep_history ON keep_history.chapter_id = map.keep_id
+    WHERE map.dup_id = history.chapter_id
+);
+
+UPDATE history
+SET chapter_id = (SELECT keep_id FROM chapter_dedup_map WHERE dup_id = history.chapter_id)
+WHERE chapter_id IN (SELECT dup_id FROM chapter_dedup_map);
+
+DELETE FROM chapters WHERE _id IN (SELECT dup_id FROM chapter_dedup_map);
+
+DROP TABLE chapter_dedup_map;
+
+-- Categories: repoint, then drop (manga_id, category_id) pairs the merge duplicated.
+UPDATE mangas_categories
+SET manga_id = (SELECT keep_id FROM manga_dedup_map WHERE dup_id = mangas_categories.manga_id)
+WHERE manga_id IN (SELECT dup_id FROM manga_dedup_map);
+
+DELETE FROM mangas_categories
+WHERE manga_id IN (SELECT keep_id FROM manga_dedup_map)
+AND _id NOT IN (
+    SELECT min(_id) FROM mangas_categories
+    WHERE manga_id IN (SELECT keep_id FROM manga_dedup_map)
+    GROUP BY manga_id, category_id
+);
+
+-- Excluded scanlators: repoint, then drop duplicated pairs.
+UPDATE excluded_scanlators
+SET manga_id = (SELECT keep_id FROM manga_dedup_map WHERE dup_id = excluded_scanlators.manga_id)
+WHERE manga_id IN (SELECT dup_id FROM manga_dedup_map);
+
+DELETE FROM excluded_scanlators
+WHERE manga_id IN (SELECT keep_id FROM manga_dedup_map)
+AND rowid NOT IN (
+    SELECT min(rowid) FROM excluded_scanlators
+    WHERE manga_id IN (SELECT keep_id FROM manga_dedup_map)
+    GROUP BY manga_id, scanlator
+);
+
+-- Merged entries: repoint both ends, then drop rows that became self-references or exact duplicates.
+UPDATE merged
+SET manga_id = (SELECT keep_id FROM manga_dedup_map WHERE dup_id = merged.manga_id)
+WHERE manga_id IN (SELECT dup_id FROM manga_dedup_map);
+
+UPDATE merged
+SET merge_id = (SELECT keep_id FROM manga_dedup_map WHERE dup_id = merged.merge_id)
+WHERE merge_id IN (SELECT dup_id FROM manga_dedup_map);
+
+DELETE FROM merged WHERE manga_id IS NOT NULL AND manga_id = merge_id;
+
+DELETE FROM merged
+WHERE _id NOT IN (
+    SELECT min(_id) FROM merged
+    GROUP BY merge_id, manga_id, manga_url, manga_source
+);
+
+-- Tracks: UNIQUE(manga_id, sync_id) — the kept manga's own track wins over a duplicate's.
+DELETE FROM manga_sync
+WHERE manga_id IN (SELECT dup_id FROM manga_dedup_map)
+AND EXISTS (
+    SELECT 0
+    FROM manga_dedup_map map
+    JOIN manga_sync keep_sync
+        ON keep_sync.manga_id = map.keep_id AND keep_sync.sync_id = manga_sync.sync_id
+    WHERE map.dup_id = manga_sync.manga_id
+);
+
+UPDATE manga_sync
+SET manga_id = (SELECT keep_id FROM manga_dedup_map WHERE dup_id = manga_sync.manga_id)
+WHERE manga_id IN (SELECT dup_id FROM manga_dedup_map);
+
+-- Library update errors: UNIQUE(manga_id) — same rule.
+DELETE FROM libraryUpdateError
+WHERE manga_id IN (SELECT dup_id FROM manga_dedup_map)
+AND EXISTS (
+    SELECT 0
+    FROM manga_dedup_map map
+    JOIN libraryUpdateError keep_error ON keep_error.manga_id = map.keep_id
+    WHERE map.dup_id = libraryUpdateError.manga_id
+);
+
+UPDATE libraryUpdateError
+SET manga_id = (SELECT keep_id FROM manga_dedup_map WHERE dup_id = libraryUpdateError.manga_id)
+WHERE manga_id IN (SELECT dup_id FROM manga_dedup_map);
+
+-- Search metadata: manga_id is the primary key — same rule.
+DELETE FROM search_metadata
+WHERE manga_id IN (SELECT dup_id FROM manga_dedup_map)
+AND EXISTS (
+    SELECT 0
+    FROM manga_dedup_map map
+    JOIN search_metadata keep_meta ON keep_meta.manga_id = map.keep_id
+    WHERE map.dup_id = search_metadata.manga_id
+);
+
+UPDATE search_metadata
+SET manga_id = (SELECT keep_id FROM manga_dedup_map WHERE dup_id = search_metadata.manga_id)
+WHERE manga_id IN (SELECT dup_id FROM manga_dedup_map);
+
+DELETE FROM mangas WHERE _id IN (SELECT dup_id FROM manga_dedup_map);
+
+DROP TABLE manga_dedup_map;
+
+CREATE UNIQUE INDEX idx_mangas_source_url ON mangas(source, url);
+-- KMK <--

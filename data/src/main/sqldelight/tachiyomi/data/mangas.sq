@@ -39,6 +39,10 @@ CREATE INDEX mangas_url_index ON mangas(url);
 CREATE INDEX idx_mangas_source ON mangas(source);
 CREATE INDEX idx_mangas_favorite_source ON mangas(favorite, source);
 
+-- KMK -->
+CREATE UNIQUE INDEX idx_mangas_source_url ON mangas(source, url);
+-- KMK <--
+
 CREATE TRIGGER update_last_favorited_at_mangas
 AFTER UPDATE OF favorite ON mangas
 -- KMK -->
@@ -74,7 +78,7 @@ SELECT *
 FROM mangas
 WHERE _id = :id;
 
--- TODO: this should ideally never really have more than 1 result
+-- KMK: (source, url) is unique since migration 51, so this returns at most 1 row.
 getMangaByUrlAndSource:
 SELECT *
 FROM mangas

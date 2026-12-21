@@ -96,3 +96,22 @@ Temuan yang masih terbuka (prioritas run ini):
 - DSH qwen4-max via OpenCode Go kena 429 GoUsageLimitError (5-hour, resets in 4h ≈ 02:30 WITA 2026-12-22). Run berhenti di tengah desain M-B (migrasi dedup UNIQUE(source,url)); TIDAK ada perubahan tak-tercommit.
 - Commit lokal selesai: 90c191fd (checkpoint), 96bf24e7 (CancellationException ekstensi), 6df4b294 (perf library/search/reader).
 - Lanjut dari checkpoint ini (M-B → M-C → M-D → review independen), jangan restart dari nol, jangan ganti model tanpa perintah Nimda.
+
+### Lanjutan 2026-12-21 22:39 WITA (perintah Nimda: "Coba deepseek opencode, kalau habis kamu lanjutkan")
+- DSH: model deepseek-v4.1-flash didaftarkan di provider opencode-go (backup config
+  cordis.patch.yml.bak-deepseek-opencode-20261221-2240; default+reviewer tetap qwen4-max,
+  run via overlay per-run). Probe read-only 22:40 WITA kena 429 GoUsageLimitError yang sama
+  (reset ±3j50m ≈ 02:30 WITA) — kuota Go 5 jam bersama antar-model. Tidak retry/substitusi.
+- Muse melanjutkan sendiri sesuai perintah. Atribusi: M-A = DSH qwen4-max; M-B dst = Muse.
+
+### M-B — migrasi dedup mangas (SELESAI, Muse)
+- 51.sqm: merge duplikat (source,url) — keep favorit lalu _id terendah, warisi favorite/initialized;
+  repoint chapters (+merge chapter duplikat: read/bookmark/last_page_read max, history dilipat
+  time_read sum + last_read max), mangas_categories, excluded_scanlators, merged, manga_sync,
+  libraryUpdateError, search_metadata; hapus sisa; CREATE UNIQUE INDEX idx_mangas_source_url.
+  Mirror index di mangas.sq. Entri ISSUES.md terkait dihapus.
+- Verifikasi: uji SQL terhadap DDL asli .sq (sqlite3, FK ON): skenario duplikat favorit/non-favorit,
+  chapter+history merge, kategori/scanlator/sync/error/metadata/merged dedup — semua assert lolos,
+  foreign_key_check bersih, insert duplikat ditolak UNIQUE. Migrasi di DB kosong juga lolos.
+- MangaRestorer.restore sudah handler.await(inTransaction = true) membungkus find+insert;
+  dengan unique index, race insert jadi constraint error, bukan duplikat diam-diam.
